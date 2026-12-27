@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -53,7 +55,20 @@ namespace PhoneStatusTrayApp
     {
         public string ip = "";
         public string name = "";
+        public string model = "";
         public int port = 53318;
+        public bool? online = null;
+        public int? battery = null;
+        public bool? charging = null;
+        public bool? hasAllFilesPerm = null;
+    }
+
+    public class LiteDropTransferInfo
+    {
+        public bool? active = null;
+        public double? percent = null;
+        public string filename = "";
+        public long? speedBps = null;
     }
 
     public class LiteDropStateResp
@@ -61,6 +76,7 @@ namespace PhoneStatusTrayApp
         public bool ok = false;
         public bool phoneOnline = false;
         public LiteDropPhoneInfo phone = null;
+        public LiteDropTransferInfo transfer = null;
     }
 
     public class LiteDropApiResp
@@ -88,6 +104,10 @@ namespace PhoneStatusTrayApp
         private bool _transferActive = false;
         private int _transferPercent = 0;
         private string _transferText = "";
+        private bool _serverTransferActive = false;
+        private float _serverTransferPercent = 0f;
+        private int _phoneBattery = -1;
+        private bool _phoneCharging = false;
         private CapsuleFlashMode _flashMode = CapsuleFlashMode.None;
         private string _flashText = "";
         private float _scale = 1.0f;
@@ -125,7 +145,7 @@ namespace PhoneStatusTrayApp
             {
                 _scale = Math.Max(1.0f, g.DpiX / 96f);
             }
-            Width = (int)(214 * _scale);
+            Width = (int)(236 * _scale);
             Height = (int)(36 * _scale);
             Opacity = 0.93;
             BackColor = Color.FromArgb(28, 28, 30);
@@ -222,6 +242,24 @@ namespace PhoneStatusTrayApp
                 _flashText = "";
             }
             Invalidate();
+        }
+
+        public void SetPhoneTelemetry(int battery, bool charging, bool serverTransferActive, float serverTransferPercent)
+        {
+            int clampedBat = (battery >= 0 && battery <= 100) ? battery : -1;
+            float clampedPct = Math.Max(0f, Math.Min(100f, serverTransferPercent));
+            bool changed = (_phoneBattery != clampedBat)
+                || (_phoneCharging != charging)
+                || (_serverTransferActive != serverTransferActive)
+                || (Math.Abs(_serverTransferPercent - clampedPct) >= 0.2f);
+            _phoneBattery = clampedBat;
+            _phoneCharging = charging;
+            _serverTransferActive = serverTransferActive;
+            _serverTransferPercent = clampedPct;
+            if (changed)
+            {
+                Invalidate();
+            }
         }
 
         public void ShowFlash(CapsuleFlashMode mode, string text, int durationMs)
@@ -342,6 +380,8 @@ namespace PhoneStatusTrayApp
             string displayText = _labelText;
 
             bool isConnected = _litedropOnline || _adbState == ConnState.ConnectedWifi || _adbState == ConnState.ConnectedUsb;
+            bool anyTransferActive = _transferActive || _serverTransferActive;
+            float activePercent = _transferActive ? (float)_transferPercent : _serverTransferPercent;
 
             if (_isDragHover)
             {
@@ -355,9 +395,9 @@ namespace PhoneStatusTrayApp
             else if (_transferActive)
             {
                 bgColor = Color.FromArgb(28, 34, 44);
-                borderColor = Color.FromArgb(170, 10, 132, 255);
+                borderColor = Color.FromArgb(170, 0, 122, 255);
                 borderWidth = 1.4f;
-                dotColor = Color.FromArgb(10, 132, 255);
+                dotColor = Color.FromArgb(0, 122, 255);
                 glow = true;
                 displayText = string.IsNullOrEmpty(_transferText)
                     ? string.Format("发送中 {0}%", _transferPercent)
@@ -381,6 +421,15 @@ namespace PhoneStatusTrayApp
                 glow = true;
                 displayText = string.IsNullOrEmpty(_flashText) ? "发送失败" : _flashText;
             }
+            else if (_serverTransferActive)
+            {
+                bgColor = Color.FromArgb(28, 34, 44);
+                borderColor = Color.FromArgb(170, 0, 122, 255);
+                borderWidth = 1.3f;
+                dotColor = Color.FromArgb(0, 122, 255);
+                glow = true;
+                displayText = string.Format("传输中 {0}%", (int)Math.Round(_serverTransferPercent));
+            }
             else if (isConnected)
             {
                 dotColor = Color.FromArgb(48, 209, 88);
@@ -399,19 +448,19 @@ namespace PhoneStatusTrayApp
                     g.FillPath(bgBrush, borderPath);
                 }
 
-                if (_transferActive && _transferPercent > 0)
+                if (anyTransferActive && activePercent > 0f)
                 {
                     GraphicsState savedState = g.Save();
                     g.SetClip(borderPath);
-                    int fillW = (int)(Width * (_transferPercent / 100.0));
-                    using (SolidBrush progBrush = new SolidBrush(Color.FromArgb(56, 10, 132, 255)))
+                    float fillW = Width * (activePercent / 100.0f);
+                    using (SolidBrush progBrush = new SolidBrush(Color.FromArgb(44, 0, 122, 255)))
                     {
-                        g.FillRectangle(progBrush, 0, 0, fillW, Height);
+                        g.FillRectangle(progBrush, 0f, 0f, fillW, Height);
                     }
-                    int barH = Math.Max(2, (int)(3 * _scale));
-                    using (SolidBrush barBrush = new SolidBrush(Color.FromArgb(220, 10, 132, 255)))
+                    float barH = 2.5f * _scale;
+                    using (SolidBrush barBrush = new SolidBrush(Color.FromArgb(255, 0, 122, 255)))
                     {
-                        g.FillRectangle(barBrush, 0, Height - barH, fillW, barH);
+                        g.FillRectangle(barBrush, 0f, Height - barH, fillW, barH);
                     }
                     g.Restore(savedState);
                 }
@@ -439,10 +488,91 @@ namespace PhoneStatusTrayApp
                 g.FillEllipse(dotBrush, dotX, dotY, dotSize, dotSize);
             }
 
-            int gap = (int)(9 * _scale);
-            int rightPad = (int)(14 * _scale);
-            Rectangle textRect = new Rectangle(dotX + dotSize + gap, 0, Width - (dotX + dotSize + gap + rightPad), Height);
-            using (Font font = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Bold, GraphicsUnit.Point))
+            bool showBattery = isConnected
+                && _phoneBattery >= 0
+                && _phoneBattery <= 100
+                && !_isDragHover
+                && _flashMode == CapsuleFlashMode.None;
+
+            int gap = (int)(8 * _scale);
+            int rightPad = (int)(12 * _scale);
+            int batteryAreaW = 0;
+
+            if (showBattery)
+            {
+                bool lowBat = (_phoneBattery < 20 && !_phoneCharging);
+                Color batColor = lowBat
+                    ? Color.FromArgb(255, 59, 48)       // Apple Red #FF3B30
+                    : (_phoneCharging
+                        ? Color.FromArgb(48, 209, 88)   // Apple Green #30D158
+                        : Color.FromArgb(220, 255, 255, 255));
+
+                string batText = _phoneBattery + "%";
+                using (Font batFont = new Font("Microsoft YaHei UI", 8.2f, FontStyle.Bold, GraphicsUnit.Point))
+                using (SolidBrush batTextBrush = new SolidBrush(lowBat ? batColor : Color.FromArgb(235, 255, 255, 255)))
+                using (StringFormat batSf = new StringFormat())
+                {
+                    batSf.Alignment = StringAlignment.Far;
+                    batSf.LineAlignment = StringAlignment.Center;
+                    batSf.FormatFlags = StringFormatFlags.NoWrap;
+
+                    SizeF measured = g.MeasureString(batText, batFont, 100, batSf);
+                    int textW = (int)Math.Ceiling(measured.Width);
+                    int iconW = _phoneCharging ? (int)(9 * _scale) : (int)(16 * _scale);
+                    int iconGap = (int)(3 * _scale);
+                    batteryAreaW = iconW + iconGap + textW + (int)(6 * _scale);
+
+                    int textRight = Width - rightPad;
+                    Rectangle batTextRect = new Rectangle(textRight - textW - 2, 0, textW + 2, Height);
+                    g.DrawString(batText, batFont, batTextBrush, batTextRect, batSf);
+
+                    int iconX = textRight - textW - iconGap - iconW;
+                    if (_phoneCharging)
+                    {
+                        // Tiny crisp Apple-style lightning bolt
+                        float cy = Height / 2.0f;
+                        float s = _scale;
+                        PointF[] bolt = new PointF[]
+                        {
+                            new PointF(iconX + 5.2f * s, cy - 5.5f * s),
+                            new PointF(iconX + 0.8f * s, cy + 0.6f * s),
+                            new PointF(iconX + 4.0f * s, cy + 0.6f * s),
+                            new PointF(iconX + 2.8f * s, cy + 5.5f * s),
+                            new PointF(iconX + 7.6f * s, cy - 0.8f * s),
+                            new PointF(iconX + 4.4f * s, cy - 0.8f * s)
+                        };
+                        using (SolidBrush boltBrush = new SolidBrush(batColor))
+                        {
+                            g.FillPolygon(boltBrush, bolt);
+                        }
+                    }
+                    else
+                    {
+                        // Compact battery glyph
+                        int bw = (int)(13 * _scale);
+                        int bh = (int)(8 * _scale);
+                        int by = (Height - bh) / 2;
+                        Rectangle bodyRect = new Rectangle(iconX, by, bw, bh);
+                        using (Pen batPen = new Pen(batColor, Math.Max(1f, 1.1f * _scale)))
+                        {
+                            g.DrawRectangle(batPen, bodyRect);
+                        }
+                        // Battery cap
+                        int capH = Math.Max(3, (int)(4 * _scale));
+                        int capW = Math.Max(1, (int)(1.8f * _scale));
+                        using (SolidBrush capBrush = new SolidBrush(batColor))
+                        {
+                            g.FillRectangle(capBrush, iconX + bw + 1, (Height - capH) / 2, capW, capH);
+                            int innerMaxW = Math.Max(1, bw - 3);
+                            int fillBatW = Math.Max(1, (int)Math.Round(innerMaxW * (_phoneBattery / 100.0)));
+                            g.FillRectangle(capBrush, iconX + 2, by + 2, fillBatW, Math.Max(1, bh - 3));
+                        }
+                    }
+                }
+            }
+
+            Rectangle textRect = new Rectangle(dotX + dotSize + gap, 0, Width - (dotX + dotSize + gap + rightPad + batteryAreaW), Height);
+            using (Font font = new Font("Microsoft YaHei UI", 9.0f, FontStyle.Bold, GraphicsUnit.Point))
             using (SolidBrush textBrush = new SolidBrush(Color.White))
             using (StringFormat sf = new StringFormat())
             {
@@ -476,11 +606,14 @@ namespace PhoneStatusTrayApp
         private static readonly string LAUNCH_PS1 = Path.Combine(BASE_DIR, "launch.ps1");
         private const string LITEDROP_STATE_URL = "http://127.0.0.1:19876/api/state";
         private const string LITEDROP_SEND_URL = "http://127.0.0.1:19876/api/send-file";
+        private const string LITEDROP_RING_URL = "http://127.0.0.1:19876/api/phone/device/ring";
+        private const string LITEDROP_SCREEN_URL = "http://127.0.0.1:19876/api/phone/device/screen";
         private const int ADB_PORT = 5555;
 
         private readonly string _adbPath;
         private string _scrcpyExe;
         private readonly JavaScriptSerializer _json = new JavaScriptSerializer();
+        private readonly Win32LocalEngine _localEngine;
 
         private readonly NotifyIcon _trayIcon;
         private readonly ContextMenuStrip _menu;
@@ -500,6 +633,10 @@ namespace PhoneStatusTrayApp
         private bool _litedropOnline = false;
         private string _litedropPhoneName = "";
         private string _litedropPhoneIp = "";
+        private int _phoneBattery = -1;
+        private bool _phoneCharging = false;
+        private bool _serverTransferActive = false;
+        private float _serverTransferPercent = 0f;
         private int _isChecking = 0;
         private int _isReconnecting = 0;
         private int _isEnablingTcpip = 0;
@@ -542,6 +679,8 @@ namespace PhoneStatusTrayApp
             _miAdbStatus = new ToolStripMenuItem("投屏/ADB：正在检测...") { Enabled = false };
             ToolStripMenuItem miOpenTransfer = new ToolStripMenuItem("打开轻传", null, delegate { OpenTransferWeb(); });
             ToolStripMenuItem miOpenScrcpy = new ToolStripMenuItem("打开手机投屏", null, delegate { OpenScrcpy(); });
+            ToolStripMenuItem miRingPhone = new ToolStripMenuItem("查找手机（响铃）", null, delegate { TriggerPhoneRing(); });
+            ToolStripMenuItem miTogglePhoneScreen = new ToolStripMenuItem("手机息屏 / 亮屏", null, delegate { TriggerPhoneScreenToggle(); });
             ToolStripMenuItem miReconnect = new ToolStripMenuItem("立即重连手机", null, delegate { TriggerManualReconnect(); });
             _miToggleCapsule = new ToolStripMenuItem("显示桌面小胶囊", null, delegate { ToggleCapsule(); });
             _miToggleCapsule.Checked = _settings.showCapsule;
@@ -553,12 +692,17 @@ namespace PhoneStatusTrayApp
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add(miOpenTransfer);
             _menu.Items.Add(miOpenScrcpy);
+            _menu.Items.Add(miRingPhone);
+            _menu.Items.Add(miTogglePhoneScreen);
             _menu.Items.Add(miReconnect);
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add(_miToggleCapsule);
             _menu.Items.Add(miResetPos);
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add(miExit);
+
+            _localEngine = new Win32LocalEngine();
+            _localEngine.Start();
 
             _capsule = new CapsuleForm(_menu, OpenTransferWeb, OnCapsuleMoved, OnCapsuleFilesDropped);
             ApplyCapsulePosition();
@@ -633,10 +777,7 @@ namespace PhoneStatusTrayApp
                 catch { }
                 StatusSnapshot snap = CheckAdbDevices();
                 LiteDropStateResp gd = FetchLiteDropState();
-                bool gdOnline = (gd != null && gd.phoneOnline);
-                string gdName = (gdOnline && gd.phone != null) ? (gd.phone.name ?? "") : "";
-                string gdIp = (gdOnline && gd.phone != null) ? (gd.phone.ip ?? "") : "";
-                SafeUi(delegate { UpdateVisuals(snap.State, snap.Model, snap.Serial, gdOnline, gdName, gdIp); });
+                SafeUi(delegate { ApplyStateSnapshot(snap, gd); });
                 if (snap.State == ConnState.Disconnected)
                 {
                     await Task.Delay(1500);
@@ -705,16 +846,8 @@ namespace PhoneStatusTrayApp
 
         private string ResolveAdbPath()
         {
-            string[] envNames = new string[] { "ANDROID_HOME", "ANDROID_SDK_ROOT" };
-            foreach (string envName in envNames)
-            {
-                string sdk = Environment.GetEnvironmentVariable(envName);
-                if (!string.IsNullOrEmpty(sdk))
-                {
-                    string cand = Path.Combine(sdk, "platform-tools", "adb.exe");
-                    if (File.Exists(cand)) return cand;
-                }
-            }
+            const string fixedAdb = @"C:\android-toolchain\sdk\platform-tools\adb.exe";
+            if (File.Exists(fixedAdb)) return fixedAdb;
             string fromWinGet = FindWinGetScrcpyTool("adb.exe");
             return string.IsNullOrEmpty(fromWinGet) ? "adb.exe" : fromWinGet;
         }
@@ -888,6 +1021,39 @@ namespace PhoneStatusTrayApp
             catch { }
         }
 
+        private void ApplyStateSnapshot(StatusSnapshot snap, LiteDropStateResp gd)
+        {
+            bool gdOnline = (gd != null && (gd.phoneOnline || (gd.phone != null && gd.phone.online == true)));
+            string gdName = "";
+            string gdIp = "";
+            int bat = -1;
+            bool chg = false;
+            if (gdOnline && gd.phone != null)
+            {
+                gdName = !string.IsNullOrEmpty(gd.phone.name) ? gd.phone.name : (gd.phone.model ?? "");
+                gdIp = gd.phone.ip ?? "";
+                if (gd.phone.battery.HasValue) bat = gd.phone.battery.Value;
+                if (gd.phone.charging.HasValue) chg = gd.phone.charging.Value;
+            }
+
+            bool xferActive = (gd != null && gd.transfer != null && gd.transfer.active == true);
+            float xferPct = (xferActive && gd.transfer.percent.HasValue) ? (float)gd.transfer.percent.Value : 0f;
+
+            _phoneBattery = bat;
+            _phoneCharging = chg;
+            _serverTransferActive = xferActive;
+            _serverTransferPercent = xferPct;
+
+            int desiredInterval = xferActive ? 1000 : 5000;
+            if (_pollTimer.Interval != desiredInterval)
+            {
+                _pollTimer.Interval = desiredInterval;
+            }
+
+            _capsule.SetPhoneTelemetry(_phoneBattery, _phoneCharging, _serverTransferActive, _serverTransferPercent);
+            UpdateVisuals(snap.State, snap.Model, snap.Serial, gdOnline, gdName, gdIp);
+        }
+
         private void UpdateVisuals(ConnState state, string model, string serial)
         {
             UpdateVisuals(state, model, serial, _litedropOnline, _litedropPhoneName, _litedropPhoneIp);
@@ -944,6 +1110,10 @@ namespace PhoneStatusTrayApp
             if (_litedropOnline && !string.IsNullOrEmpty(_litedropPhoneIp))
             {
                 tip = tip + "\n" + _litedropPhoneIp;
+            }
+            if ((_litedropOnline || state == ConnState.ConnectedWifi || state == ConnState.ConnectedUsb) && _phoneBattery >= 0 && _phoneBattery <= 100)
+            {
+                tip = tip + (_phoneCharging ? string.Format(" ⚡{0}%", _phoneBattery) : string.Format(" {0}%", _phoneBattery));
             }
 
             _miLiteDropStatus.Text = gdMenuText;
@@ -1261,14 +1431,12 @@ namespace PhoneStatusTrayApp
             }
 
             LiteDropStateResp gd = FetchLiteDropState();
-            bool gdOnline = (gd != null && gd.phoneOnline);
-            string gdName = (gdOnline && gd.phone != null) ? (gd.phone.name ?? "") : "";
-            string gdIp = (gdOnline && gd.phone != null) ? (gd.phone.ip ?? "") : "";
+            StatusSnapshot curSnap = new StatusSnapshot { State = _currentState, Model = _currentModel, Serial = _currentSerial };
 
             SafeUi(delegate
             {
                 _capsule.SetTransferProgress(false, 0, "");
-                UpdateVisuals(_currentState, _currentModel, _currentSerial, gdOnline, gdName, gdIp);
+                ApplyStateSnapshot(curSnap, gd);
 
                 if (totalFailed == 0 && totalSent > 0)
                 {
@@ -1454,18 +1622,16 @@ namespace PhoneStatusTrayApp
                 try
                 {
                     LiteDropStateResp gd = FetchLiteDropState();
-                    bool gdOnline = (gd != null && gd.phoneOnline);
-                    string gdName = (gdOnline && gd.phone != null) ? (gd.phone.name ?? "") : "";
-                    string gdIp = (gdOnline && gd.phone != null) ? (gd.phone.ip ?? "") : "";
 
                     if (Volatile.Read(ref _isReconnecting) == 1)
                     {
-                        SafeUi(delegate { UpdateVisuals(_currentState, _currentModel, _currentSerial, gdOnline, gdName, gdIp); });
+                        StatusSnapshot keepSnap = new StatusSnapshot { State = _currentState, Model = _currentModel, Serial = _currentSerial };
+                        SafeUi(delegate { ApplyStateSnapshot(keepSnap, gd); });
                         return;
                     }
 
                     StatusSnapshot snap = CheckAdbDevices();
-                    SafeUi(delegate { UpdateVisuals(snap.State, snap.Model, snap.Serial, gdOnline, gdName, gdIp); });
+                    SafeUi(delegate { ApplyStateSnapshot(snap, gd); });
 
                     if (snap.State == ConnState.Disconnected)
                     {
@@ -1582,15 +1748,9 @@ namespace PhoneStatusTrayApp
                         return;
                     }
 
-                    // 1. Active LiteDrop phone IP + hotspot default gateways + remembered last IP
+                    // 1. Hotspot default gateways + remembered last IP
                     List<string> candidates = new List<string>();
                     HashSet<string> seen = new HashSet<string>();
-
-                    if (!string.IsNullOrEmpty(_litedropPhoneIp) && Regex.IsMatch(_litedropPhoneIp, @"^(\d{1,3}\.){3}\d{1,3}$"))
-                    {
-                        string gt = _litedropPhoneIp + ":" + ADB_PORT;
-                        if (seen.Add(gt)) candidates.Add(gt);
-                    }
 
                     try
                     {
@@ -1721,10 +1881,61 @@ namespace PhoneStatusTrayApp
             catch { }
         }
 
+        private void PostLiteDropActionAsync(string url, string jsonBody, string okFlash, string errFlash)
+        {
+            Task.Run(delegate
+            {
+                bool ok = false;
+                try
+                {
+                    byte[] payload = Encoding.UTF8.GetBytes(string.IsNullOrEmpty(jsonBody) ? "{}" : jsonBody);
+                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+                    req.Method = "POST";
+                    req.Proxy = null;
+                    req.Timeout = 4000;
+                    req.ReadWriteTimeout = 4000;
+                    req.KeepAlive = false;
+                    req.ContentType = "application/json; charset=utf-8";
+                    req.ContentLength = payload.Length;
+                    using (Stream rs = req.GetRequestStream())
+                    {
+                        rs.Write(payload, 0, payload.Length);
+                    }
+                    using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                    {
+                        ok = ((int)resp.StatusCode >= 200 && (int)resp.StatusCode < 300);
+                    }
+                }
+                catch
+                {
+                    ok = false;
+                }
+
+                SafeUi(delegate
+                {
+                    _capsule.ShowFlash(ok ? CapsuleFlashMode.Success : CapsuleFlashMode.Error, ok ? okFlash : errFlash, 2000);
+                });
+            });
+        }
+
+        private void TriggerPhoneRing()
+        {
+            PostLiteDropActionAsync(LITEDROP_RING_URL, "{}", "已响铃查找手机", "响铃失败 · 请查连接");
+        }
+
+        private void TriggerPhoneScreenToggle()
+        {
+            PostLiteDropActionAsync(LITEDROP_SCREEN_URL, "{\"action\":\"toggle\"}", "已切换手机屏幕", "切换失败 · 请查连接");
+        }
+
         private void ExitApp()
         {
             try
             {
+                if (_localEngine != null)
+                {
+                    _localEngine.Dispose();
+                }
                 _pollTimer.Stop();
                 _autoReconnectTimer.Stop();
                 _clickTimer.Stop();
@@ -1741,6 +1952,906 @@ namespace PhoneStatusTrayApp
             }
             catch { }
             ExitThread();
+        }
+    }
+
+    public class InputCommand
+    {
+        public string cmd = "";
+        public double? dx = null;
+        public double? dy = null;
+        public double? x = null;
+        public double? y = null;
+        public double? delta = null;
+        public string text = "";
+        public string key = "";
+        public string action = "";
+        public double? value = null;
+        public double? minutes = null;
+        public string button = "";
+    }
+
+    public class OcrRequest
+    {
+        public string path = "";
+    }
+
+    internal static class CoreAudioVolume
+    {
+        [ComImport]
+        [Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
+        private class MMDeviceEnumeratorComObject
+        {
+        }
+
+        [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6")]
+        [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IMMDeviceEnumerator
+        {
+            int NotImpl1();
+            [PreserveSig]
+            int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice ppDevice);
+        }
+
+        [Guid("D666063F-1587-4E43-81F1-B948E807363F")]
+        [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IMMDevice
+        {
+            [PreserveSig]
+            int Activate(ref Guid iid, int dwClsCtx, IntPtr pActivationParams, [MarshalAs(UnmanagedType.IUnknown)] out object ppInterface);
+        }
+
+        [Guid("5CDF2C82-841E-4546-9722-0CF74078229A")]
+        [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IAudioEndpointVolume
+        {
+            int NotImpl1();
+            int NotImpl2();
+            int NotImpl3();
+            int NotImpl4();
+            [PreserveSig]
+            int SetMasterVolumeLevelScalar(float fLevel, ref Guid pguidEventContext);
+            int NotImpl5();
+            [PreserveSig]
+            int GetMasterVolumeLevelScalar(out float pfLevel);
+            int NotImpl6();
+            int NotImpl7();
+            int NotImpl8();
+            int NotImpl9();
+            [PreserveSig]
+            int SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, ref Guid pguidEventContext);
+            [PreserveSig]
+            int GetMute([MarshalAs(UnmanagedType.Bool)] out bool pbMute);
+        }
+
+        private static readonly Guid IID_IAudioEndpointVolume = new Guid("5CDF2C82-841E-4546-9722-0CF74078229A");
+
+        public static bool GetVolume(out int volumePercent, out bool muted)
+        {
+            volumePercent = -1;
+            muted = false;
+            IMMDeviceEnumerator enumerator = null;
+            IMMDevice device = null;
+            IAudioEndpointVolume endpoint = null;
+            try
+            {
+                enumerator = (IMMDeviceEnumerator)(new MMDeviceEnumeratorComObject());
+                if (enumerator.GetDefaultAudioEndpoint(0, 1, out device) != 0 || device == null) return false;
+                Guid iid = IID_IAudioEndpointVolume;
+                object obj;
+                if (device.Activate(ref iid, 23, IntPtr.Zero, out obj) != 0 || obj == null) return false;
+                endpoint = (IAudioEndpointVolume)obj;
+                float scalar;
+                if (endpoint.GetMasterVolumeLevelScalar(out scalar) == 0)
+                {
+                    volumePercent = (int)Math.Round(Math.Max(0f, Math.Min(1f, scalar)) * 100f);
+                }
+                bool isMuted;
+                if (endpoint.GetMute(out isMuted) == 0)
+                {
+                    muted = isMuted;
+                }
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                if (endpoint != null) try { Marshal.ReleaseComObject(endpoint); } catch { }
+                if (device != null) try { Marshal.ReleaseComObject(device); } catch { }
+                if (enumerator != null) try { Marshal.ReleaseComObject(enumerator); } catch { }
+            }
+        }
+
+        public static bool SetVolume(int volumePercent)
+        {
+            IMMDeviceEnumerator enumerator = null;
+            IMMDevice device = null;
+            IAudioEndpointVolume endpoint = null;
+            try
+            {
+                enumerator = (IMMDeviceEnumerator)(new MMDeviceEnumeratorComObject());
+                if (enumerator.GetDefaultAudioEndpoint(0, 1, out device) != 0 || device == null) return false;
+                Guid iid = IID_IAudioEndpointVolume;
+                object obj;
+                if (device.Activate(ref iid, 23, IntPtr.Zero, out obj) != 0 || obj == null) return false;
+                endpoint = (IAudioEndpointVolume)obj;
+                float scalar = Math.Max(0, Math.Min(100, volumePercent)) / 100.0f;
+                Guid ctx = Guid.Empty;
+                return endpoint.SetMasterVolumeLevelScalar(scalar, ref ctx) == 0;
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                if (endpoint != null) try { Marshal.ReleaseComObject(endpoint); } catch { }
+                if (device != null) try { Marshal.ReleaseComObject(device); } catch { }
+                if (enumerator != null) try { Marshal.ReleaseComObject(enumerator); } catch { }
+            }
+        }
+    }
+
+    internal sealed class Win32LocalEngine : IDisposable
+    {
+        private const string LISTEN_PREFIX = "http://127.0.0.1:19877/";
+        private const uint INPUT_MOUSE = 0;
+        private const uint INPUT_KEYBOARD = 1;
+        private const uint MOUSEEVENTF_MOVE = 0x0001;
+        private const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
+        private const uint MOUSEEVENTF_LEFTUP = 0x0004;
+        private const uint MOUSEEVENTF_RIGHTDOWN = 0x0008;
+        private const uint MOUSEEVENTF_RIGHTUP = 0x0010;
+        private const uint MOUSEEVENTF_WHEEL = 0x0800;
+        private const uint MOUSEEVENTF_ABSOLUTE = 0x8000;
+        private const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
+        private const uint KEYEVENTF_KEYUP = 0x0002;
+        private const uint KEYEVENTF_UNICODE = 0x0004;
+
+        private static readonly DateTime UnixEpoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        private static readonly ImageCodecInfo JpegCodec = FindJpegCodec();
+
+        private HttpListener _listener;
+        private volatile bool _running = false;
+        private long _shutdownAtMs = 0;
+        private readonly object _shutdownLock = new object();
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct INPUT
+        {
+            public uint type;
+            public InputUnion U;
+        }
+
+        [StructLayout(LayoutKind.Explicit)]
+        private struct InputUnion
+        {
+            [FieldOffset(0)] public MOUSEINPUT mi;
+            [FieldOffset(0)] public KEYBDINPUT ki;
+            [FieldOffset(0)] public HARDWAREINPUT hi;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MOUSEINPUT
+        {
+            public int dx;
+            public int dy;
+            public uint mouseData;
+            public uint dwFlags;
+            public uint time;
+            public IntPtr dwExtraInfo;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct KEYBDINPUT
+        {
+            public ushort wVk;
+            public ushort wScan;
+            public uint dwFlags;
+            public uint time;
+            public IntPtr dwExtraInfo;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct HARDWAREINPUT
+        {
+            public uint uMsg;
+            public ushort wParamL;
+            public ushort wParamH;
+        }
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool LockWorkStation();
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr SendMessageTimeout(
+            IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam,
+            uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
+
+        private static ImageCodecInfo FindJpegCodec()
+        {
+            foreach (ImageCodecInfo codec in ImageCodecInfo.GetImageEncoders())
+            {
+                if (codec.FormatID == ImageFormat.Jpeg.Guid)
+                {
+                    return codec;
+                }
+            }
+            return null;
+        }
+
+        public void Start()
+        {
+            if (_running) return;
+            try
+            {
+                _listener = new HttpListener();
+                _listener.Prefixes.Add(LISTEN_PREFIX);
+                _listener.Start();
+                _running = true;
+                ThreadPool.QueueUserWorkItem(delegate { AcceptLoop(); });
+            }
+            catch
+            {
+                _running = false;
+            }
+        }
+
+        public void Dispose()
+        {
+            _running = false;
+            try
+            {
+                if (_listener != null)
+                {
+                    _listener.Stop();
+                    _listener.Close();
+                    _listener = null;
+                }
+            }
+            catch { }
+        }
+
+        private void AcceptLoop()
+        {
+            while (_running && _listener != null && _listener.IsListening)
+            {
+                try
+                {
+                    HttpListenerContext ctx = _listener.GetContext();
+                    ThreadPool.QueueUserWorkItem(delegate { HandleContext(ctx); });
+                }
+                catch
+                {
+                    if (!_running) break;
+                }
+            }
+        }
+
+        private void HandleContext(HttpListenerContext ctx)
+        {
+            try
+            {
+                HttpListenerRequest req = ctx.Request;
+                HttpListenerResponse resp = ctx.Response;
+                resp.Headers["Access-Control-Allow-Origin"] = "*";
+                resp.Headers["Cache-Control"] = "no-store";
+
+                string path = (req.Url != null ? req.Url.AbsolutePath : "/").TrimEnd('/').ToLowerInvariant();
+                if (string.IsNullOrEmpty(path)) path = "/";
+
+                if (req.HttpMethod == "OPTIONS")
+                {
+                    resp.Headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS";
+                    resp.Headers["Access-Control-Allow-Headers"] = "Content-Type";
+                    resp.StatusCode = 204;
+                    resp.Close();
+                    return;
+                }
+
+                if (req.HttpMethod == "GET" && path == "/screen")
+                {
+                    HandleScreen(req, resp);
+                    return;
+                }
+                if (req.HttpMethod == "POST" && path == "/input")
+                {
+                    HandleInput(req, resp);
+                    return;
+                }
+                if (req.HttpMethod == "GET" && path == "/status")
+                {
+                    HandleStatus(resp);
+                    return;
+                }
+                if (req.HttpMethod == "POST" && path == "/ocr")
+                {
+                    HandleOcr(req, resp);
+                    return;
+                }
+
+                WriteJson(resp, 404, new { ok = false, error = "not_found" });
+            }
+            catch
+            {
+                try { ctx.Response.Abort(); } catch { }
+            }
+        }
+
+        private void HandleScreen(HttpListenerRequest req, HttpListenerResponse resp)
+        {
+            int quality = 60;
+            float scale = 0.6f;
+
+            string qStr = req.QueryString["q"];
+            int parsedQ;
+            if (!string.IsNullOrEmpty(qStr) && int.TryParse(qStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsedQ))
+            {
+                quality = Math.Max(10, Math.Min(100, parsedQ));
+            }
+
+            string sStr = req.QueryString["scale"];
+            float parsedS;
+            if (!string.IsNullOrEmpty(sStr) && float.TryParse(sStr, NumberStyles.Float, CultureInfo.InvariantCulture, out parsedS))
+            {
+                scale = Math.Max(0.1f, Math.Min(1.0f, parsedS));
+            }
+
+            byte[] jpegBytes = CaptureScreenJpeg(quality, scale);
+            if (jpegBytes == null || jpegBytes.Length == 0)
+            {
+                WriteJson(resp, 500, new { ok = false, error = "capture_failed" });
+                return;
+            }
+
+            resp.StatusCode = 200;
+            resp.ContentType = "image/jpeg";
+            resp.ContentLength64 = jpegBytes.Length;
+            using (Stream os = resp.OutputStream)
+            {
+                os.Write(jpegBytes, 0, jpegBytes.Length);
+            }
+        }
+
+        private static byte[] CaptureScreenJpeg(int quality, float scale)
+        {
+            Rectangle bounds = Screen.PrimaryScreen.Bounds;
+            int sw = bounds.Width;
+            int sh = bounds.Height;
+            if (sw <= 0 || sh <= 0) return null;
+
+            using (Bitmap fullBmp = new Bitmap(sw, sh, PixelFormat.Format24bppRgb))
+            {
+                using (Graphics g = Graphics.FromImage(fullBmp))
+                {
+                    g.CopyFromScreen(bounds.X, bounds.Y, 0, 0, bounds.Size, CopyPixelOperation.SourceCopy);
+                }
+
+                if (scale < 0.999f)
+                {
+                    int tw = Math.Max(16, (int)Math.Round(sw * scale));
+                    int th = Math.Max(16, (int)Math.Round(sh * scale));
+                    using (Bitmap resized = new Bitmap(tw, th, PixelFormat.Format24bppRgb))
+                    {
+                        using (Graphics rg = Graphics.FromImage(resized))
+                        {
+                            rg.InterpolationMode = InterpolationMode.Bilinear;
+                            rg.CompositingQuality = CompositingQuality.HighSpeed;
+                            rg.PixelOffsetMode = PixelOffsetMode.HighSpeed;
+                            rg.DrawImage(fullBmp, 0, 0, tw, th);
+                        }
+                        return EncodeJpeg(resized, quality);
+                    }
+                }
+
+                return EncodeJpeg(fullBmp, quality);
+            }
+        }
+
+        private static byte[] EncodeJpeg(Bitmap bmp, int quality)
+        {
+            using (MemoryStream ms = new MemoryStream(65536))
+            {
+                if (JpegCodec != null)
+                {
+                    using (EncoderParameters ep = new EncoderParameters(1))
+                    using (EncoderParameter p = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)quality))
+                    {
+                        ep.Param[0] = p;
+                        bmp.Save(ms, JpegCodec, ep);
+                    }
+                }
+                else
+                {
+                    bmp.Save(ms, ImageFormat.Jpeg);
+                }
+                return ms.ToArray();
+            }
+        }
+
+        private void HandleStatus(HttpListenerResponse resp)
+        {
+            Rectangle bounds = Screen.PrimaryScreen.Bounds;
+            int vol;
+            bool muted;
+            if (!CoreAudioVolume.GetVolume(out vol, out muted))
+            {
+                vol = -1;
+                muted = false;
+            }
+
+            long nowMs = (long)(DateTime.UtcNow - UnixEpoch).TotalMilliseconds;
+            object shutdownAtObj = null;
+            lock (_shutdownLock)
+            {
+                if (_shutdownAtMs > nowMs)
+                {
+                    shutdownAtObj = _shutdownAtMs;
+                }
+                else if (_shutdownAtMs != 0)
+                {
+                    _shutdownAtMs = 0;
+                }
+            }
+
+            WriteJson(resp, 200, new
+            {
+                ok = true,
+                screenW = bounds.Width,
+                screenH = bounds.Height,
+                shutdownAt = shutdownAtObj,
+                volume = vol,
+                muted = muted
+            });
+        }
+
+        private void HandleInput(HttpListenerRequest req, HttpListenerResponse resp)
+        {
+            string body = ReadBodyUtf8(req);
+            JavaScriptSerializer ser = new JavaScriptSerializer();
+            InputCommand cmd = null;
+            try
+            {
+                cmd = ser.Deserialize<InputCommand>(body);
+            }
+            catch
+            {
+                WriteJson(resp, 400, new { ok = false, error = "invalid_json" });
+                return;
+            }
+
+            if (cmd == null || string.IsNullOrEmpty(cmd.cmd))
+            {
+                WriteJson(resp, 400, new { ok = false, error = "missing_cmd" });
+                return;
+            }
+
+            string op = cmd.cmd.Trim().ToLowerInvariant();
+            switch (op)
+            {
+                case "move":
+                    SendMouse((int)Math.Round(cmd.dx ?? 0), (int)Math.Round(cmd.dy ?? 0), 0, MOUSEEVENTF_MOVE);
+                    break;
+
+                case "moveabs":
+                    MoveAbs(cmd.x ?? 0.5, cmd.y ?? 0.5);
+                    break;
+
+                case "click":
+                    if (cmd.x.HasValue && cmd.y.HasValue) MoveAbs(cmd.x.Value, cmd.y.Value);
+                    SendMouseClick(false);
+                    break;
+
+                case "rclick":
+                    if (cmd.x.HasValue && cmd.y.HasValue) MoveAbs(cmd.x.Value, cmd.y.Value);
+                    SendMouseClick(true);
+                    break;
+
+                case "dblclick":
+                    if (cmd.x.HasValue && cmd.y.HasValue) MoveAbs(cmd.x.Value, cmd.y.Value);
+                    SendMouseClick(false);
+                    Thread.Sleep(35);
+                    SendMouseClick(false);
+                    break;
+
+                case "down":
+                    if (cmd.x.HasValue && cmd.y.HasValue) MoveAbs(cmd.x.Value, cmd.y.Value);
+                    bool rightDown = string.Equals(cmd.action, "right", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(cmd.button, "right", StringComparison.OrdinalIgnoreCase);
+                    SendMouse(0, 0, 0, rightDown ? MOUSEEVENTF_RIGHTDOWN : MOUSEEVENTF_LEFTDOWN);
+                    break;
+
+                case "up":
+                    if (cmd.x.HasValue && cmd.y.HasValue) MoveAbs(cmd.x.Value, cmd.y.Value);
+                    bool rightUp = string.Equals(cmd.action, "right", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(cmd.button, "right", StringComparison.OrdinalIgnoreCase);
+                    SendMouse(0, 0, 0, rightUp ? MOUSEEVENTF_RIGHTUP : MOUSEEVENTF_LEFTUP);
+                    break;
+
+                case "scroll":
+                    int wheelDelta = (int)Math.Round(cmd.delta ?? 0);
+                    SendMouse(0, 0, unchecked((uint)wheelDelta), MOUSEEVENTF_WHEEL);
+                    break;
+
+                case "type":
+                    SendUnicodeText(cmd.text ?? "");
+                    break;
+
+                case "key":
+                    SendSpecialKey(cmd.key ?? "");
+                    break;
+
+                case "media":
+                    SendMediaKey(!string.IsNullOrEmpty(cmd.action) ? cmd.action : (cmd.key ?? ""));
+                    break;
+
+                case "vol":
+                    HandleVolumeCommand(!string.IsNullOrEmpty(cmd.action) ? cmd.action : (cmd.key ?? ""), cmd.value);
+                    break;
+
+                case "power":
+                    HandlePowerCommand(cmd.action ?? "", cmd.minutes);
+                    break;
+
+                default:
+                    WriteJson(resp, 400, new { ok = false, error = "unknown_cmd" });
+                    return;
+            }
+
+            WriteJson(resp, 200, new { ok = true });
+        }
+
+        private void HandleOcr(HttpListenerRequest req, HttpListenerResponse resp)
+        {
+            string body = ReadBodyUtf8(req);
+            JavaScriptSerializer ser = new JavaScriptSerializer();
+            OcrRequest ocrReq = null;
+            try
+            {
+                ocrReq = ser.Deserialize<OcrRequest>(body);
+            }
+            catch
+            {
+                WriteJson(resp, 400, new { ok = false, error = "invalid_json" });
+                return;
+            }
+
+            string imgPath = (ocrReq != null ? (ocrReq.path ?? "").Trim() : "");
+            if (string.IsNullOrEmpty(imgPath) || !File.Exists(imgPath))
+            {
+                WriteJson(resp, 400, new { ok = false, error = "file_not_found" });
+                return;
+            }
+
+            string text;
+            string err;
+            if (RunWinRtOcr(imgPath, out text, out err))
+            {
+                WriteJson(resp, 200, new { ok = true, text = text ?? "" });
+            }
+            else
+            {
+                WriteJson(resp, 500, new { ok = false, error = string.IsNullOrEmpty(err) ? "ocr_failed" : err });
+            }
+        }
+
+        private static bool RunWinRtOcr(string imagePath, out string ocrText, out string error)
+        {
+            ocrText = "";
+            error = "";
+            try
+            {
+                string psScript =
+                    "$OutputEncoding = [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; " +
+                    "Add-Type -AssemblyName System.Runtime.WindowsRuntime; " +
+                    "$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime]; " +
+                    "$null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics.Imaging, ContentType=WindowsRuntime]; " +
+                    "$null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime]; " +
+                    "$null = [Windows.Globalization.Language, Windows.Globalization, ContentType=WindowsRuntime]; " +
+                    "$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]; " +
+                    "function Await($WinRtTask, $ResultType) { $m = $asTaskGeneric.MakeGenericMethod($ResultType); $t = $m.Invoke($null, @($WinRtTask)); $t.Wait(-1) | Out-Null; $t.Result }; " +
+                    "$p = $env:LITEDROP_OCR_PATH; " +
+                    "$file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($p)) ([Windows.Storage.StorageFile]); " +
+                    "$stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream]); " +
+                    "$decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder]); " +
+                    "$bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap]); " +
+                    "$engine = $null; " +
+                    "foreach ($tag in @('zh-Hans-CN','zh-Hans','en-US','en')) { $lang = New-Object Windows.Globalization.Language($tag); if ([Windows.Media.Ocr.OcrEngine]::IsLanguageSupported($lang)) { $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang); if ($engine -ne $null) { break } } }; " +
+                    "if ($engine -eq $null) { $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages() }; " +
+                    "$res = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult]); " +
+                    "$stream.Dispose(); " +
+                    "$lines = @(); foreach ($ln in $res.Lines) { $lines += $ln.Text }; " +
+                    "[Console]::Out.Write(($lines -join [Environment]::NewLine))";
+
+                ProcessStartInfo psi = new ProcessStartInfo
+                {
+                    FileName = "powershell.exe",
+                    Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"" + psScript.Replace("\"", "\\\"") + "\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    StandardOutputEncoding = Encoding.UTF8,
+                    StandardErrorEncoding = Encoding.UTF8
+                };
+                psi.EnvironmentVariables["LITEDROP_OCR_PATH"] = Path.GetFullPath(imagePath);
+
+                using (Process proc = Process.Start(psi))
+                {
+                    if (proc == null)
+                    {
+                        error = "spawn_failed";
+                        return false;
+                    }
+
+                    string stdout = "";
+                    string stderr = "";
+                    Thread tOut = new Thread(new ThreadStart(delegate { try { stdout = proc.StandardOutput.ReadToEnd(); } catch { } }));
+                    Thread tErr = new Thread(new ThreadStart(delegate { try { stderr = proc.StandardError.ReadToEnd(); } catch { } }));
+                    tOut.IsBackground = true;
+                    tErr.IsBackground = true;
+                    tOut.Start();
+                    tErr.Start();
+
+                    if (!proc.WaitForExit(20000))
+                    {
+                        try { proc.Kill(); } catch { }
+                        error = "ocr_timeout";
+                        return false;
+                    }
+                    tOut.Join(2000);
+                    tErr.Join(2000);
+
+                    if (proc.ExitCode != 0 && string.IsNullOrEmpty(stdout))
+                    {
+                        error = string.IsNullOrEmpty(stderr) ? "ocr_exit_error" : stderr.Trim();
+                        return false;
+                    }
+
+                    ocrText = (stdout ?? "").Replace("\r\n", "\n").Trim();
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        private static void MoveAbs(double normX, double normY)
+        {
+            double cx = Math.Max(0.0, Math.Min(1.0, normX));
+            double cy = Math.Max(0.0, Math.Min(1.0, normY));
+            int absX = (int)Math.Round(cx * 65535.0);
+            int absY = (int)Math.Round(cy * 65535.0);
+            SendMouse(absX, absY, 0, MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE);
+        }
+
+        private static void SendMouse(int dx, int dy, uint mouseData, uint flags)
+        {
+            INPUT[] arr = new INPUT[1];
+            arr[0].type = INPUT_MOUSE;
+            arr[0].U.mi.dx = dx;
+            arr[0].U.mi.dy = dy;
+            arr[0].U.mi.mouseData = mouseData;
+            arr[0].U.mi.dwFlags = flags;
+            SendInput(1, arr, Marshal.SizeOf(typeof(INPUT)));
+        }
+
+        private static void SendMouseClick(bool rightButton)
+        {
+            INPUT[] arr = new INPUT[2];
+            arr[0].type = INPUT_MOUSE;
+            arr[0].U.mi.dwFlags = rightButton ? MOUSEEVENTF_RIGHTDOWN : MOUSEEVENTF_LEFTDOWN;
+            arr[1].type = INPUT_MOUSE;
+            arr[1].U.mi.dwFlags = rightButton ? MOUSEEVENTF_RIGHTUP : MOUSEEVENTF_LEFTUP;
+            SendInput(2, arr, Marshal.SizeOf(typeof(INPUT)));
+        }
+
+        private static void SendKeyTap(ushort vk, bool extended)
+        {
+            uint ext = extended ? KEYEVENTF_EXTENDEDKEY : 0u;
+            INPUT[] arr = new INPUT[2];
+            arr[0].type = INPUT_KEYBOARD;
+            arr[0].U.ki.wVk = vk;
+            arr[0].U.ki.dwFlags = ext;
+            arr[1].type = INPUT_KEYBOARD;
+            arr[1].U.ki.wVk = vk;
+            arr[1].U.ki.dwFlags = ext | KEYEVENTF_KEYUP;
+            SendInput(2, arr, Marshal.SizeOf(typeof(INPUT)));
+        }
+
+        private static void SendKeyCombo(ushort modVk, ushort keyVk)
+        {
+            INPUT[] arr = new INPUT[4];
+            arr[0].type = INPUT_KEYBOARD;
+            arr[0].U.ki.wVk = modVk;
+            arr[1].type = INPUT_KEYBOARD;
+            arr[1].U.ki.wVk = keyVk;
+            arr[2].type = INPUT_KEYBOARD;
+            arr[2].U.ki.wVk = keyVk;
+            arr[2].U.ki.dwFlags = KEYEVENTF_KEYUP;
+            arr[3].type = INPUT_KEYBOARD;
+            arr[3].U.ki.wVk = modVk;
+            arr[3].U.ki.dwFlags = KEYEVENTF_KEYUP;
+            SendInput(4, arr, Marshal.SizeOf(typeof(INPUT)));
+        }
+
+        private static void SendUnicodeText(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            List<INPUT> list = new List<INPUT>(text.Length * 2);
+            foreach (char ch in text)
+            {
+                if (ch == '\r') continue;
+                if (ch == '\n')
+                {
+                    INPUT d = new INPUT { type = INPUT_KEYBOARD };
+                    d.U.ki.wVk = 0x0D;
+                    INPUT u = new INPUT { type = INPUT_KEYBOARD };
+                    u.U.ki.wVk = 0x0D;
+                    u.U.ki.dwFlags = KEYEVENTF_KEYUP;
+                    list.Add(d);
+                    list.Add(u);
+                }
+                else
+                {
+                    INPUT d = new INPUT { type = INPUT_KEYBOARD };
+                    d.U.ki.wVk = 0;
+                    d.U.ki.wScan = (ushort)ch;
+                    d.U.ki.dwFlags = KEYEVENTF_UNICODE;
+                    INPUT u = new INPUT { type = INPUT_KEYBOARD };
+                    u.U.ki.wVk = 0;
+                    u.U.ki.wScan = (ushort)ch;
+                    u.U.ki.dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP;
+                    list.Add(d);
+                    list.Add(u);
+                }
+            }
+            if (list.Count > 0)
+            {
+                INPUT[] arr = list.ToArray();
+                SendInput((uint)arr.Length, arr, Marshal.SizeOf(typeof(INPUT)));
+            }
+        }
+
+        private static void SendSpecialKey(string keyName)
+        {
+            switch ((keyName ?? "").Trim().ToLowerInvariant())
+            {
+                case "enter": SendKeyTap(0x0D, false); break;
+                case "backspace": SendKeyTap(0x08, false); break;
+                case "escape":
+                case "esc": SendKeyTap(0x1B, false); break;
+                case "tab": SendKeyTap(0x09, false); break;
+                case "space": SendKeyTap(0x20, false); break;
+                case "left": SendKeyTap(0x25, true); break;
+                case "up": SendKeyTap(0x26, true); break;
+                case "right": SendKeyTap(0x27, true); break;
+                case "down": SendKeyTap(0x28, true); break;
+                case "win": SendKeyTap(0x5B, true); break;
+                case "delete":
+                case "del": SendKeyTap(0x2E, true); break;
+                case "ctrl_c": SendKeyCombo(0x11, 0x43); break;
+                case "ctrl_v": SendKeyCombo(0x11, 0x56); break;
+                case "ctrl_z": SendKeyCombo(0x11, 0x5A); break;
+                case "ctrl_a": SendKeyCombo(0x11, 0x41); break;
+                case "alt_f4": SendKeyCombo(0x12, 0x73); break;
+                case "alt_tab": SendKeyCombo(0x12, 0x09); break;
+            }
+        }
+
+        private static void SendMediaKey(string action)
+        {
+            switch ((action ?? "").Trim().ToLowerInvariant())
+            {
+                case "playpause": SendKeyTap(0xB3, true); break;
+                case "next": SendKeyTap(0xB0, true); break;
+                case "prev": SendKeyTap(0xB1, true); break;
+            }
+        }
+
+        private static void HandleVolumeCommand(string action, double? value)
+        {
+            string act = (action ?? "").Trim().ToLowerInvariant();
+            if (act == "up")
+            {
+                SendKeyTap(0xAF, true);
+            }
+            else if (act == "down")
+            {
+                SendKeyTap(0xAE, true);
+            }
+            else if (act == "mute")
+            {
+                SendKeyTap(0xAD, true);
+            }
+            else if (act == "set" && value.HasValue)
+            {
+                int target = (int)Math.Round(Math.Max(0.0, Math.Min(100.0, value.Value)));
+                CoreAudioVolume.SetVolume(target);
+            }
+        }
+
+        private void HandlePowerCommand(string action, double? minutes)
+        {
+            string act = (action ?? "").Trim().ToLowerInvariant();
+            if (act == "lock")
+            {
+                LockWorkStation();
+            }
+            else if (act == "screenoff")
+            {
+                IntPtr res;
+                SendMessageTimeout((IntPtr)0xFFFF, 0x0112, (IntPtr)0xF170, (IntPtr)2, 0x0002, 1500, out res);
+            }
+            else if (act == "shutdown")
+            {
+                int mins = Math.Max(1, (int)Math.Round(minutes ?? 1.0));
+                int secs = mins * 60;
+                RunHidden("shutdown.exe", "/s /t " + secs);
+                long targetMs = (long)(DateTime.UtcNow.AddSeconds(secs) - UnixEpoch).TotalMilliseconds;
+                lock (_shutdownLock)
+                {
+                    _shutdownAtMs = targetMs;
+                }
+            }
+            else if (act == "cancelshutdown" || act == "cancel")
+            {
+                RunHidden("shutdown.exe", "/a");
+                lock (_shutdownLock)
+                {
+                    _shutdownAtMs = 0;
+                }
+            }
+        }
+
+        private static void RunHidden(string exe, string args)
+        {
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo
+                {
+                    FileName = exe,
+                    Arguments = args,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                using (Process p = Process.Start(psi))
+                {
+                    if (p != null) p.WaitForExit(3000);
+                }
+            }
+            catch { }
+        }
+
+        private static string ReadBodyUtf8(HttpListenerRequest req)
+        {
+            if (req.InputStream == null) return "";
+            using (StreamReader sr = new StreamReader(req.InputStream, Encoding.UTF8))
+            {
+                return sr.ReadToEnd();
+            }
+        }
+
+        private static void WriteJson(HttpListenerResponse resp, int statusCode, object payload)
+        {
+            JavaScriptSerializer ser = new JavaScriptSerializer();
+            byte[] buf = Encoding.UTF8.GetBytes(ser.Serialize(payload));
+            resp.StatusCode = statusCode;
+            resp.ContentType = "application/json; charset=utf-8";
+            resp.ContentLength64 = buf.Length;
+            using (Stream os = resp.OutputStream)
+            {
+                os.Write(buf, 0, buf.Length);
+            }
         }
     }
 

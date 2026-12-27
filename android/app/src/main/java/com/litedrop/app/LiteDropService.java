@@ -8,17 +8,21 @@ import android.app.Service;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.content.res.AssetFileDescriptor;
 import android.database.Cursor;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.util.Log;
 
@@ -26,10 +30,13 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -51,6 +58,7 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
     public static final String ACTION_ENQUEUE_TEXT = "com.litedrop.app.ACTION_ENQUEUE_TEXT";
     public static final String EXTRA_URIS = "extra_uris";
     public static final String EXTRA_TEXT = "extra_text";
+    public static final String EXTRA_OPEN_URL = "extra_open_url";
     public static final String EXTRA_FROM_SHARE = "extra_from_share";
 
     private static final String CHANNEL_ID = "litedrop_bg_channel";
@@ -58,21 +66,27 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
     private static final String PREFS_HIST = "litedrop_history";
     private static final long PENDING_EXPIRE_MS = 30_000L;
     private static final int MAX_UPLOAD_HISTORY = 20;
+    private static final int MAX_DOWNLOAD_HISTORY = 20;
+    private static final long CHUNK_UPLOAD_THRESHOLD = 4L * 1024L * 1024L;
+    private static final int CHUNK_SIZE_BYTES = 2 * 1024 * 1024;
 
     public interface UiCallback {
         void onStateChanged();
         void onToast(String msg);
         void onUploadProgress(JSONObject progress);
+        void onDownloadProgress(JSONObject progress);
     }
 
     private static class PendingItem {
         final Uri uri;
         final String text;
+        final boolean openUrl;
         final long createdAt;
 
-        PendingItem(Uri uri, String text) {
+        PendingItem(Uri uri, String text, boolean openUrl) {
             this.uri = uri;
             this.text = text;
+            this.openUrl = openUrl;
             this.createdAt = System.currentTimeMillis();
         }
     }
@@ -121,18 +135,67 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
         }
     }
 
+    private static class DownloadTask {
+        final String id;
+        final String url;
+        final String name;
+        final String kind;
+        final String mime;
+        volatile long size;
+        volatile long loaded;
+        volatile int pct;
+        volatile String status; // downloading, ok, err, cancelled
+        volatile String message;
+        volatile String speedText;
+        volatile String localPath;
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        volatile HttpURLConnection conn;
+
+        DownloadTask(String id, String url, String name, String kind, String mime) {
+            this.id = id;
+            this.url = url;
+            this.name = name;
+            this.kind = kind;
+            this.mime = mime;
+            this.status = "downloading";
+            this.message = "准备下载...";
+            this.speedText = "";
+            this.localPath = "";
+        }
+
+        JSONObject toJson() {
+            JSONObject obj = new JSONObject();
+            try {
+                obj.put("id", id);
+                obj.put("name", name);
+                obj.put("kind", kind);
+                obj.put("mime", mime);
+                obj.put("size", size);
+                obj.put("loaded", loaded);
+                obj.put("pct", pct);
+                obj.put("status", status);
+                obj.put("message", message);
+                obj.put("speedText", speedText != null ? speedText : "");
+                obj.put("localPath", localPath != null ? localPath : "");
+            } catch (Exception ignored) {}
+            return obj;
+        }
+    }
+
     private static volatile LiteDropService instance;
     private static volatile UiCallback uiCallback;
 
     private LiteDropServer server;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService sendPool = Executors.newSingleThreadExecutor();
+    private final ExecutorService downloadPool = Executors.newFixedThreadPool(2);
     private final ExecutorService probeWaitPool = Executors.newSingleThreadExecutor();
     private final ExecutorService cancelPool = Executors.newCachedThreadPool();
 
     private final List<JSONObject> historyList = new ArrayList<>();
     private final List<PendingItem> pendingQueue = new ArrayList<>();
     private final LinkedHashMap<String, UploadTask> uploadTasks = new LinkedHashMap<>();
+    private final LinkedHashMap<String, DownloadTask> downloadTasks = new LinkedHashMap<>();
     private final AtomicBoolean flushInFlight = new AtomicBoolean(false);
     private final Runnable pendingCleanupRunnable = this::pruneExpiredPending;
 
@@ -179,12 +242,13 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
                 }
             } else if (ACTION_ENQUEUE_TEXT.equals(action)) {
                 String text = intent.getStringExtra(EXTRA_TEXT);
+                boolean openUrl = intent.getBooleanExtra(EXTRA_OPEN_URL, false);
                 boolean fromShare = intent.getBooleanExtra(EXTRA_FROM_SHARE, false);
                 if (text != null && !text.trim().isEmpty()) {
                     if (fromShare) {
                         enqueueSharedText(text);
                     } else {
-                        sendTextAsync(text);
+                        sendTextAsync(text, openUrl);
                     }
                 }
             }
@@ -227,6 +291,7 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
         if (instance == this) instance = null;
         if (server != null) server.stop();
         sendPool.shutdownNow();
+        downloadPool.shutdownNow();
         probeWaitPool.shutdownNow();
         cancelPool.shutdownNow();
         UiCallback cb = uiCallback;
@@ -380,12 +445,96 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
         return server != null ? server.getLastPcIp() : "";
     }
 
+    public String getPcBaseUrl() {
+        String ip = getPcIp();
+        if (ip == null || ip.isEmpty()) ip = getManualPcIp();
+        if (ip == null || ip.isEmpty()) return "";
+        return "http://" + ip + ":" + LiteDropServer.DROP_PORT;
+    }
+
     public boolean setManualPcIp(String ip) {
         return server != null && server.setManualPcIp(ip);
     }
 
     public void scanNow() {
         if (server != null) server.scanNow();
+    }
+
+    public boolean sendUdpInput(String jsonPayload) {
+        return server != null && server.sendUdpInput(jsonPayload);
+    }
+
+    public JSONObject applyPairPayload(String raw) {
+        JSONObject res = new JSONObject();
+        try {
+            if (raw == null || raw.trim().isEmpty()) {
+                res.put("ok", false);
+                res.put("message", "配对内容为空");
+                return res;
+            }
+            String s = raw.trim();
+            List<String> ips = new ArrayList<>();
+            int port = LiteDropServer.DROP_PORT;
+
+            if (s.startsWith("litedrop://")) {
+                Uri uri = Uri.parse(s);
+                String ipsParam = uri.getQueryParameter("ips");
+                if (ipsParam != null && !ipsParam.isEmpty()) {
+                    for (String part : ipsParam.split(",")) {
+                        String p = part.trim();
+                        if (!p.isEmpty() && !ips.contains(p)) ips.add(p);
+                    }
+                }
+                String singleIp = uri.getQueryParameter("ip");
+                if (singleIp != null && !singleIp.trim().isEmpty() && !ips.contains(singleIp.trim())) {
+                    ips.add(singleIp.trim());
+                }
+                String tailIp = uri.getQueryParameter("tailscaleIp");
+                if (tailIp != null && !tailIp.trim().isEmpty() && !ips.contains(tailIp.trim())) {
+                    ips.add(tailIp.trim());
+                }
+                String portParam = uri.getQueryParameter("port");
+                if (portParam != null) {
+                    try { port = Integer.parseInt(portParam.trim()); } catch (Exception ignored) {}
+                }
+            } else {
+                for (String part : s.split("[,\\s]+")) {
+                    String clean = part.trim().replaceFirst("^https?://", "").split(":")[0];
+                    if (clean.matches("^(\\d{1,3}\\.){3}\\d{1,3}$") && !ips.contains(clean)) {
+                        ips.add(clean);
+                    }
+                }
+            }
+
+            if (ips.isEmpty()) {
+                res.put("ok", false);
+                res.put("message", "未识别到有效 IP 地址");
+                return res;
+            }
+
+            res.put("ok", true);
+            res.put("ips", new JSONArray(ips));
+            res.put("port", port);
+            res.put("message", "正在测速连接 " + ips.size() + " 个地址...");
+
+            final List<String> probeList = ips;
+            probeWaitPool.execute(() -> {
+                String winner = server != null ? server.probeAndSavePairIps(probeList) : "";
+                if (!winner.isEmpty()) {
+                    emitToast("配对成功：" + winner);
+                } else {
+                    emitToast("已保存配对地址，等待电脑上线");
+                }
+                UiCallback cb = uiCallback;
+                if (cb != null) cb.onStateChanged();
+            });
+        } catch (Exception e) {
+            try {
+                res.put("ok", false);
+                res.put("message", "解析配对码失败：" + e.getMessage());
+            } catch (Exception ignored) {}
+        }
+        return res;
     }
 
     // ---- Background Upload Queue & Pending Management ----
@@ -398,7 +547,7 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
         synchronized (pendingQueue) {
             pruneExpiredPendingLocked();
             for (Uri u : uris) {
-                if (u != null) pendingQueue.add(new PendingItem(u, null));
+                if (u != null) pendingQueue.add(new PendingItem(u, null, false));
             }
         }
         schedulePendingExpiryCleanup();
@@ -408,19 +557,23 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
     public void enqueueSharedText(String text) {
         if (text == null || text.trim().isEmpty()) return;
         if (isPcOnline()) {
-            sendTextAsync(text);
+            sendTextAsync(text, false);
             return;
         }
         synchronized (pendingQueue) {
             pruneExpiredPendingLocked();
-            pendingQueue.add(new PendingItem(null, text));
+            pendingQueue.add(new PendingItem(null, text, false));
         }
         schedulePendingExpiryCleanup();
         triggerFlushPending(true);
     }
 
     public void sendTextAsync(String text) {
-        sendPool.execute(() -> sendTextInternal(text));
+        sendTextAsync(text, false);
+    }
+
+    public void sendTextAsync(String text, boolean openUrl) {
+        sendPool.execute(() -> sendTextInternal(text, openUrl));
     }
 
     private void schedulePendingExpiryCleanup() {
@@ -473,13 +626,9 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
                 }
 
                 List<Uri> uris = new ArrayList<>();
-                List<String> texts = new ArrayList<>();
                 for (PendingItem item : ready) {
                     if (item.uri != null) uris.add(item.uri);
-                    if (item.text != null) texts.add(item.text);
-                }
-                for (String t : texts) {
-                    sendTextAsync(t);
+                    if (item.text != null) sendTextAsync(item.text, item.openUrl);
                 }
                 if (!uris.isEmpty()) {
                     submitUrisDirectly(uris);
@@ -640,10 +789,8 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
         }
 
         ContentResolver resolver = getContentResolver();
-        HttpURLConnection conn = null;
         AssetFileDescriptor afd = null;
         InputStream in = null;
-        long sent = 0L;
         long fileSize = task.size;
 
         try {
@@ -679,6 +826,233 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
             updateUploadNotification(task.name, 0, "", true);
 
             String pcIp = getPcIp();
+
+            // Use resumable chunked upload for large files (> 4MB)
+            if (fileSize > CHUNK_UPLOAD_THRESHOLD) {
+                Boolean chunkedResult = tryChunkedUpload(task, in, fileSize, pcIp);
+                if (chunkedResult != null) {
+                    return;
+                }
+                // If null, PC does not support v2 chunked upload; reopen stream & fallback to v1.1
+                try { in.close(); } catch (Exception ignored) {}
+                in = resolver.openInputStream(task.uri);
+                if (in == null) throw new IllegalStateException("无法重新读取该文件");
+                task.inputStream = in;
+            }
+
+            runLegacyStreamUpload(task, in, fileSize, pcIp);
+        } catch (Exception e) {
+            if (task.cancelled.get()) {
+                markTaskCancelled(task);
+            } else {
+                task.size = Math.max(fileSize, 0L);
+                task.pct = 0;
+                task.status = "err";
+                task.speedText = "";
+                task.speedBps = 0;
+                String msg = e.getMessage();
+                task.message = "失败：" + (msg != null && !msg.isEmpty() ? msg : "网络中断");
+                task.updatedAt = System.currentTimeMillis();
+                emitUploadProgress(task);
+            }
+        } finally {
+            task.conn = null;
+            task.inputStream = null;
+            try { if (in != null) in.close(); } catch (Exception ignored) {}
+            try { if (afd != null) afd.close(); } catch (Exception ignored) {}
+            finishUploadNotification();
+        }
+    }
+
+    /**
+     * Returns TRUE if handled (ok/cancelled/err), or NULL if PC returned 404 (fallback to v1.1).
+     */
+    private Boolean tryChunkedUpload(UploadTask task, InputStream in, long fileSize, String pcIp) throws Exception {
+        String uploadId = task.id.replace("-", "");
+        // 1. Init
+        HttpURLConnection initConn = (HttpURLConnection) new URL("http://" + pcIp + ":" + LiteDropServer.DROP_PORT + "/api/upload/init").openConnection();
+        task.conn = initConn;
+        initConn.setRequestMethod("POST");
+        initConn.setDoOutput(true);
+        initConn.setConnectTimeout(5000);
+        initConn.setReadTimeout(15000);
+        initConn.setRequestProperty("X-LiteDrop-Token", LiteDropServer.TOKEN);
+        initConn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+
+        JSONObject initBody = new JSONObject();
+        initBody.put("uploadId", uploadId);
+        initBody.put("name", task.name);
+        initBody.put("size", fileSize);
+        initBody.put("chunkSize", CHUNK_SIZE_BYTES);
+        byte[] initBytes = initBody.toString().getBytes(StandardCharsets.UTF_8);
+        initConn.setFixedLengthStreamingMode(initBytes.length);
+        try (OutputStream out = initConn.getOutputStream()) {
+            out.write(initBytes);
+        }
+        int initCode = initConn.getResponseCode();
+        initConn.disconnect();
+        task.conn = null;
+        if (initCode == 404) return null;
+        if (initCode != 200) throw new IllegalStateException("分片初始化失败 HTTP " + initCode);
+
+        // 2. Upload chunks
+        byte[] chunkBuf = new byte[CHUNK_SIZE_BYTES];
+        long sentTotal = 0L;
+        int chunkIndex = 0;
+        long lastSampleMs = System.currentTimeMillis();
+        long lastSampleBytes = 0L;
+        double smoothBps = -1.0;
+
+        while (true) {
+            if (task.cancelled.get()) {
+                markTaskCancelled(task);
+                return Boolean.TRUE;
+            }
+            int readInChunk = 0;
+            while (readInChunk < CHUNK_SIZE_BYTES) {
+                int n = in.read(chunkBuf, readInChunk, CHUNK_SIZE_BYTES - readInChunk);
+                if (n < 0) break;
+                readInChunk += n;
+            }
+            if (readInChunk <= 0) break;
+
+            long offset = sentTotal;
+            int attempts = 0;
+            while (true) {
+                if (task.cancelled.get()) {
+                    markTaskCancelled(task);
+                    return Boolean.TRUE;
+                }
+                attempts++;
+                HttpURLConnection putConn = null;
+                try {
+                    String q = "uploadId=" + URLEncoder.encode(uploadId, "UTF-8")
+                            + "&index=" + chunkIndex
+                            + "&offset=" + offset;
+                    putConn = (HttpURLConnection) new URL("http://" + pcIp + ":" + LiteDropServer.DROP_PORT + "/api/upload/chunk?" + q).openConnection();
+                    task.conn = putConn;
+                    putConn.setRequestMethod("PUT");
+                    putConn.setDoOutput(true);
+                    putConn.setConnectTimeout(6000);
+                    putConn.setReadTimeout(60000);
+                    putConn.setRequestProperty("X-LiteDrop-Token", LiteDropServer.TOKEN);
+                    putConn.setFixedLengthStreamingMode(readInChunk);
+                    try (OutputStream out = putConn.getOutputStream()) {
+                        int off = 0;
+                        while (off < readInChunk) {
+                            if (task.cancelled.get()) {
+                                markTaskCancelled(task);
+                                return Boolean.TRUE;
+                            }
+                            int step = Math.min(65536, readInChunk - off);
+                            out.write(chunkBuf, off, step);
+                            off += step;
+                            long currentSent = sentTotal + off;
+                            long now = System.currentTimeMillis();
+                            long elapsed = now - lastSampleMs;
+                            if (elapsed >= 180L) {
+                                long deltaBytes = currentSent - lastSampleBytes;
+                                double instBps = (deltaBytes * 1000.0) / Math.max(1L, elapsed);
+                                smoothBps = (smoothBps < 0) ? instBps : (smoothBps * 0.65 + instBps * 0.35);
+                                lastSampleMs = now;
+                                lastSampleBytes = currentSent;
+                                long displayTotal = Math.max(fileSize, currentSent);
+                                int pct = displayTotal > 0 ? (int) Math.min(99L, (currentSent * 100L) / displayTotal) : 50;
+                                String speedStr = formatSpeed(smoothBps);
+                                task.size = displayTotal;
+                                task.pct = pct;
+                                task.speedBps = smoothBps;
+                                task.speedText = speedStr;
+                                task.message = "分片发送中...";
+                                task.updatedAt = now;
+                                emitUploadProgress(task);
+                                updateUploadNotification(task.name, pct, speedStr, false);
+                            }
+                        }
+                        out.flush();
+                    }
+                    int code = putConn.getResponseCode();
+                    if (code != 200) throw new IllegalStateException("分片 #" + chunkIndex + " HTTP " + code);
+                    break;
+                } catch (Exception ex) {
+                    if (task.cancelled.get()) {
+                        markTaskCancelled(task);
+                        return Boolean.TRUE;
+                    }
+                    if (attempts >= 3) throw ex;
+                    try { Thread.sleep(400L * attempts); } catch (InterruptedException ie) { throw ex; }
+                } finally {
+                    task.conn = null;
+                    if (putConn != null) putConn.disconnect();
+                }
+            }
+            sentTotal += readInChunk;
+            chunkIndex++;
+        }
+
+        if (task.cancelled.get()) {
+            markTaskCancelled(task);
+            return Boolean.TRUE;
+        }
+
+        // 3. Complete
+        HttpURLConnection doneConn = (HttpURLConnection) new URL("http://" + pcIp + ":" + LiteDropServer.DROP_PORT + "/api/upload/complete").openConnection();
+        task.conn = doneConn;
+        try {
+            doneConn.setRequestMethod("POST");
+            doneConn.setDoOutput(true);
+            doneConn.setConnectTimeout(6000);
+            doneConn.setReadTimeout(120000);
+            doneConn.setRequestProperty("X-LiteDrop-Token", LiteDropServer.TOKEN);
+            doneConn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            JSONObject doneBody = new JSONObject();
+            doneBody.put("uploadId", uploadId);
+            byte[] doneBytes = doneBody.toString().getBytes(StandardCharsets.UTF_8);
+            doneConn.setFixedLengthStreamingMode(doneBytes.length);
+            try (OutputStream out = doneConn.getOutputStream()) {
+                out.write(doneBytes);
+            }
+            int code = doneConn.getResponseCode();
+            if (code == 200) {
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                byte[] b = new byte[4096];
+                try (InputStream respIn = doneConn.getInputStream()) {
+                    int n;
+                    while ((n = respIn.read(b)) >= 0) baos.write(b, 0, n);
+                }
+                JSONObject resp = new JSONObject(baos.toString("UTF-8"));
+                String loc = resp.optString("locationLabel", "电脑");
+                long finalSize = resp.optLong("size", sentTotal);
+                if (finalSize <= 0) finalSize = sentTotal > 0 ? sentTotal : fileSize;
+
+                task.size = finalSize;
+                task.pct = 100;
+                task.status = "ok";
+                task.speedText = "";
+                task.speedBps = 0;
+                task.message = "已存至电脑「" + loc + "」";
+                task.updatedAt = System.currentTimeMillis();
+                emitUploadProgress(task);
+                lastNotifNote = "已发送：" + task.name;
+                addHistoryEntry("out", inferKind(task.name), task.name, finalSize, null, "已存入电脑「" + loc + "」");
+            } else {
+                task.status = "err";
+                task.pct = 0;
+                task.message = "合并失败 HTTP " + code;
+                task.updatedAt = System.currentTimeMillis();
+                emitUploadProgress(task);
+            }
+        } finally {
+            task.conn = null;
+            doneConn.disconnect();
+        }
+        return Boolean.TRUE;
+    }
+
+    private void runLegacyStreamUpload(UploadTask task, InputStream in, long fileSize, String pcIp) throws Exception {
+        HttpURLConnection conn = null;
+        long sent = 0L;
+        try {
             URL url = new URL("http://" + pcIp + ":" + LiteDropServer.DROP_PORT + "/litedrop/upload");
             conn = (HttpURLConnection) url.openConnection();
             task.conn = conn;
@@ -776,30 +1150,212 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
                 task.updatedAt = System.currentTimeMillis();
                 emitUploadProgress(task);
             }
-        } catch (Exception e) {
-            if (task.cancelled.get()) {
-                markTaskCancelled(task);
-            } else {
-                task.size = Math.max(fileSize, sent);
-                task.pct = 0;
+        } finally {
+            task.conn = null;
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    // ---- Background PC File Download (Tab 2) ----
+    public String downloadPcFile(String url, String rawName, String rawKind) {
+        String name = (rawName == null || rawName.trim().isEmpty())
+                ? ("download_" + System.currentTimeMillis())
+                : new File(rawName).getName().replaceAll("[<>:\"/\\\\|?*\\x00-\\x1f]", "_").trim();
+        String kind = (rawKind != null && !rawKind.trim().isEmpty()) ? rawKind.trim().toLowerCase(Locale.ROOT) : inferKind(name);
+        String mime = LiteDropServer.inferMimeStatic(name);
+        String id = UUID.randomUUID().toString();
+        DownloadTask task = new DownloadTask(id, url, name, kind, mime);
+        synchronized (downloadTasks) {
+            downloadTasks.put(id, task);
+            while (downloadTasks.size() > MAX_DOWNLOAD_HISTORY) {
+                Iterator<Map.Entry<String, DownloadTask>> it = downloadTasks.entrySet().iterator();
+                if (it.hasNext()) {
+                    it.next();
+                    it.remove();
+                } else break;
+            }
+        }
+        emitDownloadProgress(task);
+        downloadPool.execute(() -> runDownloadTask(task));
+        return id;
+    }
+
+    public boolean cancelDownload(String taskId) {
+        if (taskId == null || taskId.isEmpty()) return false;
+        DownloadTask task;
+        synchronized (downloadTasks) {
+            task = downloadTasks.get(taskId);
+        }
+        if (task == null || !"downloading".equals(task.status)) return false;
+        task.cancelled.set(true);
+        task.status = "cancelled";
+        task.message = "已取消下载";
+        task.speedText = "";
+        emitDownloadProgress(task);
+        HttpURLConnection c = task.conn;
+        cancelPool.execute(() -> {
+            try { if (c != null) c.disconnect(); } catch (Exception ignored) {}
+        });
+        return true;
+    }
+
+    private void runDownloadTask(DownloadTask task) {
+        HttpURLConnection conn = null;
+        try {
+            URL u = new URL(task.url);
+            conn = (HttpURLConnection) u.openConnection();
+            task.conn = conn;
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(6000);
+            conn.setReadTimeout(180000);
+            conn.setRequestProperty("X-LiteDrop-Token", LiteDropServer.TOKEN);
+
+            int code = conn.getResponseCode();
+            if (code != 200 && code != 206) {
                 task.status = "err";
+                task.message = "下载失败 HTTP " + code;
+                emitDownloadProgress(task);
+                return;
+            }
+            long totalLen = conn.getContentLengthLong();
+            task.size = Math.max(0L, totalLen);
+
+            boolean isMedia = "image".equals(task.kind) || "video".equals(task.kind);
+            if (isMedia && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                downloadToMediaStore(task, conn);
+            } else {
+                downloadToFile(task, conn, isMedia);
+            }
+        } catch (Exception e) {
+            if (!task.cancelled.get()) {
+                task.status = "err";
+                task.message = "下载失败：" + (e.getMessage() != null ? e.getMessage() : "网络中断");
                 task.speedText = "";
-                task.speedBps = 0;
-                String msg = e.getMessage();
-                task.message = "失败：" + (msg != null && !msg.isEmpty() ? msg : "网络中断");
-                task.updatedAt = System.currentTimeMillis();
-                emitUploadProgress(task);
+                emitDownloadProgress(task);
             }
         } finally {
             task.conn = null;
-            task.inputStream = null;
-            try { if (in != null) in.close(); } catch (Exception ignored) {}
-            try { if (afd != null) afd.close(); } catch (Exception ignored) {}
-            if (conn != null) {
-                try { conn.disconnect(); } catch (Exception ignored) {}
-            }
-            finishUploadNotification();
+            if (conn != null) conn.disconnect();
         }
+    }
+
+    private void downloadToMediaStore(DownloadTask task, HttpURLConnection conn) throws Exception {
+        boolean isImg = "image".equals(task.kind);
+        Uri collection = isImg
+                ? MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                : MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        String relPath = (isImg ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_MOVIES) + "/轻传";
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME, task.name);
+        values.put(MediaStore.MediaColumns.MIME_TYPE, task.mime);
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH, relPath);
+        values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+
+        ContentResolver resolver = getContentResolver();
+        Uri itemUri = resolver.insert(collection, values);
+        if (itemUri == null) {
+            downloadToFile(task, conn, true);
+            return;
+        }
+        boolean completed = false;
+        try (InputStream in = conn.getInputStream(); OutputStream out = resolver.openOutputStream(itemUri)) {
+            if (out == null) throw new IllegalStateException("openOutputStream null");
+            streamDownloadCopy(task, in, out);
+            if (task.cancelled.get()) return;
+            ContentValues done = new ContentValues();
+            done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            resolver.update(itemUri, done, null, null);
+            completed = true;
+
+            String realPath = "";
+            try (Cursor c = resolver.query(itemUri, new String[]{MediaStore.MediaColumns.DATA}, null, null, null)) {
+                if (c != null && c.moveToFirst()) realPath = c.getString(0);
+            } catch (Exception ignored) {}
+
+            task.localPath = realPath != null ? realPath : "";
+            task.pct = 100;
+            task.status = "ok";
+            task.speedText = "";
+            task.message = "已保存到相册 / 轻传";
+            emitDownloadProgress(task);
+            addHistoryEntry("in", task.kind, task.name, task.loaded, null, "已存至手机相册 / 轻传");
+            emitToast("已保存到相册：" + task.name);
+        } finally {
+            if (!completed) {
+                try { resolver.delete(itemUri, null, null); } catch (Exception ignored) {}
+            }
+        }
+    }
+
+    private void downloadToFile(DownloadTask task, HttpURLConnection conn, boolean isMedia) throws Exception {
+        File targetDir;
+        if (isMedia) {
+            String type = "image".equals(task.kind) ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_MOVIES;
+            targetDir = new File(Environment.getExternalStoragePublicDirectory(type), "轻传");
+        } else {
+            targetDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "LiteDrop");
+        }
+        if (!targetDir.exists() && !targetDir.mkdirs()) {
+            // Fallback to app external files dir (always writable & covered by FileProvider)
+            File fallbackBase = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            targetDir = new File(fallbackBase != null ? fallbackBase : getFilesDir(), "LiteDrop");
+            targetDir.mkdirs();
+        }
+        File outFile = new File(targetDir, task.name);
+        boolean completed = false;
+        try (InputStream in = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(outFile)) {
+            streamDownloadCopy(task, in, fos);
+            if (task.cancelled.get()) return;
+            fos.flush();
+            completed = true;
+            MediaScannerConnection.scanFile(this, new String[]{outFile.getAbsolutePath()}, new String[]{task.mime}, null);
+            task.localPath = outFile.getAbsolutePath();
+            task.pct = 100;
+            task.status = "ok";
+            task.speedText = "";
+            task.message = "已保存至 " + targetDir.getName();
+            emitDownloadProgress(task);
+            addHistoryEntry("in", task.kind, task.name, task.loaded, null, "已下载至 " + targetDir.getName());
+            emitToast("下载完成：" + task.name);
+        } finally {
+            if (!completed && outFile.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                outFile.delete();
+            }
+        }
+    }
+
+    private void streamDownloadCopy(DownloadTask task, InputStream in, OutputStream out) throws Exception {
+        byte[] buf = new byte[65536];
+        long loaded = 0L;
+        long lastSampleMs = System.currentTimeMillis();
+        long lastSampleBytes = 0L;
+        double smoothBps = -1.0;
+        int n;
+        while ((n = in.read(buf)) >= 0) {
+            if (task.cancelled.get()) return;
+            if (n == 0) continue;
+            out.write(buf, 0, n);
+            loaded += n;
+            task.loaded = loaded;
+
+            long now = System.currentTimeMillis();
+            long elapsed = now - lastSampleMs;
+            if (elapsed >= 180L) {
+                long delta = loaded - lastSampleBytes;
+                double instBps = (delta * 1000.0) / Math.max(1L, elapsed);
+                smoothBps = (smoothBps < 0) ? instBps : (smoothBps * 0.65 + instBps * 0.35);
+                lastSampleMs = now;
+                lastSampleBytes = loaded;
+                long total = Math.max(task.size, loaded);
+                task.pct = total > 0 ? (int) Math.min(99L, (loaded * 100L) / total) : 50;
+                task.speedText = formatSpeed(smoothBps);
+                task.message = "正在下载...";
+                emitDownloadProgress(task);
+            }
+        }
+        task.loaded = loaded;
+        if (task.size <= 0) task.size = loaded;
     }
 
     private void markTaskCancelled(UploadTask task) {
@@ -819,19 +1375,10 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
     }
 
     private String inferKind(String name) {
-        String low = name.toLowerCase(Locale.ROOT);
-        if (low.endsWith(".jpg") || low.endsWith(".jpeg") || low.endsWith(".png") || low.endsWith(".webp")
-                || low.endsWith(".gif") || low.endsWith(".heic") || low.endsWith(".heif") || low.endsWith(".bmp") || low.endsWith(".dng")) {
-            return "image";
-        }
-        if (low.endsWith(".mp4") || low.endsWith(".mov") || low.endsWith(".mkv") || low.endsWith(".avi")
-                || low.endsWith(".webm") || low.endsWith(".3gp") || low.endsWith(".m4v")) {
-            return "video";
-        }
-        return "file";
+        return LiteDropServer.inferKindStatic(name);
     }
 
-    private void sendTextInternal(String text) {
+    private void sendTextInternal(String text, boolean openUrl) {
         if (text == null || text.trim().isEmpty()) {
             emitToast("内容不能为空");
             return;
@@ -840,9 +1387,25 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
             emitToast("电脑未连接，请先确认电脑「轻传」已开启");
             return;
         }
+        String pcIp = getPcIp();
+        int code = postTextToEndpoint(pcIp, "/api/text", text, openUrl);
+        if (code == 404) {
+            code = postTextToEndpoint(pcIp, "/litedrop/text", text, openUrl);
+        }
+        if (code == 200) {
+            int len = text.getBytes(StandardCharsets.UTF_8).length;
+            String label = openUrl ? "已在电脑浏览器打开" : "已复制到电脑剪贴板";
+            addHistoryEntry("out", "text", openUrl ? "发往电脑打开的链接" : "发往电脑的文字", len, text, label);
+            emitToast(openUrl ? "已在电脑浏览器打开链接" : "已发到电脑剪贴板");
+        } else if (code > 0) {
+            emitToast("发送失败 HTTP " + code);
+        }
+    }
+
+    private int postTextToEndpoint(String pcIp, String endpoint, String text, boolean openUrl) {
         HttpURLConnection conn = null;
         try {
-            URL url = new URL("http://" + getPcIp() + ":" + LiteDropServer.DROP_PORT + "/litedrop/text");
+            URL url = new URL("http://" + pcIp + ":" + LiteDropServer.DROP_PORT + endpoint);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");
             conn.setDoOutput(true);
@@ -853,20 +1416,16 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
 
             JSONObject body = new JSONObject();
             body.put("text", text);
+            body.put("openUrl", openUrl);
             byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
             conn.setFixedLengthStreamingMode(bytes.length);
             try (OutputStream out = conn.getOutputStream()) {
                 out.write(bytes);
             }
-            int code = conn.getResponseCode();
-            if (code == 200) {
-                addHistoryEntry("out", "text", "发往电脑的文字", bytes.length, text, "已复制到电脑剪贴板");
-                emitToast("已发到电脑剪贴板");
-            } else {
-                emitToast("发送失败 HTTP " + code);
-            }
+            return conn.getResponseCode();
         } catch (Exception e) {
             emitToast("发送失败：" + e.getMessage());
+            return -1;
         } finally {
             if (conn != null) conn.disconnect();
         }
@@ -876,6 +1435,13 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
         UiCallback cb = uiCallback;
         if (cb != null) {
             cb.onUploadProgress(task.toJson());
+        }
+    }
+
+    private void emitDownloadProgress(DownloadTask task) {
+        UiCallback cb = uiCallback;
+        if (cb != null) {
+            cb.onDownloadProgress(task.toJson());
         }
     }
 
@@ -957,23 +1523,39 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
         return arr;
     }
 
+    public JSONArray getDownloadTasksJson() {
+        JSONArray arr = new JSONArray();
+        synchronized (downloadTasks) {
+            for (DownloadTask t : downloadTasks.values()) {
+                arr.put(t.toJson());
+            }
+        }
+        return arr;
+    }
+
     public JSONObject buildStateJson() {
         JSONObject obj = new JSONObject();
         try {
             boolean online = isPcOnline();
+            String activeIp = online ? getPcIp() : "";
             obj.put("pcOnline", online);
-            obj.put("pcIp", online ? getPcIp() : "");
+            obj.put("pcIp", activeIp);
             obj.put("pcName", online ? getPcName() : "");
+            obj.put("pcBaseUrl", getPcBaseUrl());
+            obj.put("token", LiteDropServer.TOKEN);
             obj.put("manualPcIp", getManualPcIp());
             obj.put("lastPcIp", getLastPcIp());
             obj.put("localIps", new JSONArray(LiteDropServer.getLocalIps()));
             obj.put("dropPort", LiteDropServer.DROP_PORT);
+            obj.put("hasAllFilesPerm", LiteDropMediaFs.hasAllFilesPermission());
+            obj.put("version", LiteDropServer.VERSION);
             JSONArray arr = new JSONArray();
             synchronized (historyList) {
                 for (JSONObject item : historyList) arr.put(item);
             }
             obj.put("history", arr);
             obj.put("uploadTasks", getUploadTasksJson());
+            obj.put("downloadTasks", getDownloadTasksJson());
         } catch (Exception ignored) {}
         return obj;
     }

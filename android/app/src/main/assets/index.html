@@ -1,15 +1,17 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>轻传</title>
   <style>
     :root {
       --bg: #F2F2F7;
       --surface: #FFFFFF;
       --surface-2: #E5E5EA;
+      --surface-3: #D1D1D6;
       --glass: rgba(242, 242, 247, 0.86);
+      --tab-glass: rgba(249, 249, 249, 0.90);
       --text: #000000;
       --text-2: #636366;
       --text-3: #8E8E93;
@@ -18,18 +20,24 @@
       --green: #34C759;
       --green-soft: rgba(52, 199, 89, 0.14);
       --orange: #FF9500;
+      --orange-soft: rgba(255, 149, 0, 0.14);
+      --purple: #AF52DE;
+      --purple-soft: rgba(175, 82, 222, 0.14);
       --red: #FF3B30;
       --red-soft: rgba(255, 59, 48, 0.12);
       --sep: rgba(60, 60, 67, 0.12);
       --safe-top: 28px;
-      --safe-bot: 18px;
+      --safe-bot: 14px;
+      --tab-h: 56px;
     }
 
     html[data-theme="dark"] {
       --bg: #000000;
       --surface: #1C1C1E;
       --surface-2: #2C2C2E;
+      --surface-3: #3A3A3C;
       --glass: rgba(28, 28, 30, 0.86);
+      --tab-glass: rgba(28, 28, 30, 0.90);
       --text: #FFFFFF;
       --text-2: #AEAEB2;
       --text-3: #8E8E93;
@@ -38,9 +46,12 @@
       --green: #30D158;
       --green-soft: rgba(48, 209, 88, 0.18);
       --orange: #FF9F0A;
+      --orange-soft: rgba(255, 159, 10, 0.18);
+      --purple: #BF5AF2;
+      --purple-soft: rgba(191, 90, 242, 0.18);
       --red: #FF453A;
       --red-soft: rgba(255, 69, 58, 0.18);
-      --sep: rgba(255, 255, 255, 0.1);
+      --sep: rgba(255, 255, 255, 0.10);
     }
 
     * {
@@ -48,16 +59,31 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    body {
+    html, body {
       margin: 0;
+      padding: 0;
+      width: 100%;
+      max-width: 100vw;
+      overflow-x: hidden;
       background: var(--bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
-      padding-bottom: calc(var(--safe-bot) + 28px);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
       line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
     }
 
-    button, input, textarea { font-family: inherit; color: inherit; }
+    body {
+      padding-bottom: calc(var(--tab-h) + max(env(safe-area-inset-bottom, 0px), var(--safe-bot)) + 16px);
+    }
+
+    button, input, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
 
     .svg-icon {
       width: 20px;
@@ -70,12 +96,12 @@
       flex-shrink: 0;
     }
 
-    /* Sticky glass header */
+    /* Sticky glass top bar */
     .header {
       position: sticky;
       top: 0;
-      z-index: 20;
-      padding: calc(var(--safe-top) + 10px) 16px 12px;
+      z-index: 30;
+      padding: calc(var(--safe-top) + 8px) 14px 10px;
       background: var(--glass);
       backdrop-filter: saturate(180%) blur(20px);
       -webkit-backdrop-filter: saturate(180%) blur(20px);
@@ -86,20 +112,39 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      min-width: 0;
+      flex-shrink: 0;
     }
 
     .title {
-      font-size: 30px;
+      font-size: 26px;
       font-weight: 750;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
       margin: 0;
+      line-height: 1.15;
+    }
+
+    .ver-tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-3);
+      letter-spacing: 0.02em;
     }
 
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      min-width: 0;
+      flex-shrink: 1;
     }
 
     .pill-btn {
@@ -107,62 +152,120 @@
       border: none;
       background: var(--surface);
       height: 34px;
-      padding: 0 12px;
+      padding: 0 11px;
       border-radius: 999px;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 550;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 6px;
+      max-width: 170px;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .pill-btn.icon-only {
+      width: 34px;
+      padding: 0;
+      flex-shrink: 0;
     }
 
     .pill-btn:active { opacity: 0.72; }
+
+    #pcText {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
 
     .dot {
       width: 8px;
       height: 8px;
       border-radius: 50%;
       background: var(--orange);
+      flex-shrink: 0;
     }
 
     .pill-btn.online .dot { background: var(--green); }
 
-    .container {
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
+    /* Main layout & tab views */
+    .main-wrap {
+      width: 100%;
+      max-width: 100vw;
+      padding: 12px 14px 0;
     }
 
+    .tab-view {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .tab-view.active {
+      display: flex;
+    }
+
+    /* Card */
     .card {
       background: var(--surface);
-      border-radius: 18px;
-      padding: 16px;
+      border-radius: 16px;
+      padding: 14px;
+      min-width: 0;
     }
 
+    /* Pair / IP Drawer */
     .ip-drawer {
       display: none;
       flex-direction: column;
       gap: 10px;
+      margin-bottom: 12px;
     }
 
     .ip-drawer.open { display: flex; }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .drawer-title {
+      font-size: 15px;
+      font-weight: 650;
+      margin: 0;
+    }
+
+    .drawer-hint {
+      font-size: 12.5px;
+      color: var(--text-2);
+    }
 
     .ip-row {
       display: flex;
       gap: 8px;
       align-items: center;
+      min-width: 0;
     }
 
     .input-field {
       flex: 1;
-      height: 40px;
+      min-width: 0;
+      height: 38px;
       border: none;
-      border-radius: 12px;
+      border-radius: 11px;
       background: var(--bg);
-      padding: 0 14px;
-      font-size: 14px;
+      padding: 0 12px;
+      font-size: 13.5px;
       outline: none;
+    }
+
+    .input-field::placeholder, .text-area::placeholder {
+      color: var(--text-3);
     }
 
     .btn-primary {
@@ -170,47 +273,155 @@
       border: none;
       background: var(--accent);
       color: #FFFFFF;
-      height: 40px;
-      padding: 0 16px;
-      border-radius: 12px;
-      font-size: 14px;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 11px;
+      font-size: 13.5px;
       font-weight: 600;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
+      flex-shrink: 0;
+      white-space: nowrap;
     }
 
     .btn-primary:active { opacity: 0.8; }
+
+    .btn-soft {
+      appearance: none;
+      border: none;
+      background: var(--accent-soft);
+      color: var(--accent);
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 11px;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .btn-soft:active { opacity: 0.75; }
+
+    .btn-neutral {
+      appearance: none;
+      border: none;
+      background: var(--bg);
+      color: var(--text);
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 550;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .btn-neutral:active { opacity: 0.72; }
+
+    /* Permission Banner */
+    .perm-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--orange-soft);
+      border-radius: 14px;
+      padding: 11px 12px;
+    }
+
+    .perm-banner.show { display: flex; }
+
+    .perm-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .perm-ico {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--orange);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .perm-text {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .perm-title {
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--text);
+    }
+
+    .perm-sub {
+      font-size: 11.5px;
+      color: var(--text-2);
+    }
+
+    .perm-btn {
+      appearance: none;
+      border: none;
+      background: var(--orange);
+      color: #FFFFFF;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 650;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .perm-btn:active { opacity: 0.8; }
 
     /* Big dual action grid */
     .action-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 12px;
+      gap: 10px;
     }
 
     .big-action {
       appearance: none;
       border: none;
       background: var(--surface);
-      border-radius: 18px;
-      padding: 18px 14px;
+      border-radius: 16px;
+      padding: 16px 13px;
       text-align: left;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 11px;
+      min-width: 0;
     }
 
     .big-action:active {
-      transform: scale(0.97);
+      transform: scale(0.975);
       background: var(--surface-2);
     }
 
     .big-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
       background: var(--accent);
       color: #FFFFFF;
       display: flex;
@@ -224,12 +435,12 @@
     }
 
     .big-label {
-      font-size: 15.5px;
+      font-size: 15px;
       font-weight: 650;
     }
 
     .big-sub {
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--text-3);
       margin-top: 2px;
     }
@@ -243,12 +454,10 @@
       margin-bottom: 10px;
     }
 
-    .sec-head.collapsed {
-      margin-bottom: 0;
-    }
+    .sec-head.collapsed { margin-bottom: 0; }
 
     .sec-title {
-      font-size: 16px;
+      font-size: 15.5px;
       font-weight: 650;
       margin: 0;
     }
@@ -256,7 +465,7 @@
     .sec-actions {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       flex-shrink: 0;
     }
 
@@ -265,28 +474,88 @@
       border: none;
       background: transparent;
       color: var(--accent);
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 550;
-      padding: 4px 0;
+      padding: 2px 0;
     }
 
     .link-btn:active { opacity: 0.65; }
+    .link-btn.muted { color: var(--text-2); }
 
-    .link-btn.muted {
-      color: var(--text-2);
+    /* iOS Switch */
+    .ios-switch {
+      position: relative;
+      display: inline-block;
+      width: 46px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+
+    .ios-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+
+    .ios-slider {
+      position: absolute;
+      inset: 0;
+      background: var(--surface-2);
+      border-radius: 999px;
+      transition: background 0.22s ease;
+    }
+
+    .ios-slider::before {
+      content: "";
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      left: 2px;
+      top: 2px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      transition: transform 0.22s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+    .ios-switch input:checked + .ios-slider {
+      background: var(--green);
+    }
+
+    .ios-switch input:checked + .ios-slider::before {
+      transform: translateX(18px);
     }
 
     /* Text box */
     .text-area {
       width: 100%;
-      min-height: 82px;
+      min-height: 76px;
       border: none;
       border-radius: 12px;
       background: var(--bg);
-      padding: 12px;
-      font-size: 14.5px;
+      padding: 11px 12px;
+      font-size: 14px;
       resize: none;
       outline: none;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      padding: 8px 2px 2px;
+    }
+
+    .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text);
+      min-width: 0;
     }
 
     .text-foot {
@@ -296,33 +565,20 @@
       gap: 8px;
     }
 
-    .btn-soft {
-      appearance: none;
-      border: none;
-      background: var(--accent-soft);
-      color: var(--accent);
-      height: 40px;
-      padding: 0 14px;
-      border-radius: 12px;
-      font-size: 13.5px;
-      font-weight: 600;
-    }
-
-    /* Upload progress list */
+    /* Upload & Download Queue */
     .queue-list {
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
 
-    .queue-list.collapsed {
-      display: none;
-    }
+    .queue-list.collapsed { display: none; }
 
     .q-row {
       background: var(--bg);
       border-radius: 12px;
-      padding: 10px 12px;
+      padding: 10px 11px;
+      min-width: 0;
     }
 
     .q-top {
@@ -330,8 +586,9 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 550;
+      min-width: 0;
     }
 
     .q-name {
@@ -345,35 +602,46 @@
     .q-right {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       flex-shrink: 0;
     }
 
-    .q-pct { color: var(--accent); flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    .q-pct { color: var(--accent); font-variant-numeric: tabular-nums; }
     .q-pct.ok { color: var(--green); }
     .q-pct.err { color: var(--red); }
     .q-pct.cancelled { color: var(--text-3); }
 
-    .q-cancel-btn {
+    .q-action-btn {
       appearance: none;
       border: none;
-      background: var(--red-soft);
-      color: var(--red);
+      background: var(--accent-soft);
+      color: var(--accent);
       height: 24px;
       padding: 0 10px;
       border-radius: 999px;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 600;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      white-space: nowrap;
     }
 
-    .q-cancel-btn:active { opacity: 0.7; }
-    .q-cancel-btn:disabled { opacity: 0.45; }
+    .q-action-btn.danger {
+      background: var(--red-soft);
+      color: var(--red);
+    }
+
+    .q-action-btn.ok {
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    .q-action-btn:active { opacity: 0.7; }
+    .q-action-btn:disabled { opacity: 0.45; }
 
     .q-sub {
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--text-3);
       margin-top: 3px;
       display: flex;
@@ -383,10 +651,7 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .q-speed {
-      color: var(--accent);
-      font-weight: 600;
-    }
+    .q-speed { color: var(--accent); font-weight: 600; }
 
     .q-bar-bg {
       height: 4px;
@@ -409,18 +674,19 @@
 
     /* History */
     .h-item {
-      padding: 11px 0;
+      padding: 10px 0;
       border-bottom: 0.5px solid var(--sep);
       display: flex;
       align-items: flex-start;
-      gap: 11px;
+      gap: 10px;
+      min-width: 0;
     }
 
     .h-item:last-child { border-bottom: none; padding-bottom: 0; }
 
     .h-ico {
-      width: 36px;
-      height: 36px;
+      width: 34px;
+      height: 34px;
       border-radius: 10px;
       background: var(--accent-soft);
       color: var(--accent);
@@ -428,21 +694,20 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      margin-top: 2px;
+      margin-top: 1px;
     }
 
     .h-ico.in { background: var(--green-soft); color: var(--green); }
-
     .h-body { flex: 1; min-width: 0; }
 
     .h-title {
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 600;
       word-break: break-all;
     }
 
     .h-meta {
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--text-3);
       margin-top: 2px;
     }
@@ -452,27 +717,926 @@
       background: var(--bg);
       padding: 8px 10px;
       border-radius: 10px;
-      font-size: 13.5px;
+      font-size: 13px;
       word-break: break-word;
       white-space: pre-wrap;
     }
 
-    .foot-ip {
-      text-align: center;
+    .h-link-chip {
+      margin-top: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       font-size: 12px;
-      color: var(--text-3);
-      padding: 4px 12px;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: none;
+      border-radius: 999px;
+      padding: 4px 10px;
     }
 
+    .foot-ip {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--text-3);
+      padding: 4px 8px;
+      word-break: break-all;
+    }
+
+    /* ================= TAB 2: PC FILES ================= */
+    .shortcut-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .shortcut-card {
+      appearance: none;
+      border: none;
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+      min-width: 0;
+    }
+
+    .shortcut-card:active { background: var(--surface-2); }
+
+    .shortcut-ico {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .shortcut-ico.dl {
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    .shortcut-name {
+      font-size: 14px;
+      font-weight: 650;
+    }
+
+    .shortcut-sub {
+      font-size: 11px;
+      color: var(--text-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chip-scroll {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding: 2px 0;
+      max-width: 100%;
+    }
+
+    .chip-scroll::-webkit-scrollbar { display: none; }
+
+    .drive-chip {
+      appearance: none;
+      border: none;
+      background: var(--surface);
+      color: var(--text);
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .drive-chip.active {
+      background: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .drive-chip:active { opacity: 0.75; }
+
+    .files-toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .breadcrumb-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .breadcrumb-scroll {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+    }
+
+    .breadcrumb-scroll::-webkit-scrollbar { display: none; }
+
+    .crumb-btn {
+      appearance: none;
+      border: none;
+      background: var(--bg);
+      color: var(--text-2);
+      height: 28px;
+      padding: 0 9px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 550;
+      flex-shrink: 0;
+    }
+
+    .crumb-btn.current {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 650;
+    }
+
+    .crumb-sep {
+      color: var(--text-3);
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg);
+      border-radius: 11px;
+      padding: 0 11px;
+      height: 36px;
+    }
+
+    .search-box input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      font-size: 13.5px;
+      outline: none;
+    }
+
+    .search-clear {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-3);
+      padding: 4px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .search-clear.show { display: inline-flex; }
+
+    .file-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .f-row {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 0;
+      border-bottom: 0.5px solid var(--sep);
+      min-width: 0;
+    }
+
+    .f-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .f-row:first-child { padding-top: 2px; }
+
+    .f-main {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .f-thumb {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+      color: var(--accent);
+    }
+
+    .f-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .f-thumb.folder { background: var(--accent-soft); color: var(--accent); }
+    .f-thumb.video { background: var(--purple-soft); color: var(--purple); }
+    .f-thumb.apk { background: var(--green-soft); color: var(--green); }
+    .f-thumb.archive { background: var(--orange-soft); color: var(--orange); }
+    .f-thumb.doc { background: var(--bg); color: var(--text-2); }
+
+    .f-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .f-name {
+      font-size: 14px;
+      font-weight: 550;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .f-meta {
+      font-size: 11.5px;
+      color: var(--text-3);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .f-btn {
+      appearance: none;
+      border: none;
+      background: var(--accent-soft);
+      color: var(--accent);
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .f-btn:active { opacity: 0.72; }
+
+    .empty-state {
+      text-align: center;
+      padding: 26px 12px;
+      color: var(--text-3);
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* ================= TAB 3: REMOTE CONTROL ================= */
+    .remote-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .artemis-btn {
+      appearance: none;
+      border: none;
+      background: var(--accent);
+      color: #FFFFFF;
+      height: 40px;
+      padding: 0 13px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 650;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+      justify-content: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .artemis-btn:active { opacity: 0.82; }
+
+    .live-switch-box {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .live-switch-label {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .remote-controls-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: nowrap;
+    }
+
+    .remote-controls-bar.show { display: flex; }
+
+    .seg-control {
+      display: inline-flex;
+      background: var(--bg);
+      padding: 3px;
+      border-radius: 10px;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-2);
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .quality-pill {
+      appearance: none;
+      border: none;
+      background: var(--accent-soft);
+      color: var(--accent);
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 650;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .trackpad-surface {
+      position: relative;
+      width: 100%;
+      height: 248px;
+      border-radius: 14px;
+      background: var(--bg);
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .trackpad-surface.live-on {
+      background: #0B0B0D;
+      height: 236px;
+    }
+
+    .trackpad-hint {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-3);
+      text-align: center;
+      padding: 0 18px;
+      pointer-events: none;
+    }
+
+    .trackpad-hint-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-2);
+    }
+
+    .trackpad-hint-sub {
+      font-size: 11.5px;
+      line-height: 1.5;
+    }
+
+    #liveCanvas {
+      display: none;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .trackpad-surface.live-on #liveCanvas {
+      display: block;
+    }
+
+    .trackpad-surface.live-on .trackpad-hint {
+      display: none;
+    }
+
+    .live-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(0, 0, 0, 0.58);
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      pointer-events: none;
+      display: none;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .trackpad-surface.live-on .live-badge { display: inline-block; }
+
+    .zoom-reset-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      appearance: none;
+      border: none;
+      background: rgba(0, 0, 0, 0.65);
+      color: #FFFFFF;
+      font-size: 11.5px;
+      font-weight: 650;
+      padding: 4px 10px;
+      border-radius: 999px;
+      display: none;
+    }
+
+    .zoom-reset-btn.show { display: inline-block; }
+
+    .tap-ripple {
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      background: var(--accent-soft);
+      transform: translate(-50%, -50%) scale(0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    .tap-ripple.pop {
+      transform: translate(-50%, -50%) scale(1.25);
+      opacity: 0.9;
+    }
+
+    .pad-foot {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .mouse-btns {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .mouse-btn {
+      appearance: none;
+      border: none;
+      background: var(--bg);
+      color: var(--text);
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .mouse-btn:active { background: var(--surface-2); }
+
+    .sens-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex: 1;
+      min-width: 0;
+      justify-content: flex-end;
+    }
+
+    .sens-label {
+      font-size: 11.5px;
+      color: var(--text-3);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ios-range {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 99px;
+      background: var(--surface-2);
+      outline: none;
+      flex: 1;
+      max-width: 120px;
+    }
+
+    .ios-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 0.5px solid var(--sep);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+    }
+
+    /* Keyboard bar */
+    .kbd-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .quick-keys {
+      display: flex;
+      gap: 6px;
+      margin-top: 9px;
+      flex-wrap: wrap;
+    }
+
+    .key-chip {
+      appearance: none;
+      border: none;
+      background: var(--bg);
+      color: var(--text);
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      flex: 1 1 auto;
+      min-width: 54px;
+      text-align: center;
+    }
+
+    .key-chip:active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* Media & Power */
+    .media-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .media-btn {
+      appearance: none;
+      border: none;
+      background: var(--bg);
+      color: var(--text);
+      height: 42px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .media-btn.primary {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .media-btn:active { opacity: 0.72; }
+
+    .vol-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+      padding: 8px 10px;
+      background: var(--bg);
+      border-radius: 12px;
+    }
+
+    .vol-mute-btn {
+      appearance: none;
+      border: none;
+      background: var(--surface);
+      color: var(--text);
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .vol-mute-btn.muted {
+      background: var(--red-soft);
+      color: var(--red);
+    }
+
+    .vol-range {
+      flex: 1;
+      max-width: none;
+    }
+
+    .vol-val {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-2);
+      width: 34px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .power-sep {
+      height: 0.5px;
+      background: var(--sep);
+      margin: 12px 0;
+    }
+
+    .power-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .power-btn {
+      appearance: none;
+      border: none;
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 11px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .power-btn:active { background: var(--surface-2); }
+
+    .power-btn.danger-soft {
+      background: var(--red-soft);
+      color: var(--red);
+    }
+
+    .shutdown-pill {
+      margin-top: 10px;
+      padding: 8px 11px;
+      border-radius: 10px;
+      background: var(--orange-soft);
+      color: var(--orange);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .shutdown-pill.show { display: flex; }
+
+    /* ================= BOTTOM TAB BAR ================= */
+    .tab-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      background: var(--tab-glass);
+      backdrop-filter: saturate(180%) blur(22px);
+      -webkit-backdrop-filter: saturate(180%) blur(22px);
+      border-top: 0.5px solid var(--sep);
+      padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-bot));
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .tab-item {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-3);
+      height: var(--tab-h);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 4px 0;
+    }
+
+    .tab-item.active {
+      color: var(--accent);
+    }
+
+    .tab-item .svg-icon {
+      width: 22px;
+      height: 22px;
+      stroke-width: 1.9;
+    }
+
+    .tab-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    /* ================= MODALS & ACTION SHEETS ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(0, 0, 0, 0.44);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px 12px calc(max(env(safe-area-inset-bottom, 0px), var(--safe-bot)) + 10px);
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .action-sheet {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sheet-group {
+      background: var(--surface);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .sheet-head {
+      padding: 12px 14px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--text-3);
+      border-bottom: 0.5px solid var(--sep);
+    }
+
+    .sheet-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      width: 100%;
+      height: 50px;
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--accent);
+      border-bottom: 0.5px solid var(--sep);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sheet-btn:last-child { border-bottom: none; }
+    .sheet-btn:active { background: var(--surface-2); }
+    .sheet-btn.danger { color: var(--red); }
+    .sheet-btn.cancel { font-weight: 650; }
+
+    /* Fullscreen Media Preview Modal */
+    .preview-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(0, 0, 0, 0.94);
+      color: #FFFFFF;
+      display: none;
+      flex-direction: column;
+      padding-top: var(--safe-top);
+      padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-bot));
+    }
+
+    .preview-modal.open { display: flex; }
+
+    .preview-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-bottom: 0.5px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .preview-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .preview-close {
+      appearance: none;
+      border: none;
+      background: rgba(255, 255, 255, 0.16);
+      color: #FFFFFF;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .preview-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      overflow: hidden;
+    }
+
+    .preview-body img, .preview-body video {
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 10px;
+      object-fit: contain;
+    }
+
+    .preview-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-top: 0.5px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .preview-meta {
+      font-size: 12.5px;
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    /* Toast */
     .toast {
       position: fixed;
-      top: calc(var(--safe-top) + 14px);
+      top: calc(var(--safe-top) + 12px);
       left: 50%;
       transform: translate(-50%, -24px);
       opacity: 0;
       pointer-events: none;
-      z-index: 60;
-      background: rgba(28, 28, 30, 0.92);
+      z-index: 100;
+      background: rgba(28, 28, 30, 0.94);
       color: #FFFFFF;
       padding: 9px 16px;
       border-radius: 999px;
@@ -492,152 +1656,509 @@
   </style>
 </head>
 <body>
+  <!-- Crisp Linear SVG Sprite (Zero Emoji Icons) -->
   <svg width="0" height="0" style="position:absolute;visibility:hidden" aria-hidden="true">
     <defs>
       <g id="ic-photo"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5-8 8"/></g>
       <g id="ic-file"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7Z"/><polyline points="14 2 14 7 19 7"/></g>
+      <g id="ic-folder"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></g>
+      <g id="ic-video"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-3v10l-6-3Z"/></g>
+      <g id="ic-apk"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M10 17h4"/></g>
+      <g id="ic-archive"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></g>
       <g id="ic-refresh"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></g>
       <g id="ic-msg"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></g>
       <g id="ic-play"><polygon points="6 4 20 12 6 20 6 4"/></g>
+      <g id="ic-prev"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></g>
+      <g id="ic-next"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></g>
+      <g id="ic-playpause"><polygon points="4 5 12 12 4 19 4 5"/><line x1="16" y1="5" x2="16" y2="19"/><line x1="20" y1="5" x2="20" y2="19"/></g>
       <g id="ic-send"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></g>
       <g id="ic-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></g>
       <g id="ic-moon"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></g>
+      <g id="ic-transfer"><path d="M7 16V4m0 0L3 8m4-4 4 4"/><path d="M17 8v12m0 0 4-4m-4 4-4-4"/></g>
+      <g id="ic-pc-files"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></g>
+      <g id="ic-remote"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 15h16M12 15v5"/></g>
+      <g id="ic-desktop"><rect x="2" y="3" width="20" height="13" rx="2"/><path d="M8 20h8M12 16v4"/></g>
+      <g id="ic-download"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></g>
+      <g id="ic-drive"><rect x="3" y="6" width="18" height="12" rx="2"/><line x1="3" y1="12" x2="21" y2="12"/><circle cx="7" cy="15" r="0.8"/></g>
+      <g id="ic-search"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></g>
+      <g id="ic-close"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></g>
+      <g id="ic-chevron-right"><polyline points="9 18 15 12 9 6"/></g>
+      <g id="ic-arrow-up"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></g>
+      <g id="ic-shield"><path d="M12 3 4 6v6c0 5 3.4 8.7 8 10 4.6-1.3 8-5 8-10V6l-8-3Z"/></g>
+      <g id="ic-link"><path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.8 5.1"/><path d="M14 11a5 5 0 0 0-7.07 0L4.8 13.12a5 5 0 1 0 7.07 7.07L13.2 18.9"/></g>
+      <g id="ic-bolt"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></g>
+      <g id="ic-touch"><path d="M12 11V4a1.5 1.5 0 0 1 3 0v6"/><path d="M15 9.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-1a6 6 0 0 1-5.2-3l-2.3-4a1.5 1.5 0 0 1 2.6-1.5L9 15V7.5a1.5 1.5 0 0 1 3 0"/></g>
+      <g id="ic-volume"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9.5 9.5 0 0 1 0 14"/></g>
+      <g id="ic-mute"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></g>
+      <g id="ic-lock"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></g>
+      <g id="ic-monitor-off"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><line x1="4" y1="4" x2="20" y2="17"/></g>
+      <g id="ic-power"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></g>
+      <g id="ic-open-ext"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></g>
     </defs>
   </svg>
 
+  <!-- Sticky Glass Header -->
   <header class="header">
     <div class="header-top">
-      <h1 class="title">轻传</h1>
+      <div class="title-wrap">
+        <h1 class="title">轻传</h1>
+        <span class="ver-tag">2.0</span>
+      </div>
       <div class="header-actions">
         <button id="btnPcPill" class="pill-btn" type="button">
           <span class="dot"></span>
           <span id="pcText">寻找电脑中...</span>
         </button>
-        <button id="btnTheme" class="pill-btn" type="button" aria-label="切换深浅色">
+        <button id="btnTheme" class="pill-btn icon-only" type="button" aria-label="切换深浅色">
           <svg class="svg-icon" style="width:16px;height:16px" viewBox="0 0 24 24"><use id="themeIconUse" href="#ic-sun"/></svg>
         </button>
-        <button id="btnScan" class="pill-btn" type="button" aria-label="重搜">
+        <button id="btnScan" class="pill-btn icon-only" type="button" aria-label="重新搜索电脑">
           <svg class="svg-icon" style="width:16px;height:16px" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>
         </button>
       </div>
     </div>
   </header>
 
-  <main class="container">
-    <!-- Optional manual IP -->
+  <main class="main-wrap">
+    <!-- Pair / IP Drawer (Accessible from top pill on every tab) -->
     <section id="ipDrawer" class="card ip-drawer">
-      <div style="font-size:13px;color:var(--text-2)">
-        若校园网隔离广播，可把电脑「轻传」底部显示的局域网 IP 填到下面直连：
+      <div class="drawer-head">
+        <h2 class="drawer-title">电脑连接与配对</h2>
+        <button id="btnCloseDrawer" class="link-btn muted" type="button">收起</button>
       </div>
+
+      <div id="drawerPermBanner" class="perm-banner">
+        <div class="perm-left">
+          <div class="perm-ico">
+            <svg class="svg-icon" style="width:17px;height:17px" viewBox="0 0 24 24"><use href="#ic-shield"/></svg>
+          </div>
+          <div class="perm-text">
+            <div class="perm-title">未开启全盘文件权限</div>
+            <div class="perm-sub">授权后电脑可浏览手机完整目录</div>
+          </div>
+        </div>
+        <button id="btnDrawerPerm" class="perm-btn" type="button">授权电脑浏览全盘文件</button>
+      </div>
+
+      <div class="drawer-hint">手动填写电脑局域网 IP 或 Tailscale IP（100.x）：</div>
       <div class="ip-row">
-        <input id="manualIpInput" class="input-field" type="text" placeholder="电脑 IP（如 192.168.1.100）" />
+        <input id="manualIpInput" class="input-field" type="text" placeholder="如 10.196.177.184 或 100.x.y.z" />
         <button id="btnSaveIp" class="btn-primary" type="button">连接</button>
       </div>
+
+      <div class="drawer-hint">或粘贴电脑端生成的配对码（litedrop://pair?...）：</div>
+      <div class="ip-row">
+        <input id="pairPayloadInput" class="input-field" type="text" placeholder="粘贴 litedrop://pair?..." />
+        <button id="btnPastePair" class="btn-soft" type="button">粘贴</button>
+        <button id="btnApplyPair" class="btn-primary" type="button">配对</button>
+      </div>
     </section>
 
-    <!-- Big Action Buttons -->
-    <div class="action-grid">
-      <button id="btnPickMedia" class="big-action" type="button">
-        <div class="big-icon">
-          <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-photo"/></svg>
+    <!-- ==================== TAB 1: 互传 ==================== -->
+    <div id="view-transfer" class="tab-view active">
+      <!-- Permission Banner if hasAllFilesPerm === false -->
+      <div id="mainPermBanner" class="perm-banner">
+        <div class="perm-left">
+          <div class="perm-ico">
+            <svg class="svg-icon" style="width:17px;height:17px" viewBox="0 0 24 24"><use href="#ic-shield"/></svg>
+          </div>
+          <div class="perm-text">
+            <div class="perm-title">授权电脑浏览全盘文件</div>
+            <div class="perm-sub">开启后电脑端可管理手机相册与文档</div>
+          </div>
         </div>
-        <div>
-          <div class="big-label">发照片 / 视频</div>
-          <div class="big-sub">原画直传电脑图片/phone</div>
-        </div>
-      </button>
-
-      <button id="btnPickFiles" class="big-action" type="button">
-        <div class="big-icon alt">
-          <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-file"/></svg>
-        </div>
-        <div>
-          <div class="big-label">发任意文件</div>
-          <div class="big-sub">文档/安装包直达电脑下载</div>
-        </div>
-      </button>
-    </div>
-
-    <!-- Active upload progress -->
-    <section id="queueCard" class="card" style="display:none">
-      <div id="queueHead" class="sec-head">
-        <h2 id="queueTitle" class="sec-title">正在发送</h2>
-        <div class="sec-actions">
-          <button id="btnClearDone" class="link-btn" type="button" style="display:none">清空已完成</button>
-          <button id="btnToggleQueue" class="link-btn muted" type="button">收起</button>
-        </div>
+        <button id="btnMainPerm" class="perm-btn" type="button">去授权</button>
       </div>
-      <div id="queueList" class="queue-list"></div>
-    </section>
 
-    <!-- Send text / link -->
-    <section class="card">
-      <div class="sec-head">
-        <h2 class="sec-title">发文字 / 链接给电脑</h2>
-      </div>
-      <textarea id="textInput" class="text-area" placeholder="输入文字、链接，发送后直接进电脑剪贴板..."></textarea>
-      <div class="text-foot">
-        <button id="btnPasteSend" class="btn-soft" type="button">粘贴并发送</button>
-        <button id="btnSendText" class="btn-primary" type="button">
-          <svg class="svg-icon" style="width:16px;height:16px" viewBox="0 0 24 24"><use href="#ic-send"/></svg>
-          <span>发送</span>
+      <!-- Big Dual Action Cards -->
+      <div class="action-grid">
+        <button id="btnPickMedia" class="big-action" type="button">
+          <div class="big-icon">
+            <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-photo"/></svg>
+          </div>
+          <div>
+            <div class="big-label">发相册</div>
+            <div class="big-sub">照片与视频原画直传</div>
+          </div>
+        </button>
+
+        <button id="btnPickFiles" class="big-action" type="button">
+          <div class="big-icon alt">
+            <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-file"/></svg>
+          </div>
+          <div>
+            <div class="big-label">发文件</div>
+            <div class="big-sub">文档与安装包直达电脑</div>
+          </div>
         </button>
       </div>
-    </section>
 
-    <!-- History -->
-    <section class="card">
-      <div class="sec-head">
-        <h2 class="sec-title">互传记录</h2>
-        <button id="btnClear" class="link-btn" type="button">清空</button>
+      <!-- Active Upload Progress Queue -->
+      <section id="queueCard" class="card" style="display:none">
+        <div id="queueHead" class="sec-head">
+          <h2 id="queueTitle" class="sec-title">正在发送</h2>
+          <div class="sec-actions">
+            <button id="btnClearDone" class="link-btn" type="button" style="display:none">清空已完成</button>
+            <button id="btnToggleQueue" class="link-btn muted" type="button">收起</button>
+          </div>
+        </div>
+        <div id="queueList" class="queue-list"></div>
+      </section>
+
+      <!-- Text / Link Card -->
+      <section class="card">
+        <div class="sec-head">
+          <h2 class="sec-title">发文字 / 链接给电脑</h2>
+        </div>
+        <textarea id="textInput" class="text-area" placeholder="输入文字或网页链接，发送后直接同步到电脑剪贴板..."></textarea>
+        <div class="toggle-row">
+          <label class="toggle-label" for="toggleOpenUrl">
+            <svg class="svg-icon" style="width:16px;height:16px;color:var(--accent)" viewBox="0 0 24 24"><use href="#ic-link"/></svg>
+            <span>在电脑浏览器直接打开</span>
+          </label>
+          <label class="ios-switch">
+            <input id="toggleOpenUrl" type="checkbox" />
+            <span class="ios-slider"></span>
+          </label>
+        </div>
+        <div class="text-foot">
+          <button id="btnPasteSend" class="btn-soft" type="button">粘贴并发送</button>
+          <button id="btnSendText" class="btn-primary" type="button">
+            <svg class="svg-icon" style="width:16px;height:16px" viewBox="0 0 24 24"><use href="#ic-send"/></svg>
+            <span>发送</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Transfer History -->
+      <section class="card">
+        <div class="sec-head">
+          <h2 class="sec-title">互传记录</h2>
+          <button id="btnClear" class="link-btn" type="button">清空</button>
+        </div>
+        <div id="historyBox"></div>
+      </section>
+
+      <div id="footIp" class="foot-ip">手机 IP：检测中... · 相册点「分享 → 轻传」可直发电脑</div>
+    </div>
+
+    <!-- ==================== TAB 2: 电脑文件 ==================== -->
+    <div id="view-files" class="tab-view">
+      <!-- Offline notice -->
+      <section id="filesOfflineCard" class="card" style="display:none">
+        <div class="empty-state">
+          <svg class="svg-icon" style="width:32px;height:32px;color:var(--text-3)" viewBox="0 0 24 24"><use href="#ic-pc-files"/></svg>
+          <div>电脑尚未连接，连接后即可浏览电脑全盘文件</div>
+          <div style="display:flex;gap:8px">
+            <button id="btnFilesConnect" class="btn-primary" type="button">填写电脑 IP</button>
+            <button id="btnFilesRetry" class="btn-soft" type="button">重试</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Download progress card (visible when downloading or just completed) -->
+      <section id="dlCard" class="card" style="display:none">
+        <div class="sec-head">
+          <h2 id="dlTitle" class="sec-title">电脑文件下载</h2>
+          <button id="btnDlDismiss" class="link-btn muted" type="button">清除已完成</button>
+        </div>
+        <div id="dlList" class="queue-list"></div>
+      </section>
+
+      <!-- Quick Shortcut Cards: 桌面 | 下载 -->
+      <div id="filesShortcuts" class="shortcut-grid">
+        <button id="btnShortcutDesktop" class="shortcut-card" type="button">
+          <div class="shortcut-ico">
+            <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-desktop"/></svg>
+          </div>
+          <div style="min-width:0">
+            <div class="shortcut-name">桌面</div>
+            <div class="shortcut-sub" id="subDesktop">电脑桌面文件</div>
+          </div>
+        </button>
+
+        <button id="btnShortcutDownloads" class="shortcut-card" type="button">
+          <div class="shortcut-ico dl">
+            <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-download"/></svg>
+          </div>
+          <div style="min-width:0">
+            <div class="shortcut-name">下载</div>
+            <div class="shortcut-sub" id="subDownloads">电脑下载目录</div>
+          </div>
+        </button>
       </div>
-      <div id="historyBox"></div>
-    </section>
 
-    <div id="footIp" class="foot-ip">本机 IP：检测中... · 也可在相册点「分享 → 轻传」直发电脑</div>
+      <!-- Horizontal Drive Chips -->
+      <div id="driveChips" class="chip-scroll"></div>
+
+      <!-- Breadcrumb + Search + File List Card -->
+      <section id="filesBrowserCard" class="card">
+        <div class="files-toolbar">
+          <div class="breadcrumb-row">
+            <button id="btnDirUp" class="btn-neutral" type="button" style="height:28px;padding:0 8px" aria-label="返回上级">
+              <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-arrow-up"/></svg>
+            </button>
+            <div id="breadcrumbScroll" class="breadcrumb-scroll"></div>
+            <button id="btnFilesRefresh" class="btn-neutral" type="button" style="height:28px;padding:0 8px" aria-label="刷新目录">
+              <svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>
+            </button>
+          </div>
+
+          <div class="search-box">
+            <svg class="svg-icon" style="width:16px;height:16px;color:var(--text-3)" viewBox="0 0 24 24"><use href="#ic-search"/></svg>
+            <input id="filesSearchInput" type="text" placeholder="搜索当前目录文件..." />
+            <button id="btnClearSearch" class="search-clear" type="button" aria-label="清除搜索">
+              <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-close"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="fileListBox" class="file-list" style="margin-top:10px">
+          <div class="empty-state">切换到此页将自动加载电脑文件</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== TAB 3: 遥控 ==================== -->
+    <div id="view-remote" class="tab-view">
+      <!-- Top Quick Banner: Artemis 120Hz + Live Screen Switch -->
+      <section class="card remote-banner">
+        <button id="btnArtemis" class="artemis-btn" type="button">
+          <svg class="svg-icon" style="width:17px;height:17px" viewBox="0 0 24 24"><use href="#ic-bolt"/></svg>
+          <span>120Hz 满血串流 (Artemis)</span>
+        </button>
+        <div class="live-switch-box">
+          <span class="live-switch-label">实时画面</span>
+          <label class="ios-switch">
+            <input id="toggleLiveScreen" type="checkbox" />
+            <span class="ios-slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Trackpad & Live Screen Canvas Card -->
+      <section class="card">
+        <div id="remoteControlsBar" class="remote-controls-bar">
+          <div class="seg-control" role="tablist">
+            <button id="btnModePad" class="seg-btn active" type="button">触控板模式</button>
+            <button id="btnModeDirect" class="seg-btn" type="button">指哪点哪模式</button>
+          </div>
+          <button id="btnQualityToggle" class="quality-pill" type="button">流畅</button>
+        </div>
+
+        <div id="trackpadSurface" class="trackpad-surface">
+          <div class="trackpad-hint">
+            <svg class="svg-icon" style="width:30px;height:30px;color:var(--accent)" viewBox="0 0 24 24"><use href="#ic-touch"/></svg>
+            <div class="trackpad-hint-title">无线触控板</div>
+            <div class="trackpad-hint-sub">单指移动 · 轻点左键 · 双击双击<br/>双指轻点右键 · 双指上下惯性滚动</div>
+          </div>
+          <canvas id="liveCanvas"></canvas>
+          <div id="liveBadge" class="live-badge">连接画面中...</div>
+          <button id="btnZoomReset" class="zoom-reset-btn" type="button">1.0x 复原</button>
+          <div id="tapRipple" class="tap-ripple"></div>
+        </div>
+
+        <div class="pad-foot">
+          <div class="mouse-btns">
+            <button id="btnMouseLeft" class="mouse-btn" type="button">左键</button>
+            <button id="btnMouseRight" class="mouse-btn" type="button">右键</button>
+          </div>
+          <div class="sens-wrap">
+            <span id="sensLabel" class="sens-label">灵敏度 1.6x</span>
+            <input id="sensSlider" class="ios-range" type="range" min="0.6" max="3.2" step="0.1" value="1.6" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Compact Keyboard Input Bar -->
+      <section class="card">
+        <div class="kbd-row">
+          <input id="remoteTypeInput" class="input-field" type="text" placeholder="输入文字发送到电脑光标处..." />
+          <button id="btnSendType" class="btn-primary" type="button">发送打字</button>
+        </div>
+        <div class="quick-keys">
+          <button class="key-chip" type="button" data-key="enter">回车</button>
+          <button class="key-chip" type="button" data-key="backspace">退格</button>
+          <button class="key-chip" type="button" data-key="escape">Esc</button>
+          <button class="key-chip" type="button" data-key="ctrl_c">复制</button>
+          <button class="key-chip" type="button" data-key="ctrl_v">粘贴</button>
+        </div>
+      </section>
+
+      <!-- Media & Power Card -->
+      <section class="card">
+        <div class="sec-head">
+          <h2 class="sec-title">媒体与电源控制</h2>
+        </div>
+
+        <div class="media-row">
+          <button id="btnMediaPrev" class="media-btn" type="button">
+            <svg class="svg-icon" style="width:17px;height:17px" viewBox="0 0 24 24"><use href="#ic-prev"/></svg>
+            <span>上一首</span>
+          </button>
+          <button id="btnMediaPlay" class="media-btn primary" type="button">
+            <svg class="svg-icon" style="width:17px;height:17px" viewBox="0 0 24 24"><use href="#ic-playpause"/></svg>
+            <span>播放暂停</span>
+          </button>
+          <button id="btnMediaNext" class="media-btn" type="button">
+            <svg class="svg-icon" style="width:17px;height:17px" viewBox="0 0 24 24"><use href="#ic-next"/></svg>
+            <span>下一首</span>
+          </button>
+        </div>
+
+        <div class="vol-row">
+          <button id="btnVolMute" class="vol-mute-btn" type="button" aria-label="静音切换">
+            <svg class="svg-icon" style="width:18px;height:18px" viewBox="0 0 24 24"><use id="volIconUse" href="#ic-volume"/></svg>
+          </button>
+          <input id="volSlider" class="ios-range vol-range" type="range" min="0" max="100" step="1" value="50" />
+          <span id="volVal" class="vol-val">50%</span>
+        </div>
+
+        <div class="power-sep"></div>
+
+        <div class="power-row">
+          <button id="btnPowerLock" class="power-btn" type="button">
+            <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-lock"/></svg>
+            <span>一键锁屏</span>
+          </button>
+          <button id="btnPowerScreenOff" class="power-btn" type="button">
+            <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-monitor-off"/></svg>
+            <span>关闭显示器</span>
+          </button>
+          <button id="btnPowerShutdown" class="power-btn danger-soft" type="button">
+            <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-power"/></svg>
+            <span>定时关机</span>
+          </button>
+        </div>
+
+        <div id="shutdownPill" class="shutdown-pill">
+          <span id="shutdownText">已设定定时关机</span>
+          <button id="btnQuickCancelShutdown" class="link-btn" style="color:var(--orange);font-size:12px" type="button">取消</button>
+        </div>
+      </section>
+    </div>
   </main>
+
+  <!-- Bottom Apple iOS Frosted-Glass Tab Bar -->
+  <nav class="tab-bar" role="tablist" aria-label="主导航">
+    <button class="tab-item active" type="button" data-tab="transfer" role="tab" aria-selected="true">
+      <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-transfer"/></svg>
+      <span class="tab-label">互传</span>
+    </button>
+    <button class="tab-item" type="button" data-tab="files" role="tab" aria-selected="false">
+      <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-pc-files"/></svg>
+      <span class="tab-label">电脑文件</span>
+    </button>
+    <button class="tab-item" type="button" data-tab="remote" role="tab" aria-selected="false">
+      <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-remote"/></svg>
+      <span class="tab-label">遥控</span>
+    </button>
+  </nav>
+
+  <!-- iOS Action Sheet: 定时关机 -->
+  <div id="shutdownSheet" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="action-sheet">
+      <div class="sheet-group">
+        <div class="sheet-head">选择电脑定时关机时间</div>
+        <button class="sheet-btn" type="button" data-shutdown-min="30">30 分钟后关机</button>
+        <button class="sheet-btn" type="button" data-shutdown-min="60">60 分钟后关机</button>
+        <button class="sheet-btn" type="button" data-shutdown-min="90">90 分钟后关机</button>
+        <button class="sheet-btn danger" type="button" data-shutdown-min="0">取消定时关机</button>
+      </div>
+      <div class="sheet-group">
+        <button id="btnCloseShutdownSheet" class="sheet-btn cancel" type="button">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Preview Modal (Photo / Video) -->
+  <div id="previewModal" class="preview-modal" role="dialog" aria-modal="true">
+    <div class="preview-top">
+      <div id="previewTitle" class="preview-title">预览</div>
+      <button id="btnClosePreview" class="preview-close" type="button" aria-label="关闭预览">
+        <svg class="svg-icon" style="width:18px;height:18px" viewBox="0 0 24 24"><use href="#ic-close"/></svg>
+      </button>
+    </div>
+    <div id="previewBody" class="preview-body"></div>
+    <div class="preview-foot">
+      <div id="previewMeta" class="preview-meta"></div>
+      <button id="btnPreviewSave" class="btn-primary" type="button">
+        <svg class="svg-icon" style="width:16px;height:16px" viewBox="0 0 24 24"><use href="#ic-download"/></svg>
+        <span>保存到手机</span>
+      </button>
+    </div>
+  </div>
 
   <div id="toast" class="toast"></div>
 
   <script>
     const $ = (id) => document.getElementById(id);
+    const DEFAULT_TOKEN = 'litedrop-lan-v1';
+
+    function B() {
+      return window.AndroidBridge || window.LiteDropBridge || null;
+    }
+
+    const appState = {
+      pcOnline: false,
+      pcIp: '',
+      pcName: '',
+      pcBaseUrl: '',
+      token: DEFAULT_TOKEN,
+      hasAllFilesPerm: true,
+      activeTab: 'transfer'
+    };
+
     const uploadTasks = new Map();
+    const downloadTasks = new Map();
     let toastTimer = null;
     let queueCollapsed = false;
     let userToggledQueue = false;
     let autoCollapseTimer = null;
 
+    /* ==================== THEME & INSETS ==================== */
     function applyTheme(t) {
       const isDark = t === 'dark';
       document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
-      localStorage.setItem('litedrop-mobile-theme', isDark ? 'dark' : 'light');
+      try { localStorage.setItem('litedrop-mobile-theme', isDark ? 'dark' : 'light'); } catch {}
       const useEl = $('themeIconUse');
-      if (useEl) {
-        useEl.setAttribute('href', isDark ? '#ic-moon' : '#ic-sun');
-      }
-      if (window.LiteDropBridge && typeof window.LiteDropBridge.setDarkMode === 'function') {
-        try { window.LiteDropBridge.setDarkMode(isDark); } catch {}
+      if (useEl) useEl.setAttribute('href', isDark ? '#ic-moon' : '#ic-sun');
+      const br = B();
+      if (br && typeof br.setDarkMode === 'function') {
+        try { br.setDarkMode(isDark); } catch {}
       }
     }
-    applyTheme(localStorage.getItem('litedrop-mobile-theme') || 'light');
+
+    let savedTheme = 'light';
+    try { savedTheme = localStorage.getItem('litedrop-mobile-theme') || 'light'; } catch {}
+    applyTheme(savedTheme);
+
     $('btnTheme').addEventListener('click', () => {
       applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
     });
 
     window.__setSafeInsets = (topDp, botDp) => {
-      document.documentElement.style.setProperty('--safe-top', Math.max(20, topDp) + 'px');
-      document.documentElement.style.setProperty('--safe-bot', Math.max(14, botDp) + 'px');
+      document.documentElement.style.setProperty('--safe-top', Math.max(18, Number(topDp) || 0) + 'px');
+      document.documentElement.style.setProperty('--safe-bot', Math.max(12, Number(botDp) || 0) + 'px');
     };
 
     window.__onToast = (msg) => {
-      $('toast').textContent = msg;
+      if (!msg) return;
+      $('toast').textContent = String(msg);
       $('toast').classList.add('show');
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2800);
     };
 
+    function showToast(msg) {
+      window.__onToast(msg);
+    }
+
+    /* ==================== HELPERS ==================== */
     function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
     }
 
     function formatBytes(b) {
@@ -649,13 +2170,108 @@
     }
 
     function formatTime(ts) {
+      if (!ts) return '';
       const d = new Date(ts);
       const pad = (n) => String(n).padStart(2, '0');
       return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
+    function formatDateShort(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function getPcBaseUrl() {
+      const br = B();
+      if (br && typeof br.getPcBaseUrl === 'function') {
+        try {
+          const u = br.getPcBaseUrl();
+          if (u && /^https?:\/\//i.test(u)) return u.replace(/\/+$/, '');
+        } catch {}
+      }
+      if (appState.pcBaseUrl) return appState.pcBaseUrl.replace(/\/+$/, '');
+      if (appState.pcIp) return `http://${appState.pcIp}:53318`;
+      return '';
+    }
+
+    function getToken() {
+      const br = B();
+      if (br && typeof br.getToken === 'function') {
+        try {
+          const t = br.getToken();
+          if (t) return t;
+        } catch {}
+      }
+      return appState.token || DEFAULT_TOKEN;
+    }
+
+    async function pcFetchJson(pathAndQuery, options = {}) {
+      const base = getPcBaseUrl();
+      if (!base) throw new Error('电脑未连接');
+      const headers = Object.assign({ 'X-LiteDrop-Token': getToken() }, options.headers || {});
+      const resp = await fetch(base + pathAndQuery, Object.assign({}, options, { headers }));
+      if (!resp.ok) throw new Error('请求失败 (' + resp.status + ')');
+      return resp.json();
+    }
+
+    function pcFileStreamUrl(filePath, download) {
+      const base = getPcBaseUrl();
+      if (!base) return '';
+      const q = new URLSearchParams({ path: filePath, token: getToken() });
+      if (download) q.set('download', '1');
+      return `${base}/api/pc/fs/stream?${q.toString()}`;
+    }
+
+    function pcFileThumbUrl(filePath) {
+      const base = getPcBaseUrl();
+      if (!base) return '';
+      const q = new URLSearchParams({ path: filePath, token: getToken() });
+      return `${base}/api/pc/fs/thumb?${q.toString()}`;
+    }
+
+    function isHttpUrl(str) {
+      return /^https?:\/\/\S+/i.test(String(str || '').trim());
+    }
+
+    /* ==================== TAB SWITCHING ==================== */
+    function switchTab(tab) {
+      if (appState.activeTab === tab) return;
+      appState.activeTab = tab;
+      document.querySelectorAll('.tab-item').forEach((btn) => {
+        const on = btn.dataset.tab === tab;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      document.querySelectorAll('.tab-view').forEach((v) => {
+        v.classList.toggle('active', v.id === 'view-' + tab);
+      });
+
+      if (tab === 'files') {
+        ensureFilesLoaded();
+      }
+      if (tab === 'remote') {
+        refreshRemoteStatus();
+        if (liveEnabled) startLiveLoop();
+      } else {
+        stopLiveLoop();
+      }
+    }
+
+    document.querySelectorAll('.tab-item').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    /* ==================== UPLOAD QUEUE (TAB 1) ==================== */
     function isTaskActive(t) {
-      return t && (t.status === 'sending' || t.status === 'queued');
+      return t && (t.status === 'sending' || t.status === 'queued' || t.status === 'downloading');
+    }
+
+    function syncQueueCollapseDom() {
+      $('queueList').classList.toggle('collapsed', queueCollapsed);
+      $('queueHead').classList.toggle('collapsed', queueCollapsed);
+      $('btnToggleQueue').textContent = queueCollapsed ? '展开' : '收起';
     }
 
     function renderUploadQueue() {
@@ -676,18 +2292,13 @@
       if (activeCount > 0) {
         $('queueTitle').textContent = `正在发送（${activeCount}）`;
         clearTimeout(autoCollapseTimer);
-        if (!userToggledQueue) {
-          queueCollapsed = false;
-        }
+        if (!userToggledQueue) queueCollapsed = false;
       } else {
-        $('queueTitle').textContent = errCount > 0
-          ? `传输队列（${all.length}）`
-          : `已完成（${doneCount}）`;
+        $('queueTitle').textContent = errCount > 0 ? `传输队列（${all.length}）` : `已完成（${doneCount}）`;
         if (!userToggledQueue && errCount === 0 && !queueCollapsed) {
           clearTimeout(autoCollapseTimer);
           autoCollapseTimer = setTimeout(() => {
-            const stillActive = Array.from(uploadTasks.values()).some(isTaskActive);
-            if (!stillActive && !userToggledQueue) {
+            if (!Array.from(uploadTasks.values()).some(isTaskActive) && !userToggledQueue) {
               queueCollapsed = true;
               syncQueueCollapseDom();
             }
@@ -704,29 +2315,19 @@
         const pctVal = Math.max(0, Math.min(100, Number(t.pct) || 0));
         let statusCls = '';
         let statusText = pctVal + '%';
-        if (t.status === 'queued') {
-          statusText = '排队中';
-        } else if (t.status === 'ok') {
-          statusCls = 'ok';
-          statusText = '完成';
-        } else if (t.status === 'err') {
-          statusCls = 'err';
-          statusText = '失败';
-        } else if (t.status === 'cancelled') {
-          statusCls = 'cancelled';
-          statusText = '已取消';
-        }
+        if (t.status === 'queued') statusText = '排队中';
+        else if (t.status === 'ok') { statusCls = 'ok'; statusText = '完成'; }
+        else if (t.status === 'err') { statusCls = 'err'; statusText = '失败'; }
+        else if (t.status === 'cancelled') { statusCls = 'cancelled'; statusText = '已取消'; }
 
         const cancelHtml = active
-          ? `<button class="q-cancel-btn" type="button" data-cancel-id="${escapeHtml(t.id)}">取消</button>`
+          ? `<button class="q-action-btn danger" type="button" data-cancel-id="${escapeHtml(t.id)}">取消</button>`
           : '';
 
         const subParts = [];
         const sizeStr = formatBytes(t.size);
         if (sizeStr) subParts.push(`<span>${escapeHtml(sizeStr)}</span>`);
-        if (t.status === 'sending' && t.speedText) {
-          subParts.push(`<span class="q-speed">${escapeHtml(t.speedText)}</span>`);
-        }
+        if (t.status === 'sending' && t.speedText) subParts.push(`<span class="q-speed">${escapeHtml(t.speedText)}</span>`);
         if (t.message) subParts.push(`<span>${escapeHtml(t.message)}</span>`);
 
         const barWidth = t.status === 'ok' ? 100 : pctVal;
@@ -746,12 +2347,6 @@
       }).join('');
     }
 
-    function syncQueueCollapseDom() {
-      $('queueList').classList.toggle('collapsed', queueCollapsed);
-      $('queueHead').classList.toggle('collapsed', queueCollapsed);
-      $('btnToggleQueue').textContent = queueCollapsed ? '展开' : '收起';
-    }
-
     window.__onUploadProgress = (info) => {
       if (!info || !info.id) return;
       const prev = uploadTasks.get(info.id);
@@ -765,13 +2360,11 @@
 
     $('queueList').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-cancel-id]');
-      if (!btn || !window.LiteDropBridge) return;
-      const taskId = btn.dataset.cancelId;
+      const br = B();
+      if (!btn || !br) return;
       btn.disabled = true;
       btn.textContent = '取消中';
-      if (typeof window.LiteDropBridge.cancelUpload === 'function') {
-        window.LiteDropBridge.cancelUpload(taskId);
-      }
+      if (typeof br.cancelUpload === 'function') br.cancelUpload(btn.dataset.cancelId);
     });
 
     $('btnToggleQueue').addEventListener('click', () => {
@@ -784,28 +2377,121 @@
     $('btnClearDone').addEventListener('click', () => {
       clearTimeout(autoCollapseTimer);
       for (const [id, task] of Array.from(uploadTasks.entries())) {
-        if (!isTaskActive(task)) {
-          uploadTasks.delete(id);
-        }
+        if (!isTaskActive(task)) uploadTasks.delete(id);
       }
-      if (window.LiteDropBridge && typeof window.LiteDropBridge.clearCompletedUploads === 'function') {
-        window.LiteDropBridge.clearCompletedUploads();
-      }
+      const br = B();
+      if (br && typeof br.clearCompletedUploads === 'function') br.clearCompletedUploads();
       renderUploadQueue();
     });
 
+    /* ==================== DOWNLOAD QUEUE (TAB 2) ==================== */
+    function renderDownloadQueue() {
+      const all = Array.from(downloadTasks.values());
+      if (!all.length) {
+        $('dlCard').style.display = 'none';
+        return;
+      }
+      $('dlCard').style.display = 'block';
+      const activeCount = all.filter(isTaskActive).length;
+      $('dlTitle').textContent = activeCount > 0 ? `正在保存到手机（${activeCount}）` : '电脑文件下载';
+
+      const arr = all.slice().reverse().slice(0, 6);
+      $('dlList').innerHTML = arr.map((t) => {
+        const active = isTaskActive(t);
+        const pctVal = Math.max(0, Math.min(100, Number(t.pct) || 0));
+        let statusCls = '';
+        let statusText = pctVal + '%';
+        if (t.status === 'queued') statusText = '等待中';
+        else if (t.status === 'ok') { statusCls = 'ok'; statusText = '已保存'; }
+        else if (t.status === 'err') { statusCls = 'err'; statusText = '失败'; }
+        else if (t.status === 'cancelled') { statusCls = 'cancelled'; statusText = '已取消'; }
+
+        let actionHtml = '';
+        if (active) {
+          actionHtml = `<button class="q-action-btn danger" type="button" data-dl-cancel="${escapeHtml(t.id)}">取消</button>`;
+        } else if (t.status === 'ok' && t.localPath) {
+          const isApk = /\.apk$/i.test(t.name || '');
+          actionHtml = `<button class="q-action-btn ok" type="button" data-dl-open="${escapeHtml(t.localPath)}" data-dl-mime="${escapeHtml(t.mime || '')}">${isApk ? '安装' : '打开 / 安装'}</button>`;
+        }
+
+        const subParts = [];
+        if (t.size > 0) subParts.push(`<span>${escapeHtml(formatBytes(t.size))}</span>`);
+        if (active && t.speedText) subParts.push(`<span class="q-speed">${escapeHtml(t.speedText)}</span>`);
+        if (t.message) subParts.push(`<span>${escapeHtml(t.message)}</span>`);
+
+        return `
+          <div class="q-row">
+            <div class="q-top">
+              <span class="q-name">${escapeHtml(t.name || '文件')}</span>
+              <span class="q-right">
+                <span class="q-pct ${statusCls}">${statusText}</span>
+                ${actionHtml}
+              </span>
+            </div>
+            <div class="q-sub">${subParts.join('<span>·</span>')}</div>
+            <div class="q-bar-bg"><div class="q-bar ${statusCls}" style="width:${t.status === 'ok' ? 100 : pctVal}%"></div></div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function handleDownloadProgress(info) {
+      if (!info || !info.id) return;
+      downloadTasks.set(info.id, info);
+      renderDownloadQueue();
+    }
+
+    window.__onDownloadProgress = handleDownloadProgress;
+    window.onDownloadProgress = handleDownloadProgress;
+
+    $('dlList').addEventListener('click', (e) => {
+      const br = B();
+      const cancelBtn = e.target.closest('[data-dl-cancel]');
+      if (cancelBtn && br && typeof br.cancelDownload === 'function') {
+        cancelBtn.disabled = true;
+        br.cancelDownload(cancelBtn.dataset.dlCancel);
+        return;
+      }
+      const openBtn = e.target.closest('[data-dl-open]');
+      if (openBtn && br && typeof br.openLocalFile === 'function') {
+        br.openLocalFile(openBtn.dataset.dlOpen, openBtn.dataset.dlMime || '');
+      }
+    });
+
+    $('btnDlDismiss').addEventListener('click', () => {
+      for (const [id, task] of Array.from(downloadTasks.entries())) {
+        if (!isTaskActive(task)) downloadTasks.delete(id);
+      }
+      renderDownloadQueue();
+    });
+
+    /* ==================== STATE SYNC FROM NATIVE ==================== */
     window.__onState = (st) => {
+      if (!st) return;
+      const wasOnline = appState.pcOnline;
+      appState.pcOnline = !!st.pcOnline;
+      appState.pcIp = st.pcIp || '';
+      appState.pcName = st.pcName || '';
+      appState.pcBaseUrl = st.pcBaseUrl || (st.pcIp ? `http://${st.pcIp}:53318` : '');
+      if (st.token) appState.token = st.token;
+      appState.hasAllFilesPerm = st.hasAllFilesPerm !== false;
+
       const pill = $('btnPcPill');
-      if (st.pcOnline && st.pcIp) {
+      if (appState.pcOnline && appState.pcIp) {
         pill.classList.add('online');
-        $('pcText').textContent = `${st.pcName || '电脑'} · 已连接`;
+        $('pcText').textContent = `${appState.pcName || '电脑'} · 在线`;
       } else {
         pill.classList.remove('online');
-        $('pcText').textContent = '点我连电脑 IP';
+        $('pcText').textContent = '点我连电脑';
       }
+
       if ((st.manualPcIp || st.lastPcIp) && !$('manualIpInput').value) {
         $('manualIpInput').value = st.manualPcIp || st.lastPcIp;
       }
+
+      const needPerm = st.hasAllFilesPerm === false;
+      $('mainPermBanner').classList.toggle('show', needPerm);
+      $('drawerPermBanner').classList.toggle('show', needPerm);
 
       if (Array.isArray(st.uploadTasks)) {
         uploadTasks.clear();
@@ -815,12 +2501,27 @@
         renderUploadQueue();
       }
 
-      const ips = (st.localIps || []).join(' / ') || '无 Wi-Fi';
-      $('footIp').textContent = `手机 IP：${ips} · 相册/微信点「分享 → 轻传」可直发电脑`;
+      if (Array.isArray(st.downloadTasks)) {
+        for (const t of st.downloadTasks) {
+          if (t && t.id) downloadTasks.set(t.id, t);
+        }
+        renderDownloadQueue();
+      }
 
-      const hist = st.history || [];
+      const ips = (st.localIps || []).join(' / ') || '无 Wi-Fi';
+      $('footIp').textContent = `手机 IP：${ips} · 相册点「分享 → 轻传」直发电脑`;
+
+      renderHistory(st.history || []);
+
+      if (!wasOnline && appState.pcOnline && appState.activeTab === 'files') {
+        ensureFilesLoaded(true);
+      }
+      updateFilesOfflineBanner();
+    };
+
+    function renderHistory(hist) {
       if (!hist.length) {
-        $('historyBox').innerHTML = '<div style="text-align:center;color:var(--text-3);font-size:13px;padding:18px 0">暂无互传记录，选张照片试试看</div>';
+        $('historyBox').innerHTML = '<div style="text-align:center;color:var(--text-3);font-size:13px;padding:18px 0">暂无互传记录，发张照片试试看</div>';
         return;
       }
 
@@ -832,67 +2533,945 @@
         const textHtml = item.kind === 'text' && item.text
           ? `<div class="h-text" data-copy="${escapeHtml(item.text)}">${escapeHtml(item.text)}</div>`
           : '';
+        const openLinkHtml = item.kind === 'text' && isHttpUrl(item.text)
+          ? `<button class="h-link-chip" type="button" data-open-url="${escapeHtml(item.text.trim())}"><svg class="svg-icon" style="width:13px;height:13px" viewBox="0 0 24 24"><use href="#ic-open-ext"/></svg><span>浏览器打开</span></button>`
+          : '';
 
         return `
           <div class="h-item">
             <div class="h-ico ${isIn ? 'in' : ''}">
-              <svg class="svg-icon" style="width:18px;height:18px" viewBox="0 0 24 24"><use href="${iconId}"/></svg>
+              <svg class="svg-icon" style="width:17px;height:17px" viewBox="0 0 24 24"><use href="${iconId}"/></svg>
             </div>
             <div class="h-body">
               <div class="h-title">${dirText} · ${escapeHtml(item.name)}</div>
               ${textHtml}
+              ${openLinkHtml}
               <div class="h-meta">${sizeStr}${escapeHtml(item.locationLabel || '')} · ${formatTime(item.ts)}</div>
             </div>
           </div>
         `;
       }).join('');
-    };
+    }
 
+    /* ==================== TAB 1 EVENTS & PAIR DRAWER ==================== */
     $('historyBox').addEventListener('click', (e) => {
+      const br = B();
+      const urlBtn = e.target.closest('[data-open-url]');
+      if (urlBtn && br && typeof br.openUrl === 'function') {
+        br.openUrl(urlBtn.dataset.openUrl);
+        return;
+      }
       const el = e.target.closest('[data-copy]');
-      if (el && window.LiteDropBridge) {
-        window.LiteDropBridge.copyText(el.dataset.copy);
+      if (el && br && typeof br.copyText === 'function') {
+        br.copyText(el.dataset.copy);
       }
     });
 
     $('btnPcPill').addEventListener('click', () => $('ipDrawer').classList.toggle('open'));
-    $('btnScan').addEventListener('click', () => window.LiteDropBridge && window.LiteDropBridge.scanNow());
+    $('btnCloseDrawer').addEventListener('click', () => $('ipDrawer').classList.remove('open'));
+    $('btnScan').addEventListener('click', () => { const br = B(); if (br && br.scanNow) br.scanNow(); });
+
+    function requestAllFilesPerm() {
+      const br = B();
+      if (br && typeof br.requestAllFilesPermission === 'function') {
+        br.requestAllFilesPermission();
+      } else {
+        showToast('请在系统设置中开启全盘文件访问权限');
+      }
+    }
+    $('btnMainPerm').addEventListener('click', requestAllFilesPerm);
+    $('btnDrawerPerm').addEventListener('click', requestAllFilesPerm);
+
     $('btnSaveIp').addEventListener('click', () => {
       const ip = $('manualIpInput').value.trim();
-      if (window.LiteDropBridge) {
-        const ok = window.LiteDropBridge.setManualPcIp(ip);
-        if (ok) {
-          $('ipDrawer').classList.remove('open');
-          window.__onToast('已保存并尝试连接电脑');
-        } else {
-          window.__onToast('请输入正确的 IP，例如 192.168.1.100');
-        }
+      const br = B();
+      if (!br || typeof br.setManualPcIp !== 'function') return;
+      const ok = br.setManualPcIp(ip);
+      if (ok) {
+        $('ipDrawer').classList.remove('open');
+        showToast('已保存并尝试连接电脑');
+      } else {
+        showToast('请输入正确的 IP，例如 10.196.177.184');
       }
     });
 
-    $('btnPickMedia').addEventListener('click', () => window.LiteDropBridge && window.LiteDropBridge.pickMedia());
-    $('btnPickFiles').addEventListener('click', () => window.LiteDropBridge && window.LiteDropBridge.pickFiles());
-    $('btnClear').addEventListener('click', () => window.LiteDropBridge && window.LiteDropBridge.clearHistory());
+    $('btnPastePair').addEventListener('click', () => {
+      const br = B();
+      if (!br || typeof br.getClipboard !== 'function') return;
+      const clip = br.getClipboard();
+      if (!clip || !clip.trim()) return showToast('手机剪贴板为空');
+      $('pairPayloadInput').value = clip.trim();
+    });
+
+    $('btnApplyPair').addEventListener('click', () => {
+      const raw = $('pairPayloadInput').value.trim();
+      if (!raw) return showToast('请先粘贴 litedrop://pair?... 配对码');
+      const br = B();
+      if (br && typeof br.applyPairPayload === 'function') {
+        try {
+          const res = JSON.parse(br.applyPairPayload(raw) || '{}');
+          if (res.ok) {
+            $('pairPayloadInput').value = '';
+            $('ipDrawer').classList.remove('open');
+            showToast(res.message || '配对成功，正在连接电脑');
+          } else {
+            showToast(res.message || '配对码格式无效');
+          }
+          return;
+        } catch {}
+      }
+      showToast('当前版本暂不支持配对码解析');
+    });
+
+    $('btnPickMedia').addEventListener('click', () => { const br = B(); if (br && br.pickMedia) br.pickMedia(); });
+    $('btnPickFiles').addEventListener('click', () => { const br = B(); if (br && br.pickFiles) br.pickFiles(); });
+    $('btnClear').addEventListener('click', () => { const br = B(); if (br && br.clearHistory) br.clearHistory(); });
+
+    function dispatchSendText(text) {
+      const clean = String(text || '').trim();
+      if (!clean) return showToast('请先输入文字或链接');
+      const openUrl = $('toggleOpenUrl').checked;
+      const br = B();
+      if (br) {
+        if (typeof br.sendTextWithOpen === 'function') {
+          br.sendTextWithOpen(clean, openUrl);
+          return true;
+        }
+        if (typeof br.sendText === 'function') {
+          br.sendText(clean);
+          return true;
+        }
+      }
+      return false;
+    }
 
     $('btnSendText').addEventListener('click', () => {
-      const t = $('textInput').value;
-      if (!t.trim()) return window.__onToast('请先输入文字或链接');
-      if (window.LiteDropBridge) {
-        window.LiteDropBridge.sendText(t);
+      if (dispatchSendText($('textInput').value)) {
         $('textInput').value = '';
       }
     });
 
     $('btnPasteSend').addEventListener('click', () => {
-      if (!window.LiteDropBridge) return;
-      const clip = window.LiteDropBridge.getClipboard();
-      if (!clip || !clip.trim()) return window.__onToast('手机剪贴板为空');
-      window.LiteDropBridge.sendText(clip);
+      const br = B();
+      if (!br || typeof br.getClipboard !== 'function') return;
+      const clip = br.getClipboard();
+      if (!clip || !clip.trim()) return showToast('手机剪贴板为空');
+      dispatchSendText(clip);
     });
 
-    if (window.LiteDropBridge) {
-      try { window.__onState(JSON.parse(window.LiteDropBridge.getState())); } catch {}
+    /* ==================== TAB 2: PC FILES ==================== */
+    const pcFiles = {
+      loadedRoots: false,
+      shortcuts: { desktop: '', downloads: '' },
+      drives: [],
+      currentPath: '',
+      parentPath: '',
+      items: [],
+      searchTimer: null,
+      previewItem: null
+    };
+
+    function updateFilesOfflineBanner() {
+      const online = !!getPcBaseUrl() && appState.pcOnline;
+      $('filesOfflineCard').style.display = online ? 'none' : 'block';
     }
+
+    async function ensureFilesLoaded(force = false) {
+      updateFilesOfflineBanner();
+      if (!getPcBaseUrl()) return;
+      if (pcFiles.loadedRoots && !force && pcFiles.currentPath) return;
+      try {
+        const data = await pcFetchJson('/api/pc/fs/roots');
+        const shortcuts = Array.isArray(data.shortcuts) ? data.shortcuts : [];
+        const drives = Array.isArray(data.drives) ? data.drives : (Array.isArray(data.roots) ? data.roots : []);
+
+        pcFiles.shortcuts.desktop = '';
+        pcFiles.shortcuts.downloads = '';
+        for (const s of shortcuts) {
+          const n = String(s.name || s.label || '');
+          if (n.includes('桌面') || /desktop/i.test(n)) pcFiles.shortcuts.desktop = s.path;
+          if (n.includes('下载') || /download/i.test(n)) pcFiles.shortcuts.downloads = s.path;
+        }
+        if (pcFiles.shortcuts.desktop) $('subDesktop').textContent = pcFiles.shortcuts.desktop;
+        if (pcFiles.shortcuts.downloads) $('subDownloads').textContent = pcFiles.shortcuts.downloads;
+
+        pcFiles.drives = drives.map((d) => (typeof d === 'string' ? { name: d.replace(/\\+$/, ''), path: d } : {
+          name: d.name || d.label || String(d.path || '').replace(/\\+$/, ''),
+          path: d.path || d.name
+        }));
+        renderDriveChips();
+        pcFiles.loadedRoots = true;
+
+        const startPath = pcFiles.currentPath || pcFiles.shortcuts.desktop || (pcFiles.drives[0] && pcFiles.drives[0].path) || '';
+        if (startPath) {
+          await loadPcDir(startPath, $('filesSearchInput').value.trim());
+        }
+      } catch (err) {
+        $('fileListBox').innerHTML = `<div class="empty-state">无法加载电脑目录：${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function renderDriveChips() {
+      const curUpper = (pcFiles.currentPath || '').toUpperCase();
+      $('driveChips').innerHTML = pcFiles.drives.map((d) => {
+        const active = curUpper.startsWith(String(d.path || '').toUpperCase().slice(0, 2));
+        return `<button class="drive-chip ${active ? 'active' : ''}" type="button" data-drive-path="${escapeHtml(d.path)}"><svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#ic-drive"/></svg><span>${escapeHtml(d.name)}</span></button>`;
+      }).join('');
+    }
+
+    function renderBreadcrumb(dirPath) {
+      if (!dirPath) {
+        $('breadcrumbScroll').innerHTML = '<span class="crumb-btn current">此电脑</span>';
+        return;
+      }
+      const norm = dirPath.replace(/\//g, '\\').replace(/\\+$/, '');
+      const parts = norm.split('\\').filter(Boolean);
+      const html = [];
+      let acc = '';
+      parts.forEach((p, idx) => {
+        acc = idx === 0 ? p + '\\' : acc.replace(/\\+$/, '') + '\\' + p;
+        const isLast = idx === parts.length - 1;
+        if (idx > 0) html.push('<span class="crumb-sep">/</span>');
+        html.push(`<button class="crumb-btn ${isLast ? 'current' : ''}" type="button" data-crumb-path="${escapeHtml(acc)}">${escapeHtml(p)}</button>`);
+      });
+      $('breadcrumbScroll').innerHTML = html.join('');
+      $('breadcrumbScroll').scrollLeft = $('breadcrumbScroll').scrollWidth;
+    }
+
+    function classifyPcFile(item) {
+      if (item.isDir || item.type === 'dir') return { kind: 'dir', icon: '#ic-folder', cls: 'folder' };
+      const name = String(item.name || '').toLowerCase();
+      if (/\.(png|jpe?g|webp|gif|bmp|heic|avif)$/i.test(name)) return { kind: 'image', icon: '#ic-photo', cls: 'image' };
+      if (/\.(mp4|mov|mkv|webm|avi|m4v)$/i.test(name)) return { kind: 'video', icon: '#ic-video', cls: 'video' };
+      if (/\.apk$/i.test(name)) return { kind: 'apk', icon: '#ic-apk', cls: 'apk' };
+      if (/\.(zip|rar|7z|tar|gz)$/i.test(name)) return { kind: 'archive', icon: '#ic-archive', cls: 'archive' };
+      return { kind: 'file', icon: '#ic-file', cls: 'doc' };
+    }
+
+    async function loadPcDir(dirPath, query = '') {
+      if (!dirPath) return;
+      pcFiles.currentPath = dirPath;
+      renderBreadcrumb(dirPath);
+      renderDriveChips();
+      $('fileListBox').innerHTML = '<div class="empty-state">加载目录中...</div>';
+
+      try {
+        const qs = new URLSearchParams({ path: dirPath });
+        if (query) qs.set('q', query);
+        const data = await pcFetchJson('/api/pc/fs/list?' + qs.toString());
+        pcFiles.currentPath = data.path || dirPath;
+        pcFiles.parentPath = data.parent || '';
+        pcFiles.items = Array.isArray(data.items) ? data.items : [];
+        renderBreadcrumb(pcFiles.currentPath);
+        renderDriveChips();
+        renderPcFileList();
+      } catch (err) {
+        $('fileListBox').innerHTML = `<div class="empty-state">读取失败：${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function renderPcFileList() {
+      const items = pcFiles.items;
+      if (!items.length) {
+        $('fileListBox').innerHTML = '<div class="empty-state">当前目录为空</div>';
+        return;
+      }
+
+      const sorted = items.slice().sort((a, b) => {
+        const ad = (a.isDir || a.type === 'dir') ? 0 : 1;
+        const bd = (b.isDir || b.type === 'dir') ? 0 : 1;
+        if (ad !== bd) return ad - bd;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN');
+      });
+
+      $('fileListBox').innerHTML = sorted.map((item, idx) => {
+        const info = classifyPcFile(item);
+        const isDir = info.kind === 'dir';
+        const thumbHtml = info.kind === 'image'
+          ? `<img loading="lazy" src="${escapeHtml(pcFileThumbUrl(item.path))}" alt="" />`
+          : `<svg class="svg-icon" viewBox="0 0 24 24"><use href="${info.icon}"/></svg>`;
+
+        const metaParts = [];
+        if (isDir) metaParts.push('文件夹');
+        else if (item.size != null) metaParts.push(formatBytes(item.size) || '0 B');
+        if (item.mtime) metaParts.push(formatDateShort(item.mtime));
+
+        const rightBtn = isDir
+          ? `<svg class="svg-icon" style="width:17px;height:17px;color:var(--text-3)" viewBox="0 0 24 24"><use href="#ic-chevron-right"/></svg>`
+          : `<button class="f-btn" type="button" data-file-dl="${idx}" aria-label="下载文件"><svg class="svg-icon" style="width:17px;height:17px" viewBox="0 0 24 24"><use href="#ic-download"/></svg></button>`;
+
+        return `
+          <div class="f-row" data-file-idx="${idx}">
+            <div class="f-main" data-file-tap="${idx}">
+              <div class="f-thumb ${info.cls}">${thumbHtml}</div>
+              <div class="f-info">
+                <div class="f-name">${escapeHtml(item.name)}</div>
+                <div class="f-meta">${escapeHtml(metaParts.join(' · '))}</div>
+              </div>
+            </div>
+            ${rightBtn}
+          </div>
+        `;
+      }).join('');
+
+      pcFiles.sortedItems = sorted;
+    }
+
+    function triggerDownloadPcFile(item) {
+      if (!item || !item.path) return;
+      const info = classifyPcFile(item);
+      const url = pcFileStreamUrl(item.path, true);
+      const br = B();
+      if (br && typeof br.downloadPcFile === 'function') {
+        br.downloadPcFile(url, item.name || 'file', info.kind);
+        showToast('开始保存：' + (item.name || '文件'));
+      } else {
+        showToast('未检测到原生下载接口');
+      }
+    }
+
+    function openPreviewModal(item, kind) {
+      pcFiles.previewItem = item;
+      $('previewTitle').textContent = item.name || '预览';
+      $('previewMeta').textContent = formatBytes(item.size) || '';
+      const streamUrl = pcFileStreamUrl(item.path, false);
+
+      if (kind === 'image') {
+        $('previewBody').innerHTML = `<img src="${escapeHtml(streamUrl)}" alt="${escapeHtml(item.name || '')}" />`;
+      } else {
+        $('previewBody').innerHTML = `<video controls playsinline autoplay src="${escapeHtml(streamUrl)}"></video>`;
+      }
+      $('previewModal').classList.add('open');
+    }
+
+    function closePreviewModal() {
+      $('previewModal').classList.remove('open');
+      $('previewBody').innerHTML = '';
+      pcFiles.previewItem = null;
+    }
+
+    $('btnClosePreview').addEventListener('click', closePreviewModal);
+    $('btnPreviewSave').addEventListener('click', () => {
+      if (pcFiles.previewItem) triggerDownloadPcFile(pcFiles.previewItem);
+    });
+
+    $('btnFilesConnect').addEventListener('click', () => $('ipDrawer').classList.add('open'));
+    $('btnFilesRetry').addEventListener('click', () => ensureFilesLoaded(true));
+    $('btnFilesRefresh').addEventListener('click', () => {
+      if (pcFiles.currentPath) loadPcDir(pcFiles.currentPath, $('filesSearchInput').value.trim());
+      else ensureFilesLoaded(true);
+    });
+
+    $('btnShortcutDesktop').addEventListener('click', () => {
+      if (pcFiles.shortcuts.desktop) loadPcDir(pcFiles.shortcuts.desktop, '');
+      else ensureFilesLoaded(true);
+    });
+
+    $('btnShortcutDownloads').addEventListener('click', () => {
+      if (pcFiles.shortcuts.downloads) loadPcDir(pcFiles.shortcuts.downloads, '');
+      else ensureFilesLoaded(true);
+    });
+
+    $('driveChips').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-drive-path]');
+      if (btn) {
+        $('filesSearchInput').value = '';
+        $('btnClearSearch').classList.remove('show');
+        loadPcDir(btn.dataset.drivePath, '');
+      }
+    });
+
+    $('breadcrumbScroll').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-crumb-path]');
+      if (btn) loadPcDir(btn.dataset.crumbPath, '');
+    });
+
+    $('btnDirUp').addEventListener('click', () => {
+      if (pcFiles.parentPath && pcFiles.parentPath !== pcFiles.currentPath) {
+        loadPcDir(pcFiles.parentPath, '');
+      }
+    });
+
+    $('filesSearchInput').addEventListener('input', () => {
+      const q = $('filesSearchInput').value.trim();
+      $('btnClearSearch').classList.toggle('show', q.length > 0);
+      clearTimeout(pcFiles.searchTimer);
+      pcFiles.searchTimer = setTimeout(() => {
+        if (pcFiles.currentPath) loadPcDir(pcFiles.currentPath, q);
+      }, 320);
+    });
+
+    $('btnClearSearch').addEventListener('click', () => {
+      $('filesSearchInput').value = '';
+      $('btnClearSearch').classList.remove('show');
+      if (pcFiles.currentPath) loadPcDir(pcFiles.currentPath, '');
+    });
+
+    $('fileListBox').addEventListener('click', (e) => {
+      const list = pcFiles.sortedItems || [];
+      const dlBtn = e.target.closest('[data-file-dl]');
+      if (dlBtn) {
+        const item = list[Number(dlBtn.dataset.fileDl)];
+        if (item) triggerDownloadPcFile(item);
+        return;
+      }
+      const tapEl = e.target.closest('[data-file-tap]');
+      if (!tapEl) return;
+      const item = list[Number(tapEl.dataset.fileTap)];
+      if (!item) return;
+      const info = classifyPcFile(item);
+      if (info.kind === 'dir') {
+        $('filesSearchInput').value = '';
+        $('btnClearSearch').classList.remove('show');
+        loadPcDir(item.path, '');
+      } else if (info.kind === 'image' || info.kind === 'video') {
+        openPreviewModal(item, info.kind);
+      } else {
+        triggerDownloadPcFile(item);
+      }
+    });
+
+    /* ==================== TAB 3: REMOTE CONTROL ==================== */
+    let liveEnabled = false;
+    let liveMode = 'pad'; // 'pad' | 'direct'
+    let liveQuality = 'smooth'; // 'smooth' | 'hd'
+    let liveRunning = false;
+    let liveTimer = null;
+    let liveFpsCount = 0;
+    let liveFpsTime = performance.now();
+    let lastLiveImg = null;
+    let viewZoom = 1;
+    let viewPanX = 0;
+    let viewPanY = 0;
+    let padSens = 1.6;
+    let remoteMuted = false;
+    let shutdownAt = 0;
+
+    try {
+      const savedSens = Number(localStorage.getItem('litedrop-pad-sens'));
+      if (Number.isFinite(savedSens) && savedSens >= 0.6 && savedSens <= 3.2) {
+        padSens = savedSens;
+        $('sensSlider').value = String(padSens);
+        $('sensLabel').textContent = `灵敏度 ${padSens.toFixed(1)}x`;
+      }
+    } catch {}
+
+    $('sensSlider').addEventListener('input', () => {
+      padSens = Number($('sensSlider').value) || 1.6;
+      $('sensLabel').textContent = `灵敏度 ${padSens.toFixed(1)}x`;
+      try { localStorage.setItem('litedrop-pad-sens', String(padSens)); } catch {}
+    });
+
+    // Artemis 120Hz launcher
+    $('btnArtemis').addEventListener('click', () => {
+      const br = B();
+      if (br && typeof br.openArtemis === 'function') {
+        try {
+          const res = JSON.parse(br.openArtemis(appState.pcIp || '') || '{}');
+          if (!res.found) {
+            showToast('未检测到 Artemis，请先安装手机端 Artemis APK');
+          }
+          return;
+        } catch {}
+      }
+      showToast('请先安装 Artemis 串流客户端');
+    });
+
+    // UDP fast path (move / scroll) + HTTP reliable path
+    function sendUdpFast(payloadObj) {
+      const br = B();
+      if (br && typeof br.sendUdpInput === 'function') {
+        try {
+          br.sendUdpInput(JSON.stringify(payloadObj));
+          return;
+        } catch {}
+      }
+      sendRemoteHttp(payloadObj);
+    }
+
+    function sendRemoteHttp(payloadObj) {
+      const base = getPcBaseUrl();
+      if (!base) return;
+      fetch(base + '/api/remote/input', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-LiteDrop-Token': getToken()
+        },
+        body: JSON.stringify(payloadObj)
+      }).catch(() => {});
+    }
+
+    // Coalesce rapid move events to 1 packet per animation frame
+    let pendingDx = 0;
+    let pendingDy = 0;
+    let moveRaf = 0;
+    function queueMouseMove(dx, dy) {
+      pendingDx += dx;
+      pendingDy += dy;
+      if (moveRaf) return;
+      moveRaf = requestAnimationFrame(() => {
+        moveRaf = 0;
+        const rx = Math.round(pendingDx);
+        const ry = Math.round(pendingDy);
+        pendingDx -= rx;
+        pendingDy -= ry;
+        if (rx !== 0 || ry !== 0) {
+          sendUdpFast({ cmd: 'move', dx: rx, dy: ry });
+        }
+      });
+    }
+
+    // Inertial scroll
+    let scrollVel = 0;
+    let scrollRaf = 0;
+    function startInertialScroll() {
+      if (scrollRaf) return;
+      const step = () => {
+        if (Math.abs(scrollVel) < 4) {
+          scrollVel = 0;
+          scrollRaf = 0;
+          return;
+        }
+        sendUdpFast({ cmd: 'scroll', delta: Math.round(scrollVel) });
+        scrollVel *= 0.84;
+        scrollRaf = requestAnimationFrame(step);
+      };
+      scrollRaf = requestAnimationFrame(step);
+    }
+
+    function showTapRipple(clientX, clientY) {
+      const rect = $('trackpadSurface').getBoundingClientRect();
+      const rp = $('tapRipple');
+      rp.style.left = (clientX - rect.left) + 'px';
+      rp.style.top = (clientY - rect.top) + 'px';
+      rp.classList.remove('pop');
+      void rp.offsetWidth;
+      rp.classList.add('pop');
+      setTimeout(() => rp.classList.remove('pop'), 240);
+    }
+
+    /* ---- Live Screen Frame Loop + Pinch/Zoom Canvas ---- */
+    const liveCanvas = $('liveCanvas');
+    const liveCtx = liveCanvas.getContext('2d');
+
+    function getDrawMetrics() {
+      const cw = liveCanvas.width || 1;
+      const ch = liveCanvas.height || 1;
+      const iw = (lastLiveImg && lastLiveImg.naturalWidth) || 1920;
+      const ih = (lastLiveImg && lastLiveImg.naturalHeight) || 1080;
+      const scaleFit = Math.min(cw / iw, ch / ih);
+      const dw = iw * scaleFit * viewZoom;
+      const dh = ih * scaleFit * viewZoom;
+      const maxPanX = Math.max(0, (dw - cw) / 2);
+      const maxPanY = Math.max(0, (dh - ch) / 2);
+      viewPanX = Math.max(-maxPanX, Math.min(maxPanX, viewPanX));
+      viewPanY = Math.max(-maxPanY, Math.min(maxPanY, viewPanY));
+      const dx = (cw - dw) / 2 + viewPanX;
+      const dy = (ch - dh) / 2 + viewPanY;
+      return { cw, ch, dw, dh, dx, dy };
+    }
+
+    function drawLiveFrame() {
+      if (!liveEnabled) return;
+      const rect = liveCanvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.round(rect.width * dpr));
+      const h = Math.max(1, Math.round(rect.height * dpr));
+      if (liveCanvas.width !== w || liveCanvas.height !== h) {
+        liveCanvas.width = w;
+        liveCanvas.height = h;
+      }
+      liveCtx.fillStyle = '#0B0B0D';
+      liveCtx.fillRect(0, 0, w, h);
+      if (lastLiveImg) {
+        const m = getDrawMetrics();
+        liveCtx.drawImage(lastLiveImg, m.dx, m.dy, m.dw, m.dh);
+      }
+      $('btnZoomReset').classList.toggle('show', viewZoom > 1.05);
+      if (viewZoom > 1.05) {
+        $('btnZoomReset').textContent = viewZoom.toFixed(1) + 'x 复原';
+      }
+    }
+
+    function clientToNormalizedScreen(clientX, clientY) {
+      const rect = liveCanvas.getBoundingClientRect();
+      const dpr = liveCanvas.width / Math.max(1, rect.width);
+      const cx = (clientX - rect.left) * dpr;
+      const cy = (clientY - rect.top) * dpr;
+      const m = getDrawMetrics();
+      const nx = Math.max(0, Math.min(1, (cx - m.dx) / Math.max(1, m.dw)));
+      const ny = Math.max(0, Math.min(1, (cy - m.dy) / Math.max(1, m.dh)));
+      return { x: Number(nx.toFixed(4)), y: Number(ny.toFixed(4)) };
+    }
+
+    function startLiveLoop() {
+      if (liveRunning || !liveEnabled || appState.activeTab !== 'remote') return;
+      if (!getPcBaseUrl()) {
+        $('liveBadge').textContent = '电脑未连接';
+        return;
+      }
+      liveRunning = true;
+      liveFpsCount = 0;
+      liveFpsTime = performance.now();
+
+      const pullNext = () => {
+        if (!liveRunning || !liveEnabled || appState.activeTab !== 'remote') {
+          liveRunning = false;
+          return;
+        }
+        const base = getPcBaseUrl();
+        if (!base) {
+          $('liveBadge').textContent = '电脑未连接';
+          liveTimer = setTimeout(pullNext, 1000);
+          return;
+        }
+        const q = liveQuality === 'hd' ? 72 : 48;
+        const sc = liveQuality === 'hd' ? 0.75 : 0.55;
+        const minInterval = liveQuality === 'hd' ? 50 : 62;
+        const t0 = performance.now();
+
+        const img = new Image();
+        img.onload = () => {
+          if (!liveRunning) return;
+          lastLiveImg = img;
+          drawLiveFrame();
+          liveFpsCount++;
+          const now = performance.now();
+          if (now - liveFpsTime >= 1000) {
+            const fps = Math.round((liveFpsCount * 1000) / (now - liveFpsTime));
+            $('liveBadge').textContent = `${liveQuality === 'hd' ? '高清' : '流畅'} · ${fps} FPS`;
+            liveFpsCount = 0;
+            liveFpsTime = now;
+          }
+          const elapsed = now - t0;
+          liveTimer = setTimeout(pullNext, Math.max(8, minInterval - elapsed));
+        };
+        img.onerror = () => {
+          if (!liveRunning) return;
+          $('liveBadge').textContent = '重连画面中...';
+          liveTimer = setTimeout(pullNext, 700);
+        };
+        img.src = `${base}/api/remote/screen?q=${q}&scale=${sc}&token=${encodeURIComponent(getToken())}&_=${Date.now()}`;
+      };
+
+      pullNext();
+    }
+
+    function stopLiveLoop() {
+      liveRunning = false;
+      clearTimeout(liveTimer);
+      liveTimer = null;
+    }
+
+    $('toggleLiveScreen').addEventListener('change', () => {
+      liveEnabled = $('toggleLiveScreen').checked;
+      $('trackpadSurface').classList.toggle('live-on', liveEnabled);
+      $('remoteControlsBar').classList.toggle('show', liveEnabled);
+      if (liveEnabled) {
+        viewZoom = 1;
+        viewPanX = 0;
+        viewPanY = 0;
+        $('liveBadge').textContent = '连接画面中...';
+        startLiveLoop();
+      } else {
+        stopLiveLoop();
+        $('btnZoomReset').classList.remove('show');
+      }
+    });
+
+    $('btnModePad').addEventListener('click', () => {
+      liveMode = 'pad';
+      $('btnModePad').classList.add('active');
+      $('btnModeDirect').classList.remove('active');
+    });
+
+    $('btnModeDirect').addEventListener('click', () => {
+      liveMode = 'direct';
+      $('btnModeDirect').classList.add('active');
+      $('btnModePad').classList.remove('active');
+    });
+
+    $('btnQualityToggle').addEventListener('click', () => {
+      liveQuality = liveQuality === 'smooth' ? 'hd' : 'smooth';
+      $('btnQualityToggle').textContent = liveQuality === 'hd' ? '高清' : '流畅';
+    });
+
+    $('btnZoomReset').addEventListener('click', (e) => {
+      e.stopPropagation();
+      viewZoom = 1;
+      viewPanX = 0;
+      viewPanY = 0;
+      drawLiveFrame();
+    });
+
+    /* ---- Touch Gesture Engine (Trackpad + Pinch-Zoom + Direct Tap) ---- */
+    const tp = {
+      fingers: 0,
+      maxFingers: 0,
+      startTime: 0,
+      startX: 0,
+      startY: 0,
+      lastX: 0,
+      lastY: 0,
+      movedDist: 0,
+      lastTapTime: 0,
+      pinchDist: 0,
+      pinchZoom: 1,
+      midX: 0,
+      midY: 0,
+      lastScrollY: 0,
+      lastScrollDelta: 0
+    };
+
+    function getTouchDist(t0, t1) {
+      return Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+    }
+
+    const padEl = $('trackpadSurface');
+
+    padEl.addEventListener('touchstart', (e) => {
+      if (e.target.closest('#btnZoomReset')) return;
+      e.preventDefault();
+      scrollVel = 0;
+      const touches = e.touches;
+      tp.fingers = touches.length;
+      if (touches.length > tp.maxFingers) tp.maxFingers = touches.length;
+
+      if (touches.length === 1) {
+        tp.startTime = performance.now();
+        tp.startX = tp.lastX = touches[0].clientX;
+        tp.startY = tp.lastY = touches[0].clientY;
+        tp.movedDist = 0;
+      } else if (touches.length === 2) {
+        tp.pinchDist = getTouchDist(touches[0], touches[1]);
+        tp.pinchZoom = viewZoom;
+        tp.midX = (touches[0].clientX + touches[1].clientX) / 2;
+        tp.midY = (touches[0].clientY + touches[1].clientY) / 2;
+        tp.lastScrollY = tp.midY;
+        tp.lastScrollDelta = 0;
+      }
+    }, { passive: false });
+
+    padEl.addEventListener('touchmove', (e) => {
+      if (e.target.closest('#btnZoomReset')) return;
+      e.preventDefault();
+      const touches = e.touches;
+
+      if (touches.length === 1 && tp.maxFingers === 1) {
+        const cx = touches[0].clientX;
+        const cy = touches[0].clientY;
+        const dx = cx - tp.lastX;
+        const dy = cy - tp.lastY;
+        tp.lastX = cx;
+        tp.lastY = cy;
+        tp.movedDist += Math.hypot(dx, dy);
+
+        if (liveEnabled && liveMode === 'direct') {
+          if (viewZoom > 1.05) {
+            const dpr = liveCanvas.width / Math.max(1, liveCanvas.getBoundingClientRect().width);
+            viewPanX += dx * dpr;
+            viewPanY += dy * dpr;
+            drawLiveFrame();
+          }
+        } else {
+          queueMouseMove(dx * padSens, dy * padSens);
+        }
+      } else if (touches.length === 2) {
+        const dist = getTouchDist(touches[0], touches[1]);
+        const midX = (touches[0].clientX + touches[1].clientX) / 2;
+        const midY = (touches[0].clientY + touches[1].clientY) / 2;
+        const dMidX = midX - tp.midX;
+        const dMidY = midY - tp.midY;
+        tp.movedDist += Math.hypot(dMidX, dMidY) + Math.abs(dist - tp.pinchDist) * 0.25;
+
+        if (liveEnabled) {
+          // Pinch-to-zoom & pan on live screen
+          if (tp.pinchDist > 10) {
+            viewZoom = Math.max(1, Math.min(4, tp.pinchZoom * (dist / tp.pinchDist)));
+          }
+          const dpr = liveCanvas.width / Math.max(1, liveCanvas.getBoundingClientRect().width);
+          viewPanX += dMidX * dpr;
+          viewPanY += dMidY * dpr;
+          tp.midX = midX;
+          tp.midY = midY;
+          drawLiveFrame();
+        } else {
+          // 2-finger smooth vertical scroll
+          const scrollDy = midY - tp.lastScrollY;
+          tp.lastScrollY = midY;
+          const wheelDelta = Math.round(scrollDy * 3.4);
+          if (wheelDelta !== 0) {
+            tp.lastScrollDelta = wheelDelta;
+            sendUdpFast({ cmd: 'scroll', delta: wheelDelta });
+          }
+        }
+      }
+    }, { passive: false });
+
+    padEl.addEventListener('touchend', (e) => {
+      if (e.target.closest('#btnZoomReset')) return;
+      e.preventDefault();
+      if (e.touches.length > 0) return;
+
+      const dt = performance.now() - tp.startTime;
+      if (tp.maxFingers === 1 && dt < 240 && tp.movedDist < 10) {
+        showTapRipple(tp.lastX, tp.lastY);
+        if (liveEnabled && liveMode === 'direct') {
+          const pos = clientToNormalizedScreen(tp.lastX, tp.lastY);
+          sendRemoteHttp({ cmd: 'moveAbs', x: pos.x, y: pos.y });
+          setTimeout(() => sendRemoteHttp({ cmd: 'click' }), 24);
+        } else {
+          const now = performance.now();
+          if (now - tp.lastTapTime < 290) {
+            sendRemoteHttp({ cmd: 'dblclick' });
+            tp.lastTapTime = 0;
+          } else {
+            sendRemoteHttp({ cmd: 'click' });
+            tp.lastTapTime = now;
+          }
+        }
+      } else if (tp.maxFingers === 2 && dt < 280 && tp.movedDist < 16) {
+        sendRemoteHttp({ cmd: 'rclick' });
+      } else if (tp.maxFingers === 2 && !liveEnabled && Math.abs(tp.lastScrollDelta) > 10) {
+        scrollVel = tp.lastScrollDelta * 0.85;
+        startInertialScroll();
+      }
+
+      tp.fingers = 0;
+      tp.maxFingers = 0;
+      tp.lastScrollDelta = 0;
+    }, { passive: false });
+
+    $('btnMouseLeft').addEventListener('click', () => sendRemoteHttp({ cmd: 'click' }));
+    $('btnMouseRight').addEventListener('click', () => sendRemoteHttp({ cmd: 'rclick' }));
+
+    // Keyboard input
+    function sendTypeInput() {
+      const txt = $('remoteTypeInput').value;
+      if (!txt) return showToast('请先输入要打字的文字');
+      sendRemoteHttp({ cmd: 'type', text: txt });
+      $('remoteTypeInput').value = '';
+      showToast('已发送到电脑');
+    }
+
+    $('btnSendType').addEventListener('click', sendTypeInput);
+    $('remoteTypeInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        sendTypeInput();
+      }
+    });
+
+    document.querySelectorAll('.key-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sendRemoteHttp({ cmd: 'key', key: btn.dataset.key });
+      });
+    });
+
+    // Media & Volume
+    $('btnMediaPrev').addEventListener('click', () => sendRemoteHttp({ cmd: 'media', action: 'prev' }));
+    $('btnMediaPlay').addEventListener('click', () => sendRemoteHttp({ cmd: 'media', action: 'playpause' }));
+    $('btnMediaNext').addEventListener('click', () => sendRemoteHttp({ cmd: 'media', action: 'next' }));
+
+    function syncMuteUi() {
+      $('btnVolMute').classList.toggle('muted', remoteMuted);
+      $('volIconUse').setAttribute('href', remoteMuted ? '#ic-mute' : '#ic-volume');
+    }
+
+    $('btnVolMute').addEventListener('click', () => {
+      remoteMuted = !remoteMuted;
+      syncMuteUi();
+      sendRemoteHttp({ cmd: 'vol', action: 'mute' });
+    });
+
+    let volTimer = null;
+    $('volSlider').addEventListener('input', () => {
+      const val = Number($('volSlider').value) || 0;
+      $('volVal').textContent = val + '%';
+      clearTimeout(volTimer);
+      volTimer = setTimeout(() => {
+        sendRemoteHttp({ cmd: 'vol', action: 'set', value: val });
+      }, 90);
+    });
+
+    // Power & Shutdown Action Sheet
+    $('btnPowerLock').addEventListener('click', () => {
+      sendRemoteHttp({ cmd: 'power', action: 'lock' });
+      showToast('已发送锁屏指令');
+    });
+
+    $('btnPowerScreenOff').addEventListener('click', () => {
+      sendRemoteHttp({ cmd: 'power', action: 'screenoff' });
+      showToast('已关闭电脑显示器');
+    });
+
+    $('btnPowerShutdown').addEventListener('click', () => $('shutdownSheet').classList.add('open'));
+    $('btnCloseShutdownSheet').addEventListener('click', () => $('shutdownSheet').classList.remove('open'));
+    $('shutdownSheet').addEventListener('click', (e) => {
+      if (e.target === $('shutdownSheet')) $('shutdownSheet').classList.remove('open');
+    });
+
+    document.querySelectorAll('[data-shutdown-min]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const min = Number(btn.dataset.shutdownMin);
+        $('shutdownSheet').classList.remove('open');
+        if (min > 0) {
+          sendRemoteHttp({ cmd: 'power', action: 'shutdown', minutes: min });
+          shutdownAt = Date.now() + min * 60000;
+          syncShutdownUi();
+          showToast(`已设定 ${min} 分钟后定时关机`);
+        } else {
+          sendRemoteHttp({ cmd: 'power', action: 'cancelShutdown' });
+          shutdownAt = 0;
+          syncShutdownUi();
+          showToast('已取消定时关机');
+        }
+      });
+    });
+
+    $('btnQuickCancelShutdown').addEventListener('click', () => {
+      sendRemoteHttp({ cmd: 'power', action: 'cancelShutdown' });
+      shutdownAt = 0;
+      syncShutdownUi();
+      showToast('已取消定时关机');
+    });
+
+    function syncShutdownUi() {
+      const active = shutdownAt > Date.now();
+      $('shutdownPill').classList.toggle('show', active);
+      if (active) {
+        const leftMin = Math.max(1, Math.ceil((shutdownAt - Date.now()) / 60000));
+        $('shutdownText').textContent = `电脑将在约 ${leftMin} 分钟后自动关机`;
+      }
+    }
+
+    async function refreshRemoteStatus() {
+      if (!getPcBaseUrl()) return;
+      try {
+        const st = await pcFetchJson('/api/remote/status');
+        if (typeof st.volume === 'number' && st.volume >= 0 && st.volume <= 100) {
+          $('volSlider').value = String(Math.round(st.volume));
+          $('volVal').textContent = Math.round(st.volume) + '%';
+        }
+        if (typeof st.muted === 'boolean') {
+          remoteMuted = st.muted;
+          syncMuteUi();
+        }
+        if (typeof st.shutdownAt === 'number') {
+          shutdownAt = st.shutdownAt;
+          syncShutdownUi();
+        }
+      } catch {}
+    }
+
+    /* ==================== INIT ==================== */
+    (function init() {
+      const br = B();
+      if (br && typeof br.getState === 'function') {
+        try { window.__onState(JSON.parse(br.getState())); } catch {}
+      }
+    })();
   </script>
 </body>
 </html>

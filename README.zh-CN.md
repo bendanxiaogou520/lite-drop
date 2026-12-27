@@ -1,8 +1,8 @@
 <div align="center">
   <img src="assets/logo.png" width="110" alt="LiteDrop Logo" />
   <h1><b>轻传 (LiteDrop)</b></h1>
-  <p><b>极简轻量、零云端、无损直传的 Windows ⇄ 安卓文件与剪贴板互传工具</b></p>
-  <p>零依赖 Node.js 本地服务 · Windows 桌面悬浮拖放小胶囊 · 428 KB 原生安卓 App · 可选跨网段云信标</p>
+  <p><b>极简轻量、零云端、无损直传的 Windows ⇄ 安卓全能互传中心、双向全盘文件管理与局域网远控工具</b></p>
+  <p>零依赖 Node.js 本地服务 · Windows 桌面悬浮拖放小胶囊 · 不足 500 KB 原生安卓 App · 双向全盘浏览 · 实时远控与 UDP 触控板</p>
 
   <p>
     <a href="./README.md">English</a> | <b>简体中文</b>
@@ -20,16 +20,17 @@
 
 ---
 
-## 核心亮点 (v1.1.0)
+## v2.0.0 核心亮点
 
-- **桌面小胶囊拖放秒传（`PhoneStatusTray.exe`）**：常驻桌面的毛玻璃感可拖动悬浮胶囊，双状态实时联动（轻传局域网在线状态 + 无线/有线 ADB 投屏状态）。无需打开网页，直接把文件或多选文件拖到小胶囊上即可秒发手机。
-- **`Ctrl+V` 截图无损直传**：电脑截完图无需另存为，在本地控制面板直接按 `Ctrl+V`，高清原图自动秒进手机相册。
-- **拖拽整文件夹递归发送**：支持把整个多层目录直接拖进网页发送区，自动递归遍历并按序流式发送。
-- **实时网速与中途一键取消**：每个传输任务独立展示进度条与实时网速（MB/s），大文件传错随时一键中止。
-- **零云端、无压缩满速直传**：纯内网 `53318` 端口 HTTP 流式传输，不走任何第三方云端中转，不压缩画质、不限速、无需登录。
-- **428 KB 极简安卓安装包**：纯原生 Java + Android `MediaStore` + R8 代码与资源混淆精简，无臃肿跨端运行时，秒装秒开。
-- **后台常驻不断传与合规存储**：内置前台传输服务（`LiteDropService`），切后台或锁屏也能稳稳传完；完整支持 HTTP `Transfer-Encoding: chunked` 流式解码；按 Android 规范自动归档至 `Pictures/轻传`、`Movies/轻传` 与 `Download/轻传`。
-- **任意 App 一步直发电脑**：在系统相册、文件管理器或微信内点 **「分享 → 轻传」** 即可免确认直达电脑——照片/视频自动归档进 `Pictures\phone\`，其他文件存入 `Downloads\`，纯文本直接写入电脑剪贴板。
+- **全新三标签电脑/手机双端界面**：遵循正统 Apple iOS HIG 极简美学，清晰划分为 **「互传」**、**「文件 / 相册」**、**「远控」** 三大标签页，支持浅色/深色手动切换与 SSE 实时设备状态（电量、充电状态、局域网与 ADB 双状态联动）。
+- **大文件断点续传分片与整文件夹 ZIP 打包**：支持大文件分片上传与断点续传、实时网速（MB/s）与中途一键取消；支持拖拽多层文件夹递归发送，或将电脑/手机任意文件夹按需流式打包为 ZIP 下载。
+- **手机相册直览、视频 Range 流式播放、离线 OCR 与存储体检**：电脑端直接浏览手机相册与视频，支持 HTTP `Range` 秒拖进度条播放；内置 **100% 离线 Windows WinRT OCR**，一键识别图片文字并复制；内置手机存储空间分析与大文件体检。
+- **双向全盘文件管理（开箱免白名单限制）**：手机端可直接浏览、搜索、预览、下载、上传管理电脑**全盘所有盘符**；电脑端也可直接管理安卓共享存储全目录，真正做到双向无阻。
+- **访客扫码快传（Guest QR）**：电脑端一键生成临时局域网二维码，同学或朋友的手机/电脑连在同一 Wi-Fi 下扫码即可通过浏览器直接上传文件到电脑或下载指定分享文件，无需安装任何 App。
+- **配对二维码（`litedrop://pair`）与局域网测速**：手机扫码一键同步电脑 IP、端口与口令；内置局域网双向吞吐测速工具，直观检测当前 Wi-Fi 真实传输带宽。
+- **实时屏幕远控、UDP 触控板与媒体/电源控制**：手机端实时查看电脑画面，通过超低延迟 **UDP（`53319` 端口）触控板** 控制鼠标移动、点击、滚轮与快捷键，支持媒体播放/音量调节以及一键锁屏、睡眠与关机。
+- **Artemis / Apollo + Tailscale 远程串流指南**：内置远控启动入口与配置指引，搭配 **Apollo + Artemis**（高帧率串流）与 **Tailscale** 异地组网，在外也能流畅控制家中电脑并直传文件。
+- **桌面悬浮拖放小胶囊（`PhoneStatusTray.exe`）**：常驻桌面的毛玻璃感悬浮胶囊，支持文件直接拖放秒传手机、一键响铃找手机、电量气泡与 `Ctrl+V` 截图原图直发。
 
 ---
 
@@ -37,35 +38,37 @@
 
 ```mermaid
 flowchart LR
-  PH["安卓端 App (HTTP/UDP :53318)"] <-->|"局域网 UDP 广播 + 直连 HTTP"| PC["Windows 电脑端 (面板 :19876 / 互传 :53318)"]
-  PILL["桌面悬浮小胶囊 (PhoneStatusTray.exe)"] -->|"拖放秒传 / 双状态联动"| PC
+  PH["安卓端 App (HTTP/UDP :53318)"] <-->|"局域网 UDP 广播 + 直连 HTTP + 配对码"| PC["Windows 电脑端 (面板 :19876 / 互传 :53318 / UDP 触控 :53319)"]
+  PILL["桌面悬浮小胶囊 (PhoneStatusTray.exe)"] -->|"拖放秒传 / Win32 远控引擎 / 双状态"| PC
+  GUEST["访客浏览器 (扫码快传)"] <-->|"临时口令 HTTP"| PC
   PC -->|"照片 / 视频"| PIC["Pictures/phone/"]
-  PC -->|"其他文件"| DL["Downloads/"]
-  PC -->|"纯文本"| CLIP["系统剪贴板"]
-  PH -->|"MediaStore 合规归档"| MEDIA["相册(Pictures/Movies) 与 Download/轻传"]
-  PC -.->|"可选：同步本机局域网 IP"| BEACON["可选私有 GitHub Gist 云信标"]
+  PC -->|"其他文件 / 备份 / 访客"| DL["Downloads/"]
+  PC -->|"纯文本 / 离线 OCR"| CLIP["系统剪贴板"]
+  PH -->|"MediaStore & 全盘存储"| MEDIA["相册 / 视频 / Download / 存储目录"]
+  PC -.->|"可选：同步局域网 / Tailscale IP"| BEACON["可选私有 GitHub Gist 云信标"]
   BEACON -.->|"可选：跨网段自动找回"| PH
 ```
 
-1. **开箱即用纯局域网发现**：默认通过 UDP `53318` 广播 + 历史 IP 快速探测 + 手动输入 IP 完成连接，断网纯内网环境零依赖直连。
-2. **可选跨网段云信标**：若校园网或企业网禁止跨 AP 的 UDP 广播，可按需配置自己的私有 GitHub Gist 信标实现换教学楼/跨网段自动找回。
+1. **开箱即用纯局域网发现**：默认通过 UDP `53318` 广播 + 历史 IP 快速探测 + `litedrop://pair` 扫码配对 + 手动输入 IP 完成连接，断网纯内网环境零依赖直连。
+2. **可选跨网段云信标**：若校园网或企业网禁止跨 AP 的 UDP 广播，可按需配置自己的私有 GitHub Gist 信标，实现跨网段或 Tailscale 自动找回。
 
 ---
 
 ## 横向对比
 
-| 维度 | 轻传 (LiteDrop) | 微信 / QQ 文件助手 | LocalSend | AirDrop (隔空投送) |
+| 维度 | 轻传 (LiteDrop) v2.0 | 微信 / QQ 文件助手 | LocalSend | AirDrop (隔空投送) |
 | :--- | :---: | :---: | :---: | :---: |
 | **Windows ⇄ 安卓原生体验** | 支持 | 支持 | 支持 | 不支持（仅苹果生态） |
 | **零云端纯局域网直传** | 是 | 否（走云端中转） | 是 | 是 |
 | **原图原视频无损传输** | 是 | 默认压缩画质 | 是 | 是 |
+| **大文件分片续传 & 文件夹 ZIP** | 支持 | 不支持 | 部分支持 | 不支持 |
+| **双向全盘文件管理** | 支持 | 不支持 | 不支持 | 不支持 |
+| **手机相册 + 视频拖动 + 离线 OCR** | 支持 | 不支持 | 不支持 | 不支持 |
+| **访客浏览器扫码快传（免装 App）** | 支持 | 不支持 | 部分支持 | 不支持 |
+| **实时屏幕远控 & UDP 触控板** | 支持 | 不支持 | 不支持 | 不支持 |
 | **桌面悬浮胶囊拖放秒传** | 支持 | 不支持 | 不支持 | 不支持 |
 | **`Ctrl+V` 贴图直发手机** | 支持 | 支持 | 有限支持 | 不支持 |
-| **拖整个文件夹递归发送** | 支持 | 需打包压缩 | 支持 | 支持 |
-| **实时网速与中途取消** | 支持 | 部分支持 | 支持 | 部分支持 |
-| **免弹窗确认直接落盘** | 支持 | 需手动点下载 | 可选配置 | 每次需点接受 |
-| **安卓安装包体积** | **428 KB** | 200+ MB | ~25 MB | 系统内置 |
-| **可选跨网段 IP 云信标** | 支持 | 云端中转 | 手动填 IP | 不支持 |
+| **安卓安装包体积** | **< 500 KB** | 200+ MB | ~25 MB | 系统内置 |
 
 ---
 
@@ -75,11 +78,11 @@ flowchart LR
 
 前往 [GitHub Releases](https://github.com/bendanxiaogou520/lite-drop/releases/latest) 下载最新版本成品：
 
-1. **安卓手机**：安装 `LiteDrop-Android-v1.1.0.apk`，打开后按提示授予通知与存储权限，确保后台传输服务稳定运行。
+1. **安卓手机**：安装 `LiteDrop-Android-v2.0.0.apk`，打开后按提示授予通知与「所有文件访问权限」（`MANAGE_EXTERNAL_STORAGE`），确保后台传输、相册直览与双向全盘管理顺畅运行。
 2. **Windows 电脑**（需先安装 [Node.js 18+](https://nodejs.org/)）：
-   - 解压 `LiteDrop-Windows-v1.1.0.zip` 到任意英文或中文目录。
+   - 解压 `LiteDrop-Windows-v2.0.0.zip` 到任意目录。
    - 双击 `PhoneStatusTray.exe` 即可无窗口后台拉起服务并显示桌面小胶囊；或运行 `launch.vbs` / `launch.ps1` 直接打开本地控制面板 `http://127.0.0.1:19876`。
-3. 手机和电脑连入同一 Wi-Fi 或手机热点，等待几秒胶囊变绿即可互传：直接把文件拖到小胶囊、在面板按 `Ctrl+V` 发截图、或在手机相册点 **「分享 → 轻传」**。
+3. 手机和电脑连入同一 Wi-Fi、手机热点或 Tailscale 虚拟局域网，等待几秒胶囊变绿即可互传；也可以直接扫描电脑面板中的 **配对二维码** 秒连。
 
 ### 方式二：从源码直接启动电脑端
 
@@ -104,7 +107,7 @@ node server.mjs
   $env:LITEDROP_TOKEN = "your-secret-token"
   node pc/server.mjs
   ```
-- **安卓端**：修改 [`android/app/src/main/java/com/litedrop/app/LiteDropServer.java`](./android/app/src/main/java/com/litedrop/app/LiteDropServer.java) 中的 `TOKEN` 常量并重新编译。
+- **安卓端**：修改 [`android/app/src/main/java/com/litedrop/app/LiteDropServer.java`](./android/app/src/main/java/com/litedrop/app/LiteDropServer.java) 中的 `TOKEN` 常量（及 `android/web/index.html` 中的 `DEFAULT_TOKEN`），或直接扫描电脑端更新后的 **配对二维码**。
 
 ### 2. 可选跨网段私有 Gist 云信标
 
@@ -124,6 +127,12 @@ node server.mjs
      ```
 3. 将该 Gist 的 Raw 地址（`https://gist.githubusercontent.com/<用户名>/<GistID>/raw/litedrop-pc-beacon.json`）填入 [`LiteDropServer.java`](./android/app/src/main/java/com/litedrop/app/LiteDropServer.java) 的 `BEACON_RAW_URL` 并重新编译 APK。
 
+### 3. 异地远程桌面与高帧率串流（Artemis / Apollo + Tailscale）
+
+如需在外网高帧率控制电脑或畅玩游戏：
+1. 在 Windows 和安卓端同时安装 [Tailscale](https://tailscale.com/) 并登录同一账号，轻传会自动识别 `100.x.y.z` 虚拟局域网 IP 实现异地直连互传与远控。
+2. 在电脑安装 [Apollo](https://github.com/ClassicOldSong/Apollo)、手机安装 [Artemis](https://github.com/ClassicOldSong/artemis) 完成配对后，即可从轻传 App 的 **「远控」** 标签页一键拉起串流。
+
 ---
 
 ## 自编译指南
@@ -134,7 +143,7 @@ node server.mjs
 
 ```powershell
 C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe `
-  /nologo /warnaserror+ /target:winexe /optimize+ `
+  /nologo /warn:4 /warnaserror+ /target:winexe /optimize+ `
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll `
   /out:pc\PhoneStatusTray.exe pc\PhoneStatusTray.cs
 ```

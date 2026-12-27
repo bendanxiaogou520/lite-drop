@@ -1,8 +1,8 @@
 <div align="center">
   <img src="assets/logo.png" width="110" alt="LiteDrop Logo" />
   <h1><b>LiteDrop</b></h1>
-  <p><b>Ultra-lightweight, zero-cloud, lossless PC ↔ Android file &amp; clipboard transfer</b></p>
-  <p>Zero-dependency Node.js server · Windows floating drag-and-drop pill · 428 KB native Android app · Optional cross-subnet beacon</p>
+  <p><b>Ultra-lightweight, zero-cloud, lossless PC ↔ Android file hub, bidirectional full-disk manager &amp; LAN remote</b></p>
+  <p>Zero-dependency Node.js server · Windows floating drag-and-drop pill · Sub-500 KB native Android app · Full-disk browsing · Live remote &amp; UDP trackpad</p>
 
   <p>
     <b>English</b> | <a href="./README.zh-CN.md">简体中文</a>
@@ -20,16 +20,17 @@
 
 ---
 
-## Highlights (v1.1.0)
+## What's New in v2.0.0
 
-- **Floating Drag-and-Drop Pill (`PhoneStatusTray.exe`)**: Always-on-top translucent Windows desktop pill with live dual-status sync (LiteDrop LAN status + wireless/USB ADB status). Drag any file or multi-file selection straight onto the pill to beam it to your phone instantly—no browser window required.
-- **Instant `Ctrl+V` Screenshot Push**: Copy or snip any screenshot on Windows, press `Ctrl+V` in the local console, and deliver the full-resolution PNG directly to your phone's gallery.
-- **Recursive Folder Drag-and-Drop**: Drop entire nested folders onto the PC console to stream every file in order while preserving progress visibility.
-- **Live Throughput & One-Click Cancel**: Per-task progress bars with real-time transfer speed (MB/s) and instant mid-flight abort (`XHR.abort()`).
-- **Zero-Cloud, Bit-Exact Lossless Transfer**: Pure local-network HTTP streaming over port `53318`—no third-party servers, no sign-in, no image compression, and no bandwidth throttling.
-- **Tiny 428 KB Native Android APK**: Built with raw Java + Android `MediaStore` + R8 shrinking and resource optimization. No bloated cross-platform runtimes.
-- **Reliable Background Foreground Service**: Dedicated Android `LiteDropService` keeps transfers alive when switching apps or locking the screen, with full HTTP `Transfer-Encoding: chunked` streaming support and compliant Android storage (`Pictures/LiteDrop`, `Movies/LiteDrop`, `Download/LiteDrop` under localized album folders).
-- **Share from Any Android App**: Tap **Share → LiteDrop** from your gallery, file manager, or browser to send straight to your PC—photos/videos land in `Pictures/phone/`, other files in `Downloads/`, and plain text goes straight to the Windows clipboard.
+- **Redesigned 3-Tab PC & Android UI**: Clean Apple iOS HIG interface split into **Transfer**, **Files / Gallery**, and **Remote**, with manual light/dark theme switching and live SSE device telemetry (battery, charging state, Wi-Fi/ADB status).
+- **Resumable Chunked Uploads & Folder ZIP**: Large files stream in resumable chunks with real-time throughput (MB/s), per-task progress, and mid-flight cancel. Drop entire nested folders to upload recursively or download any folder on demand as a streaming ZIP archive.
+- **Phone Gallery, Range Video Streaming, Offline OCR & Storage Audit**: Browse your phone's photo & video albums directly from Windows with smooth HTTP `Range` video seeking, run **100% offline Windows WinRT OCR** on any image to copy text in one click, and audit phone storage usage by category and largest files.
+- **Full-Disk Bidirectional File Manager**: Browse, search, preview, upload, download, and manage files across **all Windows drives** from your phone—and across **Android shared storage** from your PC—out of the box with no restrictive default whitelist.
+- **Guest QR Quick Share**: Generate a one-time LAN QR code so any friend's phone or laptop on the same Wi-Fi can upload files to your PC or download selected files directly in a mobile browser—no app installation required.
+- **Pair QR (`litedrop://pair`) & LAN Speedtest**: Scan a pairing QR code to sync IP, port, and token in one tap, and run a built-in bidirectional LAN bandwidth benchmark to verify your Wi-Fi throughput.
+- **Live Screen Remote, UDP Trackpad & Media/Power Controls**: View your PC screen live from Android, control cursor and gestures over ultra-low-latency **UDP (`:53319`) trackpad**, send keyboard shortcuts, adjust system volume/media playback, and lock/sleep/shutdown your PC remotely.
+- **Artemis / Apollo & Tailscale Remote Guide**: Built-in launcher hooks and configuration guide for pairing LiteDrop with **Apollo + Artemis** (Moonlight fork) and **Tailscale** for 120 FPS low-latency remote desktop and cross-network access.
+- **Floating Drag-and-Drop Pill (`PhoneStatusTray.exe`)**: Always-on-top translucent Windows desktop pill with live dual-status sync, instant file drop-to-phone, ring-my-phone, and `Ctrl+V` screenshot push.
 
 ---
 
@@ -37,35 +38,37 @@
 
 ```mermaid
 flowchart LR
-  PH["Android App (HTTP/UDP :53318)"] <-->|"LAN UDP Broadcast + Direct HTTP"| PC["Windows PC Server (UI :19876 / Drop :53318)"]
-  PILL["Desktop Floating Pill (PhoneStatusTray.exe)"] -->|"Drag-and-Drop / Dual Status"| PC
+  PH["Android App (HTTP/UDP :53318)"] <-->|"LAN UDP Broadcast + Direct HTTP + Pair QR"| PC["Windows PC Server (UI :19876 / Drop :53318 / UDP Input :53319)"]
+  PILL["Desktop Floating Pill (PhoneStatusTray.exe)"] -->|"Drag-and-Drop / Win32 Engine / Dual Status"| PC
+  GUEST["Guest Browser (QR Code)"] <-->|"Temporary Token HTTP"| PC
   PC -->|"Photos & Videos"| PIC["Pictures/phone/"]
-  PC -->|"Other Files"| DL["Downloads/"]
-  PC -->|"Plain Text"| CLIP["Windows Clipboard"]
-  PH -->|"MediaStore Compliant"| MEDIA["Gallery Photos & Movies / Downloads"]
-  PC -.->|"Optional: Publish LAN IPs"| BEACON["Optional Private GitHub Gist Beacon"]
+  PC -->|"Other Files / Backups / Guest"| DL["Downloads/"]
+  PC -->|"Plain Text / Offline OCR"| CLIP["Windows Clipboard"]
+  PH -->|"MediaStore & Full Storage"| MEDIA["Gallery / Movies / Downloads / Storage"]
+  PC -.->|"Optional: Publish LAN / Tailscale IPs"| BEACON["Optional Private GitHub Gist Beacon"]
   BEACON -.->|"Optional: Cross-Subnet Lookup"| PH
 ```
 
-1. **Out-of-the-box LAN Discovery**: UDP broadcast on port `53318` + remembered recent IP probing + one-tap manual IP entry—works offline with zero external dependencies.
-2. **Optional Cross-Subnet Cloud Beacon**: On restricted campus or corporate Wi-Fi where UDP broadcast is blocked, you can optionally connect a private GitHub Gist so both devices find each other automatically across subnets.
+1. **Out-of-the-box LAN Discovery**: UDP broadcast on port `53318` + remembered recent IP probing + `litedrop://pair` QR scan + one-tap manual IP entry—works completely offline with zero external dependencies.
+2. **Optional Cross-Subnet Cloud Beacon**: On restricted campus or corporate Wi-Fi where UDP broadcast is blocked, you can optionally connect a private GitHub Gist so both devices find each other automatically across subnets or Tailscale.
 
 ---
 
 ## Comparison
 
-| Feature | LiteDrop | Chat Apps (WeChat / Telegram) | LocalSend | AirDrop |
+| Feature | LiteDrop v2.0 | Chat Apps (WeChat / Telegram) | LocalSend | AirDrop |
 | :--- | :---: | :---: | :---: | :---: |
 | **Windows ↔ Android native workflow** | Yes | Yes | Yes | No (Apple only) |
 | **Zero cloud / 100% local LAN** | Yes | No | Yes | Yes |
 | **Lossless original photos & videos** | Yes | Compressed by default | Yes | Yes |
+| **Resumable chunked transfer & Folder ZIP** | Yes | No | Partial | No |
+| **Full-disk bidirectional file browser** | Yes | No | No | No |
+| **Phone gallery + Range video + Offline OCR** | Yes | No | No | No |
+| **Guest QR browser share (no app needed)** | Yes | No | Partial | No |
+| **Live screen remote & UDP trackpad** | Yes | No | No | No |
 | **Desktop floating drag-and-drop pill** | Yes | No | No | No |
 | **`Ctrl+V` clipboard image push** | Yes | Yes | Limited | No |
-| **Recursive folder drag-and-drop** | Yes | Zipped / limited | Yes | Yes |
-| **Real-time speed & mid-transfer cancel** | Yes | Partial | Yes | Partial |
-| **Zero-confirmation auto-receive** | Yes | Manual download | Optional | Prompt required |
-| **Android APK footprint** | **428 KB** | 200+ MB | ~25 MB | Built-in |
-| **Optional cross-subnet IP beacon** | Yes | Cloud relay | Manual IP | No |
+| **Android APK footprint** | **< 500 KB** | 200+ MB | ~25 MB | Built-in |
 
 ---
 
@@ -75,11 +78,11 @@ flowchart LR
 
 Download the latest release assets from [GitHub Releases](https://github.com/bendanxiaogou520/lite-drop/releases/latest):
 
-1. **Android**: Install `LiteDrop-Android-v1.1.0.apk`, launch the app, and grant storage/notification permissions so the background transfer service stays active.
+1. **Android**: Install `LiteDrop-Android-v2.0.0.apk`, launch the app, and grant notification and all-files storage permissions (`MANAGE_EXTERNAL_STORAGE`) so background transfers, gallery browsing, and full-storage access work seamlessly.
 2. **Windows** (requires [Node.js 18+](https://nodejs.org/)):
-   - Extract `LiteDrop-Windows-v1.1.0.zip` to any folder.
+   - Extract `LiteDrop-Windows-v2.0.0.zip` to any folder.
    - Double-click `PhoneStatusTray.exe` to start the floating pill and background server silently, **or** run `launch.vbs` / `launch.ps1` to open the web console at `http://127.0.0.1:19876`.
-3. Connect both devices to the same Wi-Fi or mobile hotspot. Within seconds the pill turns green—drop files onto the pill, press `Ctrl+V` in the console, or tap **Share → LiteDrop** on Android.
+3. Connect both devices to the same Wi-Fi, mobile hotspot, or Tailscale tailnet. Within seconds the pill turns green—or scan the **Pair QR** code from the PC console to connect instantly.
 
 ### Option B: Run PC Server Directly from Source
 
@@ -104,7 +107,7 @@ By default, LiteDrop uses the LAN token `litedrop-lan-v1` so both apps pair out 
   $env:LITEDROP_TOKEN = "your-secret-token"
   node pc/server.mjs
   ```
-- **Android**: Update `TOKEN` in [`android/app/src/main/java/com/litedrop/app/LiteDropServer.java`](./android/app/src/main/java/com/litedrop/app/LiteDropServer.java) to match before building.
+- **Android**: Update `TOKEN` in [`android/app/src/main/java/com/litedrop/app/LiteDropServer.java`](./android/app/src/main/java/com/litedrop/app/LiteDropServer.java) (and `DEFAULT_TOKEN` in `android/web/index.html`) or scan the updated **Pair QR** from the PC console.
 
 ### 2. Optional Cross-Subnet Cloud Beacon
 
@@ -124,6 +127,12 @@ If your campus or office Wi-Fi blocks UDP broadcasts across access points:
      ```
 3. Set `BEACON_RAW_URL` in [`LiteDropServer.java`](./android/app/src/main/java/com/litedrop/app/LiteDropServer.java) to your Gist's raw URL (`https://gist.githubusercontent.com/<user>/<gist-id>/raw/litedrop-pc-beacon.json`) and rebuild the APK.
 
+### 3. Remote Desktop Over Internet (Artemis / Apollo + Tailscale)
+
+For high-framerate remote gaming or desktop control outside your home Wi-Fi:
+1. Install [Tailscale](https://tailscale.com/) on both Windows and Android and sign in to the same tailnet. LiteDrop automatically detects your Tailscale `100.x.y.z` IP for direct transfers and remote control.
+2. Install [Apollo](https://github.com/ClassicOldSong/Apollo) on Windows and [Artemis](https://github.com/ClassicOldSong/artemis) on Android, pair them over LAN or Tailscale, and launch directly from the **Remote** tab inside LiteDrop.
+
 ---
 
 ## Build from Source
@@ -134,7 +143,7 @@ No Visual Studio required—compile with the built-in Windows .NET Framework 4.x
 
 ```powershell
 C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe `
-  /nologo /warnaserror+ /target:winexe /optimize+ `
+  /nologo /warn:4 /warnaserror+ /target:winexe /optimize+ `
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll `
   /out:pc\PhoneStatusTray.exe pc\PhoneStatusTray.cs
 ```

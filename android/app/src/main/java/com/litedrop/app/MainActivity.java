@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
@@ -17,6 +18,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.View;
 import android.view.Window;
@@ -27,21 +29,27 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.core.content.FileProvider;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 public class MainActivity extends Activity implements LiteDropService.UiCallback {
 
     private static final String TAG = "MainActivity";
     private static final String PREFS_UI = "litedrop_ui_prefs";
     private static final String KEY_DARK_MODE = "dark_mode";
+    private static final String FILE_PROVIDER_AUTH = "com.litedrop.app.fileprovider";
 
     private static final int REQ_PICK_MEDIA = 1001;
     private static final int REQ_PICK_FILES = 1002;
-    private static final int REQ_NOTIF_PERM = 1003;
+    private static final int REQ_RUNTIME_PERMS = 1003;
 
     private WebView webView;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -58,7 +66,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         isDarkMode = uiPrefs.getBoolean(KEY_DARK_MODE, false);
 
         setupEdgeToEdge();
-        requestNotifPermissionIfNeeded();
+        requestRuntimePermissionsIfNeeded();
         ensureBackgroundService();
 
         webView = new WebView(this);
@@ -81,8 +89,15 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
         ws.setAllowFileAccess(true);
+        ws.setAllowFileAccessFromFileURLs(true);
+        ws.setAllowUniversalAccessFromFileURLs(true);
+        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        ws.setMediaPlaybackRequiresUserGesture(false);
         webView.setBackgroundColor(Color.TRANSPARENT);
-        webView.addJavascriptInterface(new LiteDropBridge(), "LiteDropBridge");
+
+        LiteDropBridge bridge = new LiteDropBridge();
+        webView.addJavascriptInterface(bridge, "LiteDropBridge");
+        webView.addJavascriptInterface(bridge, "AndroidBridge");
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
@@ -94,7 +109,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         webView.loadUrl("file:///android_asset/index.html");
 
         LiteDropService.setUiCallback(this);
-        handleShareIntent(getIntent());
+        handleIncomingIntent(getIntent());
     }
 
     @Override
@@ -111,7 +126,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         super.onNewIntent(intent);
         setIntent(intent);
         ensureBackgroundService();
-        handleShareIntent(intent);
+        handleIncomingIntent(intent);
     }
 
     @Override
@@ -127,11 +142,25 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         setupEdgeToEdge();
     }
 
-    private void requestNotifPermissionIfNeeded() {
+    private void requestRuntimePermissionsIfNeeded() {
+        List<String> needed = new ArrayList<>();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF_PERM);
+                needed.add(Manifest.permission.POST_NOTIFICATIONS);
             }
+            if (checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_MEDIA_IMAGES);
+            }
+            if (checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_MEDIA_VIDEO);
+            }
+        } else {
+            if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+            }
+        }
+        if (!needed.isEmpty()) {
+            requestPermissions(needed.toArray(new String[0]), REQ_RUNTIME_PERMS);
         }
     }
 
@@ -214,12 +243,17 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
             obj.put("pcOnline", false);
             obj.put("pcIp", "");
             obj.put("pcName", "");
+            obj.put("pcBaseUrl", "");
+            obj.put("token", LiteDropServer.TOKEN);
             obj.put("manualPcIp", "");
             obj.put("lastPcIp", "");
             obj.put("localIps", new JSONArray(LiteDropServer.getLocalIps()));
             obj.put("dropPort", LiteDropServer.DROP_PORT);
+            obj.put("hasAllFilesPerm", LiteDropMediaFs.hasAllFilesPermission());
+            obj.put("version", LiteDropServer.VERSION);
             obj.put("history", new JSONArray());
             obj.put("uploadTasks", new JSONArray());
+            obj.put("downloadTasks", new JSONArray());
         } catch (Exception ignored) {}
         return obj;
     }
@@ -241,15 +275,35 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         mainHandler.post(() -> webView.evaluateJavascript("window.__onUploadProgress && window.__onUploadProgress(" + json + ");", null));
     }
 
+    private void pushDownloadProgress(JSONObject progressObj) {
+        if (!webReady || webView == null || progressObj == null) return;
+        String json = progressObj.toString();
+        String js = "if(window.__onDownloadProgress)window.__onDownloadProgress(" + json + ");"
+                + "if(window.onDownloadProgress)window.onDownloadProgress(" + json + ");";
+        mainHandler.post(() -> webView.evaluateJavascript(js, null));
+    }
+
     private void pushToast(String msg) {
         if (!webReady || webView == null) return;
         String q = JSONObject.quote(msg);
         mainHandler.post(() -> webView.evaluateJavascript("window.__onToast && window.__onToast(" + q + ");", null));
     }
 
-    private void handleShareIntent(Intent intent) {
+    private void handleIncomingIntent(Intent intent) {
         if (intent == null) return;
         String action = intent.getAction();
+        if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null) {
+            String raw = intent.getData().toString();
+            if (raw.startsWith("litedrop://pair")) {
+                mainHandler.postDelayed(() -> {
+                    LiteDropService svc = LiteDropService.getInstance();
+                    if (svc != null) {
+                        svc.applyPairPayload(raw);
+                    }
+                }, 300);
+                return;
+            }
+        }
         if (Intent.ACTION_SEND.equals(action)) {
             Uri stream = intent.getParcelableExtra(Intent.EXTRA_STREAM);
             String sharedText = intent.getStringExtra(Intent.EXTRA_TEXT);
@@ -258,7 +312,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
                 list.add(stream);
                 dispatchUrisToService(list);
             } else if (sharedText != null && !sharedText.trim().isEmpty()) {
-                dispatchTextToService(sharedText, true);
+                dispatchTextToService(sharedText, false, true);
             }
         } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
             ArrayList<Uri> uris = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
@@ -295,20 +349,21 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         startServiceSafely(svcIntent);
     }
 
-    private void dispatchTextToService(String text, boolean fromShare) {
+    private void dispatchTextToService(String text, boolean openUrl, boolean fromShare) {
         if (text == null || text.trim().isEmpty()) return;
         LiteDropService svc = LiteDropService.getInstance();
         if (svc != null) {
             if (fromShare) {
                 svc.enqueueSharedText(text);
             } else {
-                svc.sendTextAsync(text);
+                svc.sendTextAsync(text, openUrl);
             }
             return;
         }
         Intent svcIntent = new Intent(this, LiteDropService.class);
         svcIntent.setAction(LiteDropService.ACTION_ENQUEUE_TEXT);
         svcIntent.putExtra(LiteDropService.EXTRA_TEXT, text);
+        svcIntent.putExtra(LiteDropService.EXTRA_OPEN_URL, openUrl);
         svcIntent.putExtra(LiteDropService.EXTRA_FROM_SHARE, fromShare);
         startServiceSafely(svcIntent);
     }
@@ -350,10 +405,88 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         pushUploadProgress(progress);
     }
 
+    @Override
+    public void onDownloadProgress(JSONObject progress) {
+        pushDownloadProgress(progress);
+    }
+
     public class LiteDropBridge {
         @JavascriptInterface
         public String getState() {
             return getActiveStateJson().toString();
+        }
+
+        @JavascriptInterface
+        public String getPcBaseUrl() {
+            LiteDropService svc = LiteDropService.getInstance();
+            return svc != null ? svc.getPcBaseUrl() : "";
+        }
+
+        @JavascriptInterface
+        public String getToken() {
+            return LiteDropServer.TOKEN;
+        }
+
+        @JavascriptInterface
+        public String getPcInfo() {
+            JSONObject o = new JSONObject();
+            try {
+                LiteDropService svc = LiteDropService.getInstance();
+                boolean online = svc != null && svc.isPcOnline();
+                String ip = svc != null ? svc.getPcIp() : "";
+                o.put("online", online);
+                o.put("ip", ip);
+                o.put("name", svc != null ? svc.getPcName() : "");
+                o.put("baseUrl", svc != null ? svc.getPcBaseUrl() : "");
+                o.put("token", LiteDropServer.TOKEN);
+                o.put("port", LiteDropServer.DROP_PORT);
+                o.put("udpPort", LiteDropServer.UDP_INPUT_PORT);
+            } catch (Exception ignored) {}
+            return o.toString();
+        }
+
+        @JavascriptInterface
+        public boolean hasAllFilesPermission() {
+            return LiteDropMediaFs.hasAllFilesPermission();
+        }
+
+        @JavascriptInterface
+        public void requestAllFilesPermission() {
+            mainHandler.post(() -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    try {
+                        Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                        i.setData(Uri.parse("package:" + getPackageName()));
+                        startActivity(i);
+                        return;
+                    } catch (Exception ignored) {}
+                    try {
+                        Intent i = new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+                        startActivity(i);
+                    } catch (Exception e) {
+                        pushToast("无法打开文件权限设置页面");
+                    }
+                } else {
+                    pushToast("当前系统已具备全盘访问权限");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean openUrl(String url) {
+            if (url == null) return false;
+            String trimmed = url.trim();
+            if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) return false;
+            mainHandler.post(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(trimmed));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception e) {
+                    pushToast("无法打开链接：" + e.getMessage());
+                }
+            });
+            return true;
         }
 
         @JavascriptInterface
@@ -379,6 +512,15 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
             boolean ok = svc != null && svc.setManualPcIp(ip);
             pushState();
             return ok;
+        }
+
+        @JavascriptInterface
+        public String applyPairPayload(String raw) {
+            LiteDropService svc = LiteDropService.getInstance();
+            if (svc == null) {
+                return "{\"ok\":false,\"message\":\"后台服务未就绪\"}";
+            }
+            return svc.applyPairPayload(raw).toString();
         }
 
         @JavascriptInterface
@@ -420,7 +562,144 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
 
         @JavascriptInterface
         public void sendText(String text) {
-            dispatchTextToService(text, false);
+            dispatchTextToService(text, false, false);
+        }
+
+        @JavascriptInterface
+        public void sendTextWithOpen(String text, boolean openUrl) {
+            dispatchTextToService(text, openUrl, false);
+        }
+
+        @JavascriptInterface
+        public String downloadPcFile(String url, String name, String kind) {
+            LiteDropService svc = LiteDropService.getInstance();
+            if (svc == null) {
+                pushToast("后台服务未就绪");
+                return "";
+            }
+            return svc.downloadPcFile(url, name, kind);
+        }
+
+        @JavascriptInterface
+        public boolean cancelDownload(String taskId) {
+            LiteDropService svc = LiteDropService.getInstance();
+            return svc != null && svc.cancelDownload(taskId);
+        }
+
+        @JavascriptInterface
+        public boolean openLocalFile(String path, String mime) {
+            if (path == null || path.trim().isEmpty()) {
+                pushToast("文件路径无效");
+                return false;
+            }
+            File f = new File(path);
+            if (!f.exists()) {
+                pushToast("文件不存在");
+                return false;
+            }
+            final String resolvedMime = (mime != null && !mime.trim().isEmpty())
+                    ? mime.trim()
+                    : LiteDropServer.inferMimeStatic(f.getName());
+            final boolean isApk = f.getName().toLowerCase(Locale.ROOT).endsWith(".apk")
+                    || "application/vnd.android.package-archive".equals(resolvedMime);
+
+            if (isApk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    && !getPackageManager().canRequestPackageInstalls()) {
+                mainHandler.post(() -> {
+                    pushToast("请先开启「允许安装未知应用」权限");
+                    try {
+                        Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:" + getPackageName()));
+                        startActivity(permIntent);
+                    } catch (Exception ignored) {}
+                });
+                return false;
+            }
+
+            mainHandler.post(() -> {
+                try {
+                    Uri contentUri = FileProvider.getUriForFile(MainActivity.this, FILE_PROVIDER_AUTH, f);
+                    Intent viewIntent = new Intent(Intent.ACTION_VIEW);
+                    viewIntent.setDataAndType(contentUri, isApk ? "application/vnd.android.package-archive" : resolvedMime);
+                    viewIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(viewIntent);
+                } catch (Exception e) {
+                    Log.w(TAG, "openLocalFile failed: " + e.getMessage());
+                    pushToast("找不到可打开此文件的应用");
+                }
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean sendUdpInput(String jsonPayload) {
+            LiteDropService svc = LiteDropService.getInstance();
+            return svc != null && svc.sendUdpInput(jsonPayload);
+        }
+
+        @JavascriptInterface
+        public String openArtemis(String ip) {
+            JSONObject resp = new JSONObject();
+            try {
+                PackageManager pm = getPackageManager();
+                List<String> preferred = Arrays.asList(
+                        "com.classicoldsong.artemis",
+                        "com.limelight.noir",
+                        "com.limelight",
+                        "com.limelight.root"
+                );
+                String foundPkg = "";
+                for (String pkg : preferred) {
+                    if (pm.getLaunchIntentForPackage(pkg) != null) {
+                        foundPkg = pkg;
+                        break;
+                    }
+                }
+                if (foundPkg.isEmpty()) {
+                    Intent mainIntent = new Intent(Intent.ACTION_MAIN, null);
+                    mainIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+                    List<ResolveInfo> apps = pm.queryIntentActivities(mainIntent, 0);
+                    for (ResolveInfo ri : apps) {
+                        if (ri.activityInfo == null) continue;
+                        String p = ri.activityInfo.packageName;
+                        String low = p.toLowerCase(Locale.ROOT);
+                        if (low.contains("artemis") || low.contains("moonlight") || low.contains("limelight")) {
+                            foundPkg = p;
+                            break;
+                        }
+                    }
+                }
+
+                if (!foundPkg.isEmpty()) {
+                    final String launchPkg = foundPkg;
+                    mainHandler.post(() -> {
+                        try {
+                            Intent launch = pm.getLaunchIntentForPackage(launchPkg);
+                            if (launch != null) {
+                                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                startActivity(launch);
+                            }
+                        } catch (Exception e) {
+                            pushToast("启动 Artemis 失败：" + e.getMessage());
+                        }
+                    });
+                    resp.put("ok", true);
+                    resp.put("found", true);
+                    resp.put("package", foundPkg);
+                } else {
+                    pushToast("未安装 Artemis 串流客户端，请先在手机「下载」目录安装");
+                    resp.put("ok", false);
+                    resp.put("found", false);
+                    resp.put("package", "");
+                }
+            } catch (Exception e) {
+                try {
+                    resp.put("ok", false);
+                    resp.put("found", false);
+                    resp.put("error", e.getMessage());
+                } catch (Exception ignored) {}
+            }
+            return resp.toString();
         }
 
         @JavascriptInterface

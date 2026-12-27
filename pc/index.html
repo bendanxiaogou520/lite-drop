@@ -3,14 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>轻传 · 电脑手机无损互传</title>
+  <title>轻传 · 电脑手机全能互传控制台</title>
   <style>
     :root {
       --bg: #F2F2F7;
       --surface: #FFFFFF;
       --surface-2: #E5E5EA;
-      --surface-glass: rgba(242, 242, 247, 0.84);
-      --surface-dock: rgba(255, 255, 255, 0.9);
+      --surface-3: #F7F7FA;
+      --surface-glass: rgba(242, 242, 247, 0.86);
+      --surface-dock: rgba(255, 255, 255, 0.92);
+      --seg-bg: rgba(118, 118, 128, 0.12);
+      --seg-active: #FFFFFF;
       --text: #000000;
       --text-2: #636366;
       --text-3: #8E8E93;
@@ -19,18 +22,26 @@
       --green: #34C759;
       --green-soft: rgba(52, 199, 89, 0.14);
       --orange: #FF9500;
+      --orange-soft: rgba(255, 149, 0, 0.14);
       --red: #FF3B30;
+      --red-soft: rgba(255, 59, 48, 0.12);
+      --purple: #AF52DE;
       --sep: rgba(60, 60, 67, 0.12);
-      --radius-lg: 18px;
+      --radius-xl: 20px;
+      --radius-lg: 16px;
       --radius-md: 12px;
+      --radius-sm: 8px;
     }
 
     html[data-theme="dark"] {
       --bg: #000000;
       --surface: #1C1C1E;
       --surface-2: #2C2C2E;
-      --surface-glass: rgba(28, 28, 30, 0.84);
-      --surface-dock: rgba(28, 28, 30, 0.9);
+      --surface-3: #242426;
+      --surface-glass: rgba(28, 28, 30, 0.86);
+      --surface-dock: rgba(28, 28, 30, 0.94);
+      --seg-bg: rgba(118, 118, 128, 0.24);
+      --seg-active: #3A3A3C;
       --text: #FFFFFF;
       --text-2: #AEAEB2;
       --text-3: #8E8E93;
@@ -39,8 +50,11 @@
       --green: #30D158;
       --green-soft: rgba(48, 209, 88, 0.18);
       --orange: #FF9F0A;
+      --orange-soft: rgba(255, 159, 10, 0.18);
       --red: #FF453A;
-      --sep: rgba(255, 255, 255, 0.1);
+      --red-soft: rgba(255, 69, 58, 0.18);
+      --purple: #BF5AF2;
+      --sep: rgba(255, 255, 255, 0.12);
     }
 
     * { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
@@ -52,8 +66,8 @@
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei UI", sans-serif;
       line-height: 1.45;
       min-height: 100vh;
-      padding-bottom: 48px;
-      transition: background-color 0.22s ease, color 0.22s ease;
+      padding-bottom: 64px;
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
 
     button, input, textarea { font-family: inherit; color: inherit; }
@@ -69,7 +83,10 @@
       flex-shrink: 0;
     }
 
-    /* Glass top bar */
+    .svg-icon.sm { width: 15px; height: 15px; }
+    .svg-icon.xs { width: 13px; height: 13px; }
+
+    /* Sticky Frosted Glass Header */
     .topbar {
       position: sticky;
       top: 0;
@@ -81,9 +98,9 @@
     }
 
     .topbar-inner {
-      max-width: 1040px;
+      max-width: 1120px;
       margin: 0 auto;
-      padding: 13px 20px;
+      padding: 10px 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -94,13 +111,14 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 10px;
+      min-width: 0;
     }
 
     .brand-mark {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
       background: var(--accent);
       color: #FFFFFF;
       display: flex;
@@ -109,20 +127,21 @@
       flex-shrink: 0;
     }
 
-    .brand-mark .svg-icon { width: 20px; height: 20px; }
+    .brand-mark .svg-icon { width: 19px; height: 19px; }
 
     .brand-title {
-      font-size: 20px;
+      font-size: 18px;
       font-weight: 700;
       letter-spacing: -0.02em;
       margin: 0;
+      white-space: nowrap;
     }
 
     .status-pill {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 6px 12px;
+      padding: 5px 11px;
       border-radius: 999px;
       background: var(--surface);
       font-size: 12.5px;
@@ -131,13 +150,14 @@
       border: none;
       cursor: pointer;
       transition: background-color 0.16s ease;
+      max-width: 300px;
     }
 
     .status-pill:hover { background: var(--surface-2); }
 
     .status-dot {
-      width: 8px;
-      height: 8px;
+      width: 7.5px;
+      height: 7.5px;
       border-radius: 50%;
       background: var(--orange);
       flex-shrink: 0;
@@ -146,10 +166,66 @@
     .status-pill.online { color: var(--text); }
     .status-pill.online .status-dot { background: var(--green); }
 
+    .status-label {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .battery-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-2);
+      padding-left: 6px;
+      border-left: 0.5px solid var(--sep);
+      flex-shrink: 0;
+    }
+
+    .battery-chip.low { color: var(--red); }
+    .battery-chip.charging { color: var(--green); }
+
+    /* Apple Segmented Control */
+    .segmented {
+      display: inline-flex;
+      align-items: center;
+      background: var(--seg-bg);
+      padding: 3px;
+      border-radius: 10px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-2);
+      height: 30px;
+      padding: 0 16px;
+      border-radius: 7.5px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background-color 0.18s ease, color 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .seg-btn:hover { color: var(--text); }
+    .seg-btn.active {
+      background: var(--seg-active);
+      color: var(--text);
+    }
+
     .actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
     }
 
@@ -158,22 +234,23 @@
       border: none;
       background: var(--surface);
       color: var(--text);
-      height: 36px;
-      padding: 0 14px;
+      height: 34px;
+      padding: 0 13px;
       border-radius: 999px;
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 550;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
       cursor: pointer;
-      transition: transform 0.15s ease, background-color 0.16s ease, opacity 0.16s ease;
+      transition: transform 0.14s ease, background-color 0.16s ease, opacity 0.16s ease;
+      white-space: nowrap;
     }
 
     .btn:hover { background: var(--surface-2); }
     .btn:active { transform: scale(0.96); }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
     .btn-primary { background: var(--accent); color: #FFFFFF; }
     .btn-primary:hover { background: var(--accent); filter: brightness(1.07); }
@@ -181,31 +258,78 @@
     .btn-soft { background: var(--accent-soft); color: var(--accent); }
     .btn-soft:hover { background: var(--accent-soft); filter: brightness(0.95); }
 
-    .btn-icon { width: 36px; padding: 0; }
+    .btn-danger { background: var(--red-soft); color: var(--red); }
+    .btn-danger:hover { background: var(--red-soft); filter: brightness(0.94); }
 
+    .btn-danger-solid { background: var(--red); color: #FFFFFF; }
+    .btn-danger-solid:hover { background: var(--red); filter: brightness(1.07); }
+
+    .btn-icon { width: 34px; padding: 0; }
+    .btn-icon.active-dot { position: relative; }
+    .btn-icon.active-dot::after {
+      content: "";
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+
+    .btn-mini {
+      appearance: none;
+      border: none;
+      background: var(--bg);
+      color: var(--text-2);
+      height: 28px;
+      padding: 0 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 550;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, transform 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .btn-mini:hover { background: var(--surface-2); color: var(--text); }
+    .btn-mini:active { transform: scale(0.96); }
+    .btn-mini.soft { background: var(--accent-soft); color: var(--accent); }
+    .btn-mini.danger { color: var(--red); background: var(--red-soft); }
+    .btn-mini .svg-icon { width: 13px; height: 13px; }
+
+    /* Main Container */
     .container {
-      max-width: 1040px;
+      max-width: 1120px;
       margin: 0 auto;
-      padding: 20px;
+      padding: 18px 20px 24px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
     }
+
+    .tab-panel { display: none; flex-direction: column; gap: 16px; }
+    .tab-panel.active { display: flex; }
 
     .card {
       background: var(--surface);
       border-radius: var(--radius-lg);
-      padding: 20px;
+      padding: 18px 20px;
     }
 
     .grid-2 {
       display: grid;
-      grid-template-columns: 1.25fr 1fr;
-      gap: 18px;
+      grid-template-columns: 1.28fr 1fr;
+      gap: 16px;
     }
 
-    @media (max-width: 820px) {
+    @media (max-width: 860px) {
       .grid-2 { grid-template-columns: 1fr; }
+      .topbar-inner { justify-content: center; }
     }
 
     .section-head {
@@ -218,7 +342,7 @@
     }
 
     .section-title {
-      font-size: 17px;
+      font-size: 16.5px;
       font-weight: 650;
       letter-spacing: -0.01em;
       margin: 0;
@@ -228,12 +352,12 @@
     }
 
     .section-sub {
-      font-size: 13px;
+      font-size: 12.5px;
       color: var(--text-3);
       margin: 3px 0 0;
     }
 
-    /* Manual IP bar */
+    /* Manual IP Drawer */
     .ip-drawer {
       background: var(--surface);
       border-radius: var(--radius-lg);
@@ -248,27 +372,76 @@
     .ip-drawer.open { display: flex; }
 
     .input-pill {
-      height: 36px;
+      height: 34px;
       padding: 0 14px;
       border-radius: 999px;
       border: none;
       background: var(--bg);
-      font-size: 13.5px;
-      width: 220px;
+      font-size: 13px;
       outline: none;
     }
 
     .input-pill:focus { outline: 2px solid var(--accent); }
 
+    /* iOS Toggle Switch */
+    .ios-switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-2);
+    }
+
+    .ios-switch input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .switch-track {
+      width: 42px;
+      height: 25px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      position: relative;
+      transition: background-color 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .switch-track::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      transition: transform 0.2s ease;
+    }
+
+    .ios-switch input:checked + .switch-track {
+      background: var(--green);
+    }
+
+    .ios-switch input:checked + .switch-track::after {
+      transform: translateX(17px);
+    }
+
     /* Dropzone */
     .dropzone {
       border-radius: var(--radius-md);
       background: var(--bg);
-      padding: 28px 18px;
+      padding: 26px 18px;
       text-align: center;
       cursor: pointer;
       transition: background-color 0.16s ease, outline-color 0.16s ease, transform 0.16s ease;
-      outline: 2px dashed transparent;
+      outline: 1.5px dashed transparent;
       outline-offset: -4px;
     }
 
@@ -276,12 +449,12 @@
     .dropzone.dragover {
       background: var(--accent-soft);
       outline-color: var(--accent);
-      transform: scale(0.995);
+      transform: scale(0.996);
     }
 
     .drop-icon {
-      width: 44px;
-      height: 44px;
+      width: 42px;
+      height: 42px;
       border-radius: 12px;
       margin: 0 auto 10px;
       background: var(--accent-soft);
@@ -292,9 +465,17 @@
     }
 
     .drop-icon .svg-icon { width: 22px; height: 22px; }
-    .drop-title { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+    .drop-title { font-size: 14.5px; font-weight: 600; margin: 0 0 4px; }
     .drop-desc { font-size: 12.5px; color: var(--text-2); margin: 0; }
+    .drop-btns {
+      margin-top: 12px;
+      display: inline-flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
 
+    /* Upload Queue */
     .upload-queue-wrap {
       margin-top: 12px;
       display: none;
@@ -319,42 +500,8 @@
       color: var(--text-2);
     }
 
-    .upload-queue-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .btn-mini {
-      appearance: none;
-      border: none;
-      background: var(--bg);
-      color: var(--text-2);
-      height: 28px;
-      padding: 0 11px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 550;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      cursor: pointer;
-      transition: background-color 0.16s ease, color 0.16s ease, transform 0.15s ease;
-    }
-
-    .btn-mini:hover { background: var(--surface-2); color: var(--text); }
-    .btn-mini:active { transform: scale(0.96); }
-    .btn-mini.danger { color: var(--red); background: rgba(255, 59, 48, 0.1); }
-    .btn-mini.danger:hover { background: rgba(255, 59, 48, 0.18); }
-    .btn-mini .svg-icon { width: 13px; height: 13px; }
-
-    .upload-queue {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
+    .upload-queue-actions { display: flex; align-items: center; gap: 6px; }
+    .upload-queue { display: flex; flex-direction: column; gap: 8px; }
     .upload-queue.collapsed { display: none; }
 
     .upload-row {
@@ -368,16 +515,10 @@
     }
 
     .upload-meta { flex: 1; min-width: 0; }
-    .upload-name { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .upload-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .upload-sub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
 
-    .progress-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 6px;
-    }
-
+    .progress-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
     .progress-track {
       flex: 1;
       height: 4px;
@@ -395,6 +536,7 @@
 
     .progress-bar.ok { background: var(--green); }
     .progress-bar.err { background: var(--red); }
+    .progress-bar.paused { background: var(--orange); }
     .progress-bar.canceled { background: var(--text-3); }
 
     .upload-speed {
@@ -406,22 +548,18 @@
       flex-shrink: 0;
     }
 
-    .upload-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
+    .upload-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
     .badge { font-size: 12px; font-weight: 600; color: var(--accent); flex-shrink: 0; font-variant-numeric: tabular-nums; }
     .badge.ok { color: var(--green); }
     .badge.err { color: var(--red); }
+    .badge.paused { color: var(--orange); }
     .badge.muted { color: var(--text-3); }
 
-    /* Text sender */
+    /* Text Sender */
     .text-area {
       width: 100%;
-      min-height: 112px;
+      min-height: 110px;
       border: none;
       border-radius: var(--radius-md);
       background: var(--bg);
@@ -433,6 +571,15 @@
 
     .text-area:focus { outline: 2px solid var(--accent); }
 
+    .text-options {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
     .text-actions {
       margin-top: 12px;
       display: flex;
@@ -442,26 +589,23 @@
       flex-wrap: wrap;
     }
 
-    /* Timeline list */
-    .history-list {
-      display: flex;
-      flex-direction: column;
-    }
+    /* Timeline History */
+    .history-list { display: flex; flex-direction: column; }
 
     .h-item {
       display: flex;
       align-items: center;
       gap: 14px;
-      padding: 13px 4px;
+      padding: 12px 4px;
       border-bottom: 0.5px solid var(--sep);
     }
 
     .h-item:last-child { border-bottom: none; }
 
     .h-thumb {
-      width: 52px;
-      height: 52px;
-      border-radius: 12px;
+      width: 48px;
+      height: 48px;
+      border-radius: 11px;
       background: var(--bg);
       overflow: hidden;
       display: flex;
@@ -474,19 +618,13 @@
 
     .h-thumb.in { background: var(--green-soft); color: var(--green); }
     .h-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .h-thumb .svg-icon { width: 22px; height: 22px; }
+    .h-thumb .svg-icon { width: 21px; height: 21px; }
 
     .h-main { flex: 1; min-width: 0; }
-
-    .h-title-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .h-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     .dir-tag {
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 600;
       padding: 2px 8px;
       border-radius: 999px;
@@ -495,13 +633,10 @@
       flex-shrink: 0;
     }
 
-    .dir-tag.in {
-      background: var(--green-soft);
-      color: var(--green);
-    }
+    .dir-tag.in { background: var(--green-soft); color: var(--green); }
 
     .h-name {
-      font-size: 14.5px;
+      font-size: 14px;
       font-weight: 600;
       white-space: nowrap;
       overflow: hidden;
@@ -510,7 +645,7 @@
 
     .h-text-preview {
       margin-top: 4px;
-      font-size: 13.5px;
+      font-size: 13px;
       color: var(--text);
       background: var(--bg);
       padding: 8px 11px;
@@ -521,26 +656,282 @@
       overflow: auto;
     }
 
-    .h-meta {
-      margin-top: 3px;
-      font-size: 12.5px;
-      color: var(--text-3);
-    }
+    .h-meta { margin-top: 3px; font-size: 12px; color: var(--text-3); }
+    .h-btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
-    .h-btns {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
-    .empty-history {
-      padding: 36px 16px;
+    .empty-state {
+      padding: 44px 16px;
       text-align: center;
       color: var(--text-3);
       font-size: 13.5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
     }
 
+    .empty-state .svg-icon { width: 32px; height: 32px; color: var(--text-3); opacity: 0.7; }
+
+    /* Notice Banner */
+    .notice-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: var(--orange-soft);
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .notice-banner .svg-icon { color: var(--orange); }
+
+    /* Tab 2: Phone Gallery */
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .filter-pills {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      appearance: none;
+      border: none;
+      background: var(--bg);
+      color: var(--text-2);
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 550;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .pill-btn:hover { background: var(--surface-2); color: var(--text); }
+    .pill-btn.active { background: var(--accent); color: #FFFFFF; }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+      gap: 10px;
+    }
+
+    .g-cell {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--bg);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .g-cell img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.2s ease;
+    }
+
+    .g-cell:hover img { transform: scale(1.03); }
+
+    .g-cell.selected {
+      outline: 3px solid var(--accent);
+      outline-offset: -3px;
+    }
+
+    .g-check {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.36);
+      border: 1.5px solid #FFFFFF;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+    }
+
+    .select-mode .g-check { display: flex; }
+    .g-cell.selected .g-check { background: var(--accent); border-color: var(--accent); }
+
+    .g-video-badge {
+      position: absolute;
+      left: 7px;
+      bottom: 7px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.62);
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .g-video-badge .svg-icon { width: 11px; height: 11px; fill: currentColor; }
+
+    .load-more-wrap {
+      display: flex;
+      justify-content: center;
+      padding-top: 14px;
+    }
+
+    /* Tab 3: Phone File Manager */
+    .breadcrumbs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      padding: 6px 0 2px;
+    }
+
+    .crumb-btn {
+      appearance: none;
+      border: none;
+      background: var(--bg);
+      color: var(--text-2);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 550;
+      cursor: pointer;
+    }
+
+    .crumb-btn:hover { background: var(--surface-2); color: var(--text); }
+    .crumb-btn.current { background: var(--accent-soft); color: var(--accent); }
+    .crumb-sep { color: var(--text-3); font-size: 12px; }
+
+    .search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-wrap .svg-icon {
+      position: absolute;
+      left: 11px;
+      width: 15px;
+      height: 15px;
+      color: var(--text-3);
+      pointer-events: none;
+    }
+
+    .search-input {
+      height: 34px;
+      padding: 0 12px 0 32px;
+      border-radius: 999px;
+      border: none;
+      background: var(--bg);
+      font-size: 13px;
+      width: 220px;
+      outline: none;
+    }
+
+    .search-input:focus { outline: 2px solid var(--accent); }
+
+    .fs-list { display: flex; flex-direction: column; }
+
+    .fs-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 8px;
+      border-bottom: 0.5px solid var(--sep);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background-color 0.14s ease;
+    }
+
+    .fs-row:last-child { border-bottom: none; }
+    .fs-row:hover { background: var(--bg); }
+    .fs-row.selected { background: var(--accent-soft); }
+
+    .fs-check {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1.5px solid var(--text-3);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      flex-shrink: 0;
+    }
+
+    .select-mode .fs-check { display: flex; }
+    .fs-row.selected .fs-check { background: var(--accent); border-color: var(--accent); }
+
+    .fs-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .fs-icon.folder { background: var(--accent-soft); color: var(--accent); }
+    .fs-icon.video { background: var(--orange-soft); color: var(--orange); }
+    .fs-icon.apk { background: var(--green-soft); color: var(--green); }
+    .fs-icon img { width: 100%; height: 100%; object-fit: cover; }
+
+    .fs-main { flex: 1; min-width: 0; }
+    .fs-name { font-size: 14px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fs-meta { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+    .fs-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+    /* Floating Multi-Select Action Dock */
+    .batch-dock {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translate(-50%, 100px);
+      z-index: 50;
+      background: var(--surface-dock);
+      backdrop-filter: saturate(180%) blur(24px);
+      -webkit-backdrop-filter: saturate(180%) blur(24px);
+      border: 0.5px solid var(--sep);
+      border-radius: 999px;
+      padding: 8px 12px 8px 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.22s ease, opacity 0.2s ease;
+    }
+
+    .batch-dock.open {
+      transform: translate(-50%, 0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .batch-count { font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+    /* Footnote */
     .foot-note {
       display: flex;
       align-items: center;
@@ -549,55 +940,387 @@
       flex-wrap: wrap;
       font-size: 12.5px;
       color: var(--text-3);
-      padding: 0 6px;
+      padding: 0 4px;
     }
+
+    .foot-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     /* Toast */
     .toast {
       position: fixed;
-      top: 76px;
+      top: 68px;
       left: 50%;
-      transform: translate(-50%, -18px);
+      transform: translate(-50%, -16px);
       opacity: 0;
       pointer-events: none;
-      z-index: 70;
+      z-index: 120;
       background: var(--surface-dock);
       backdrop-filter: saturate(180%) blur(24px);
       -webkit-backdrop-filter: saturate(180%) blur(24px);
       border: 0.5px solid var(--sep);
       border-radius: 999px;
-      padding: 9px 16px;
-      font-size: 13.5px;
+      padding: 9px 18px;
+      font-size: 13px;
       font-weight: 550;
       transition: opacity 0.2s ease, transform 0.2s ease;
+      max-width: 90vw;
+      text-align: center;
     }
 
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-    /* Lightbox */
+    /* Upgraded Lightbox */
     .lightbox {
       position: fixed;
       inset: 0;
-      z-index: 80;
-      background: rgba(0, 0, 0, 0.88);
-      backdrop-filter: blur(18px);
+      z-index: 90;
+      background: rgba(0, 0, 0, 0.92);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
       display: none;
+      flex-direction: column;
       align-items: center;
-      justify-content: center;
-      padding: 24px;
+      justify-content: space-between;
+      padding: 18px 24px 22px;
+      color: #FFFFFF;
     }
 
     .lightbox.open { display: flex; }
-    .lightbox img { max-width: 100%; max-height: 100%; border-radius: 12px; object-fit: contain; }
+
+    .lb-top {
+      width: 100%;
+      max-width: 1100px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .lb-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lb-sub { font-size: 12px; color: rgba(255, 255, 255, 0.65); }
+
+    .lb-stage {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      min-height: 0;
+      margin: 12px 0;
+    }
+
+    .lb-stage img,
+    .lb-stage video {
+      max-width: 100%;
+      max-height: calc(100vh - 170px);
+      border-radius: 12px;
+      object-fit: contain;
+      background: #000000;
+    }
+
+    .lb-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .lb-nav:hover { background: rgba(255, 255, 255, 0.26); }
+    .lb-nav.prev { left: 8px; }
+    .lb-nav.next { right: 8px; }
+
+    .lb-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(36, 36, 38, 0.85);
+      border: 0.5px solid rgba(255, 255, 255, 0.16);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .lb-btn {
+      appearance: none;
+      border: none;
+      background: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 550;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .lb-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .lb-btn.danger { background: rgba(255, 69, 58, 0.24); color: #FF6961; }
+    .lb-btn.danger:hover { background: rgba(255, 69, 58, 0.36); }
+
+    /* Apple HIG Sheet Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.42);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 520px;
+      max-height: 88vh;
+      background: var(--surface);
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .modal-sheet.wide { max-width: 780px; }
+    .modal-sheet.compact { max-width: 380px; }
+
+    .modal-head {
+      padding: 16px 20px;
+      border-bottom: 0.5px solid var(--sep);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-title { font-size: 16.5px; font-weight: 700; margin: 0; }
+
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-foot {
+      padding: 14px 20px;
+      border-top: 0.5px solid var(--sep);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* QR Box */
+    .qr-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 18px;
+      border-radius: var(--radius-md);
+      background: var(--bg);
+    }
+
+    .qr-frame {
+      padding: 12px;
+      border-radius: 14px;
+      background: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-url-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .code-box {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--surface);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Speedtest & Info Rows */
+    .info-group {
+      background: var(--bg);
+      border-radius: var(--radius-md);
+      padding: 4px 14px;
+    }
+
+    .info-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 0.5px solid var(--sep);
+      font-size: 13.5px;
+    }
+
+    .info-row:last-child { border-bottom: none; }
+    .info-label { color: var(--text-2); }
+    .info-val { font-weight: 600; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
+
+    .speed-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .speed-tile {
+      background: var(--bg);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      text-align: center;
+    }
+
+    .speed-tile-label { font-size: 12px; color: var(--text-3); }
+    .speed-tile-val { font-size: 22px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; color: var(--accent); }
+
+    /* Storage Audit */
+    .storage-bar-track {
+      height: 12px;
+      border-radius: 999px;
+      background: var(--bg);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .storage-seg { height: 100%; transition: width 0.25s ease; }
+    .storage-cats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+    }
+
+    .cat-tile {
+      background: var(--bg);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    .cat-head { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
+    .cat-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .cat-size { font-size: 15px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .cat-cnt { font-size: 11.5px; color: var(--text-3); }
+
+    .audit-list {
+      display: flex;
+      flex-direction: column;
+      max-height: 320px;
+      overflow-y: auto;
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      padding: 4px 10px;
+    }
+
+    .audit-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 4px;
+      border-bottom: 0.5px solid var(--sep);
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .audit-row:last-child { border-bottom: none; }
+    .audit-path { font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .share-pick-list {
+      max-height: 150px;
+      overflow-y: auto;
+      background: var(--bg);
+      border-radius: var(--radius-md);
+      padding: 6px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .share-pick-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      padding: 5px 2px;
+      cursor: pointer;
+    }
+
+    .ocr-box {
+      width: 100%;
+      min-height: 200px;
+      border: none;
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      padding: 14px;
+      font-size: 14px;
+      line-height: 1.6;
+      resize: vertical;
+      outline: none;
+    }
+
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid var(--surface-2);
+      border-top-color: var(--accent);
+      animation: spin 0.75s linear infinite;
+      display: inline-block;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
+  <!-- Linear SVG Icon Sprite -->
   <svg width="0" height="0" style="position:absolute;visibility:hidden" aria-hidden="true">
     <defs>
       <g id="ic-transfer"><path d="M7 17L17 7M17 7H9M17 7V15"/><path d="M5 12v7h14v-2"/></g>
       <g id="ic-phone"><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="10" y1="18" x2="14" y2="18"/></g>
       <g id="ic-folder"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.9l2 2.5H18.5A2.5 2.5 0 0 1 21 9v8.5A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5Z"/></g>
+      <g id="ic-folder-plus"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.9l2 2.5H18.5A2.5 2.5 0 0 1 21 9v8.5A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5Z"/><line x1="12" y1="11" x2="12" y2="16"/><line x1="9.5" y1="13.5" x2="14.5" y2="13.5"/></g>
       <g id="ic-upload"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></g>
+      <g id="ic-download"><path d="M12 4v12"/><path d="M7 11l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></g>
       <g id="ic-msg"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></g>
       <g id="ic-refresh"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></g>
       <g id="ic-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></g>
@@ -606,13 +1329,30 @@
       <g id="ic-x"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></g>
       <g id="ic-chevron-up"><polyline points="18 15 12 9 6 15"/></g>
       <g id="ic-chevron-down"><polyline points="6 9 12 15 18 9"/></g>
+      <g id="ic-chevron-left"><polyline points="15 18 9 12 15 6"/></g>
+      <g id="ic-chevron-right"><polyline points="9 18 15 12 9 6"/></g>
       <g id="ic-file"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7Z"/><polyline points="14 2 14 7 19 7"/></g>
       <g id="ic-play"><polygon points="6 4 20 12 6 20 6 4"/></g>
+      <g id="ic-pause"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></g>
       <g id="ic-copy"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></g>
       <g id="ic-send"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></g>
+      <g id="ic-qr"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM19 14h2v2h-2zM14 19h2v2h-2zM18 18h3v3h-3z"/></g>
+      <g id="ic-gauge"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></g>
+      <g id="ic-battery"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/></g>
+      <g id="ic-bolt"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></g>
+      <g id="ic-trash"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></g>
+      <g id="ic-check"><polyline points="20 6 9 17 4 12"/></g>
+      <g id="ic-search"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></g>
+      <g id="ic-archive"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><line x1="10" y1="14" x2="14" y2="14"/></g>
+      <g id="ic-ocr"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="12" x2="15" y2="12"/><line x1="7" y1="15" x2="12" y2="15"/></g>
+      <g id="ic-storage"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></g>
+      <g id="ic-share"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></g>
+      <g id="ic-alert"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></g>
+      <g id="ic-pkg"><path d="M12 2L3 7l9 5 9-5-9-5Z"/><path d="M3 12l9 5 9-5"/><path d="M3 17l9 5 9-5"/></g>
     </defs>
   </svg>
 
+  <!-- Sticky Glass Top Bar -->
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
@@ -620,28 +1360,31 @@
           <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-transfer"/></svg>
         </div>
         <h1 class="brand-title">轻传</h1>
-        <button id="statusPill" class="status-pill" type="button" title="点击可手动填写手机 IP">
+        <button id="statusPill" class="status-pill" type="button" title="点击展开手机连接设置">
           <span class="status-dot"></span>
-          <span id="statusText">正在寻找手机...</span>
+          <span id="statusText" class="status-label">正在寻找手机...</span>
+          <span id="batteryChip" class="battery-chip" style="display:none"></span>
         </button>
       </div>
 
+      <!-- Apple Segmented Control: 3 Tabs -->
+      <nav class="segmented" role="tablist" aria-label="功能切换">
+        <button class="seg-btn active" data-tab="transfer" role="tab" aria-selected="true" type="button">互传</button>
+        <button class="seg-btn" data-tab="gallery" role="tab" aria-selected="false" type="button">手机相册</button>
+        <button class="seg-btn" data-tab="files" role="tab" aria-selected="false" type="button">手机文件</button>
+      </nav>
+
+      <!-- Compact Action Buttons -->
       <div class="actions">
-        <button id="btnScan" class="btn btn-soft" type="button">
-          <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>
-          <span>搜索手机</span>
+        <button id="btnGuest" class="btn btn-icon" type="button" title="访客扫码快传">
+          <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-share"/></svg>
         </button>
-        <button id="btnScrcpy" class="btn" type="button">
-          <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-phone"/></svg>
-          <span>手机投屏</span>
+        <button id="btnPair" class="btn btn-icon" type="button" title="扫码配对与局域网测速">
+          <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-qr"/></svg>
         </button>
-        <button id="btnOpenPicDir" class="btn" type="button">
-          <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-folder"/></svg>
-          <span>图片/phone</span>
-        </button>
-        <button id="btnOpenDlDir" class="btn" type="button">
-          <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-folder"/></svg>
-          <span>下载目录</span>
+        <button id="btnScrcpy" class="btn" type="button" title="无线手机投屏 (scrcpy)">
+          <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-phone"/></svg>
+          <span>投屏</span>
         </button>
         <button id="btnTheme" class="btn btn-icon" type="button" title="切换深浅色">
           <svg class="svg-icon" viewBox="0 0 24 24"><use id="themeIconUse" href="#ic-sun"/></svg>
@@ -651,124 +1394,762 @@
   </header>
 
   <main class="container">
-    <!-- Optional manual IP drawer -->
+    <!-- Collapsible Manual IP / Scan Drawer -->
     <div id="ipDrawer" class="ip-drawer">
       <div style="font-size:13px;color:var(--text-2)">
-        如果校园网隔离了自动发现，可看手机「轻传」底部显示的 IP 填到这里直连：
+        如果校园网隔离了自动发现，可输入手机端「轻传」底部显示的局域网或 Tailscale IP 直连：
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <input id="manualIpInput" class="input-pill" type="text" placeholder="手机 IP，如 192.168.1.88" />
+        <input id="manualIpInput" class="input-pill" style="width:210px" type="text" placeholder="手机 IP，如 10.196.177.83" />
         <button id="btnConnectIp" class="btn btn-primary" type="button">连接</button>
+        <button id="btnScan" class="btn btn-soft" type="button">
+          <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>
+          <span>重新搜索</span>
+        </button>
       </div>
     </div>
 
-    <div class="grid-2">
-      <!-- Send Files to Phone -->
-      <section class="card">
-        <div class="section-head">
-          <div>
-            <h2 class="section-title">
-              <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-upload"/></svg>
-              <span>发文件给手机（原画无损）</span>
-            </h2>
-            <p class="section-sub">照片与视频直接进入手机相册「轻传」，其他文件进下载目录</p>
-          </div>
-        </div>
-
-        <div id="dropzone" class="dropzone" tabindex="0">
-          <div class="drop-icon">
-            <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-upload"/></svg>
-          </div>
-          <p class="drop-title">把照片、视频、文件或整个文件夹拖到这里，或点击选择</p>
-          <p class="drop-desc">支持多文件 / 文件夹递归发送，也可直接 Ctrl+V 粘贴截图无损秒发手机</p>
-          <input id="fileInput" type="file" multiple hidden />
-        </div>
-
-        <div id="uploadQueueWrap" class="upload-queue-wrap">
-          <div class="upload-queue-head">
-            <span id="uploadQueueSummary" class="upload-queue-summary"></span>
-            <div class="upload-queue-actions">
-              <button id="btnToggleQueue" class="btn-mini" type="button" style="display:none">
-                <svg class="svg-icon" viewBox="0 0 24 24"><use id="toggleQueueIcon" href="#ic-chevron-up"/></svg>
-                <span id="toggleQueueText">折叠</span>
-              </button>
-              <button id="btnClearDone" class="btn-mini" type="button" style="display:none">清空已完成</button>
-            </div>
-          </div>
-          <div id="uploadQueue" class="upload-queue"></div>
-        </div>
-      </section>
-
-      <!-- Send Text / Link to Phone -->
-      <section class="card" style="display:flex;flex-direction:column;justify-content:space-between">
-        <div>
+    <!-- ============================================================ -->
+    <!-- TAB 1: 互传 -->
+    <!-- ============================================================ -->
+    <section id="tab-transfer" class="tab-panel active">
+      <div class="grid-2">
+        <!-- Send Files to Phone -->
+        <div class="card">
           <div class="section-head">
             <div>
               <h2 class="section-title">
-                <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-msg"/></svg>
-                <span>发文字 / 链接给手机</span>
+                <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-upload"/></svg>
+                <span>发文件给手机（原画无损）</span>
               </h2>
-              <p class="section-sub">发送后会自动复制到手机剪贴板，直接粘贴就能用</p>
+              <p class="section-sub">支持大文件断点分片续传（&gt;4MB 自动开启），保留文件夹目录结构</p>
             </div>
           </div>
 
-          <textarea id="textInput" class="text-area" placeholder="输入或粘贴要发给手机的文字、账号、网址链接..."></textarea>
+          <div id="dropzone" class="dropzone" tabindex="0">
+            <div class="drop-icon">
+              <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-upload"/></svg>
+            </div>
+            <p class="drop-title">把照片、视频、文件或整个文件夹拖到这里</p>
+            <p class="drop-desc">也可直接按 Ctrl+V 粘贴截图无损秒发手机</p>
+            <div class="drop-btns">
+              <button id="btnPickFiles" class="btn btn-soft" type="button">选择文件</button>
+              <button id="btnPickFolder" class="btn" type="button">选择文件夹</button>
+            </div>
+            <input id="fileInput" type="file" multiple hidden />
+            <input id="folderInput" type="file" webkitdirectory directory multiple hidden />
+          </div>
+
+          <div id="uploadQueueWrap" class="upload-queue-wrap">
+            <div class="upload-queue-head">
+              <span id="uploadQueueSummary" class="upload-queue-summary"></span>
+              <div class="upload-queue-actions">
+                <button id="btnToggleQueue" class="btn-mini" type="button" style="display:none">
+                  <svg class="svg-icon" viewBox="0 0 24 24"><use id="toggleQueueIcon" href="#ic-chevron-up"/></svg>
+                  <span id="toggleQueueText">折叠</span>
+                </button>
+                <button id="btnClearDone" class="btn-mini" type="button" style="display:none">清空已结束</button>
+              </div>
+            </div>
+            <div id="uploadQueue" class="upload-queue"></div>
+          </div>
         </div>
 
-        <div class="text-actions">
-          <button id="btnPasteSend" class="btn" type="button">从剪贴板填入</button>
-          <button id="btnSendText" class="btn btn-primary" type="button">
-            <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-send"/></svg>
-            <span>发给手机</span>
-          </button>
-        </div>
-      </section>
-    </div>
+        <!-- Send Text / Link to Phone -->
+        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+          <div>
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">
+                  <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-msg"/></svg>
+                  <span>发文字 / 链接给手机</span>
+                </h2>
+                <p class="section-sub">自动同步到手机剪贴板，网址支持在手机直接唤起浏览器</p>
+              </div>
+            </div>
 
-    <!-- Real-time Transfer History -->
-    <section class="card">
-      <div class="section-head">
-        <div>
-          <h2 class="section-title">互传记录（电脑后台自动接收中）</h2>
-          <p class="section-sub">手机发过来的照片直接存进「图片/phone」、其他文件存进「下载」、文字自动进剪贴板</p>
+            <textarea id="textInput" class="text-area" placeholder="输入或粘贴要发给手机的文字、账号、网址链接..."></textarea>
+
+            <div class="text-options">
+              <label class="ios-switch">
+                <input id="chkOpenUrl" type="checkbox" />
+                <span class="switch-track"></span>
+                <span>在手机直接打开链接</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="text-actions">
+            <button id="btnPasteSend" class="btn" type="button">从剪贴板填入</button>
+            <button id="btnSendText" class="btn btn-primary" type="button">
+              <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-send"/></svg>
+              <span>发给手机</span>
+            </button>
+          </div>
         </div>
-        <button id="btnClearHistory" class="btn" type="button">清空记录</button>
       </div>
 
-      <div id="historyList" class="history-list"></div>
+      <!-- Real-time Transfer History -->
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">互传记录（电脑后台自动接收中）</h2>
+            <p class="section-sub">手机发来的照片直存「图片/phone」、文件直存「下载」、文字自动进剪贴板</p>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button id="btnOpenPicDir" class="btn" type="button">
+              <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-folder"/></svg>
+              <span>图片/phone</span>
+            </button>
+            <button id="btnOpenDlDir" class="btn" type="button">
+              <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-folder"/></svg>
+              <span>下载目录</span>
+            </button>
+            <button id="btnClearHistory" class="btn" type="button">清空记录</button>
+          </div>
+        </div>
+
+        <div id="historyList" class="history-list"></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- TAB 2: 手机相册 -->
+    <!-- ============================================================ -->
+    <section id="tab-gallery" class="tab-panel">
+      <div class="card">
+        <div class="toolbar-row" style="margin-bottom:14px">
+          <div class="filter-pills" id="galleryFilters">
+            <button class="pill-btn active" data-filter="all" type="button">全部</button>
+            <button class="pill-btn" data-filter="photo" type="button">照片</button>
+            <button class="pill-btn" data-filter="video" type="button">视频</button>
+            <button class="pill-btn" data-filter="screenshot" type="button">截图</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <button id="btnGallerySelect" class="btn" type="button">多选</button>
+            <button id="btnGalleryRefresh" class="btn btn-icon" type="button" title="刷新相册">
+              <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>
+            </button>
+            <button id="btnStorageAudit" class="btn btn-soft" type="button">
+              <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-storage"/></svg>
+              <span>空间体检</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="galleryStatus" style="font-size:12.5px;color:var(--text-3);margin-bottom:10px"></div>
+        <div id="galleryGrid" class="gallery-grid"></div>
+        <div id="galleryLoadMoreWrap" class="load-more-wrap" style="display:none">
+          <button id="btnGalleryMore" class="btn" type="button">加载更多</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- TAB 3: 手机文件 -->
+    <!-- ============================================================ -->
+    <section id="tab-files" class="tab-panel">
+      <div id="fsPermNotice" class="notice-banner" style="display:none">
+        <div style="display:flex;align-items:center;gap:10px">
+          <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-alert"/></svg>
+          <span>手机端尚未开启「所有文件访问权限」，部分非媒体目录可能无法显示。请在手机「轻传」内点「授权电脑浏览全盘文件」。</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar-row">
+          <div class="search-wrap">
+            <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-search"/></svg>
+            <input id="fsSearchInput" class="search-input" type="search" placeholder="搜索当前目录文件..." />
+          </div>
+
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <button id="btnFsUpload" class="btn btn-primary" type="button">
+              <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-upload"/></svg>
+              <span>上传到此目录</span>
+            </button>
+            <input id="fsUploadInput" type="file" multiple hidden />
+            <button id="btnFsMkdir" class="btn" type="button">
+              <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-folder-plus"/></svg>
+              <span>新建文件夹</span>
+            </button>
+            <button id="btnFsSelect" class="btn" type="button">多选</button>
+            <button id="btnFsRefresh" class="btn btn-icon" type="button" title="刷新目录">
+              <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="fsBreadcrumbs" class="breadcrumbs" style="margin:10px 0 8px"></div>
+        <div id="fsList" class="fs-list"></div>
+      </div>
     </section>
 
     <div class="foot-note">
       <span id="pcInfoText">本机局域网 IP：检测中...</span>
-      <span>手机端打开「轻传」App 或系统点「分享 → 轻传」即可直发电脑</span>
+      <span>轻传 2.0 · 纯局域网无损直传，无需上传云端</span>
     </div>
   </main>
 
+  <!-- Floating Multi-Select Batch Dock -->
+  <div id="batchDock" class="batch-dock">
+    <span id="batchCount" class="batch-count">已选 0 项</span>
+    <button id="btnBatchAll" class="btn-mini" type="button">全选</button>
+    <button id="btnBatchDownload" class="btn-mini soft" type="button">
+      <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-download"/></svg>
+      <span>原图下载</span>
+    </button>
+    <button id="btnBatchZip" class="btn-mini soft" type="button">
+      <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-archive"/></svg>
+      <span>打包 ZIP</span>
+    </button>
+    <button id="btnBatchDelete" class="btn-mini danger" type="button">
+      <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-trash"/></svg>
+      <span>删除</span>
+    </button>
+    <button id="btnBatchClose" class="btn-mini" type="button">完成</button>
+  </div>
+
   <div id="toast" class="toast"></div>
 
-  <div id="lightbox" class="lightbox">
-    <img id="lbImg" src="" alt="" />
+  <!-- Upgraded Lightbox (Images + Streaming Video + Actions) -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true">
+    <div class="lb-top">
+      <div style="min-width:0">
+        <div id="lbTitle" class="lb-title"></div>
+        <div id="lbSub" class="lb-sub"></div>
+      </div>
+      <button id="lbClose" class="lb-btn" type="button">
+        <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-x"/></svg>
+        <span>关闭</span>
+      </button>
+    </div>
+
+    <div class="lb-stage" id="lbStage">
+      <button id="lbPrev" class="lb-nav prev" type="button" title="上一张">
+        <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-chevron-left"/></svg>
+      </button>
+      <img id="lbImg" src="" alt="" style="display:none" />
+      <video id="lbVideo" controls playsinline style="display:none"></video>
+      <button id="lbNext" class="lb-nav next" type="button" title="下一张">
+        <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-chevron-right"/></svg>
+      </button>
+    </div>
+
+    <div class="lb-bar" id="lbBar">
+      <button id="lbCopyImg" class="lb-btn" type="button">
+        <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-copy"/></svg>
+        <span>复制原图</span>
+      </button>
+      <button id="lbOcr" class="lb-btn" type="button">
+        <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-ocr"/></svg>
+        <span>离线 OCR 提文字</span>
+      </button>
+      <button id="lbDownload" class="lb-btn" type="button">
+        <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-download"/></svg>
+        <span>下载原图</span>
+      </button>
+      <button id="lbDelete" class="lb-btn danger" type="button">
+        <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-trash"/></svg>
+        <span>删除</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal: Guest Quick Share QR -->
+  <div id="guestModal" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 class="modal-title">访客扫码快传</h3>
+        <button class="btn btn-icon" data-close-modal="guestModal" type="button">
+          <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-x"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+          <div>
+            <div style="font-size:14.5px;font-weight:600">开启临时访客通道</div>
+            <div style="font-size:12.5px;color:var(--text-3)">好友手机 / iPad 扫码打开浏览器即可互传，无需安装 App</div>
+          </div>
+          <label class="ios-switch">
+            <input id="chkGuestEnable" type="checkbox" />
+            <span class="switch-track"></span>
+          </label>
+        </div>
+
+        <div>
+          <div style="font-size:12.5px;font-weight:600;color:var(--text-2);margin-bottom:6px">可选：勾选共享给访客下载的电脑文件</div>
+          <div id="guestShareList" class="share-pick-list"></div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <input id="guestCustomPath" class="input-pill" style="flex:1" type="text" placeholder="或输入本地文件路径，如 D:\Docs\demo.pdf" />
+            <button id="btnAddGuestPath" class="btn btn-soft" type="button">添加</button>
+          </div>
+        </div>
+
+        <div id="guestQrBox" class="qr-card" style="display:none">
+          <div id="guestQrCanvas" class="qr-frame"></div>
+          <div class="qr-url-row">
+            <div id="guestUrlText" class="code-box"></div>
+            <button id="btnCopyGuestUrl" class="btn btn-soft" type="button">复制链接</button>
+          </div>
+          <div style="font-size:12px;color:var(--text-3)">确保访客设备与电脑处于同一 Wi-Fi 或手机热点下</div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" data-close-modal="guestModal" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Pair QR & LAN Speedtest -->
+  <div id="pairModal" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 class="modal-title">扫码 1 秒配对与局域网测速</h3>
+        <button class="btn btn-icon" data-close-modal="pairModal" type="button">
+          <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-x"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="qr-card">
+          <div id="pairQrCanvas" class="qr-frame"></div>
+          <div class="qr-url-row">
+            <div id="pairPayloadText" class="code-box">正在获取配对信息...</div>
+            <button id="btnCopyPair" class="btn btn-soft" type="button">复制口令</button>
+          </div>
+          <div style="font-size:12px;color:var(--text-3)">在手机「轻传」中粘贴配对口令或扫码即可自动优选最快通道</div>
+        </div>
+
+        <div class="info-group" id="pairIpGroup"></div>
+
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+            <span style="font-size:14px;font-weight:650">局域网吞吐测速</span>
+            <button id="btnRunSpeedtest" class="btn btn-primary" type="button">
+              <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-gauge"/></svg>
+              <span>开始测速</span>
+            </button>
+          </div>
+          <div class="speed-grid">
+            <div class="speed-tile">
+              <div class="speed-tile-label">下行速率（下载）</div>
+              <div id="speedDownVal" class="speed-tile-val">--</div>
+            </div>
+            <div class="speed-tile">
+              <div class="speed-tile-label">上行速率（上传）</div>
+              <div id="speedUpVal" class="speed-tile-val">--</div>
+            </div>
+          </div>
+          <div id="speedStatus" style="font-size:12px;color:var(--text-3);margin-top:6px;text-align:center"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" data-close-modal="pairModal" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Storage Audit -->
+  <div id="auditModal" class="modal-backdrop">
+    <div class="modal-sheet wide">
+      <div class="modal-head">
+        <h3 class="modal-title">手机空间体检</h3>
+        <div style="display:flex;align-items:center;gap:6px">
+          <button id="btnAuditRefresh" class="btn btn-icon" type="button" title="重新扫描">
+            <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>
+          </button>
+          <button class="btn btn-icon" data-close-modal="auditModal" type="button">
+            <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-x"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="modal-body" id="auditBody">
+        <div class="empty-state"><span class="spinner"></span><span>正在扫描手机存储占用...</span></div>
+      </div>
+      <div class="modal-foot" style="justify-content:space-between">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span id="auditSelText" style="font-size:13px;color:var(--text-2)">已选 0 项</span>
+          <button id="btnAuditSelectAll" class="btn-mini" type="button">全选前 50</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="btnAuditBackup" class="btn btn-soft" type="button" disabled>一键备份到电脑</button>
+          <button id="btnAuditClean" class="btn btn-danger" type="button" disabled>清理释放空间</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: OCR Result -->
+  <div id="ocrModal" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 class="modal-title">离线 OCR 文字识别</h3>
+        <button class="btn btn-icon" data-close-modal="ocrModal" type="button">
+          <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-x"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="ocrLoading" class="empty-state" style="padding:28px 0">
+          <span class="spinner"></span>
+          <span>正在调用 Windows 离线 OCR 引擎识别文字...</span>
+        </div>
+        <div id="ocrResultWrap" style="display:none">
+          <textarea id="ocrTextArea" class="ocr-box" readonly></textarea>
+          <div id="ocrMeta" style="font-size:12px;color:var(--text-3);margin-top:6px"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" data-close-modal="ocrModal" type="button">关闭</button>
+        <button id="btnOcrCopy" class="btn btn-primary" type="button" style="display:none">
+          <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-copy"/></svg>
+          <span>一键复制文字</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom iOS Confirm Modal -->
+  <div id="confirmModal" class="modal-backdrop">
+    <div class="modal-sheet compact">
+      <div class="modal-head">
+        <h3 id="confirmTitle" class="modal-title">确认操作</h3>
+      </div>
+      <div class="modal-body">
+        <div id="confirmMsg" style="font-size:14px;color:var(--text-2);line-height:1.55"></div>
+      </div>
+      <div class="modal-foot">
+        <button id="confirmCancel" class="btn" type="button">取消</button>
+        <button id="confirmOk" class="btn btn-danger-solid" type="button">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom iOS Prompt Modal -->
+  <div id="promptModal" class="modal-backdrop">
+    <div class="modal-sheet compact">
+      <div class="modal-head">
+        <h3 id="promptTitle" class="modal-title">输入名称</h3>
+      </div>
+      <div class="modal-body">
+        <input id="promptInput" class="input-pill" style="width:100%" type="text" placeholder="" />
+      </div>
+      <div class="modal-foot">
+        <button id="promptCancel" class="btn" type="button">取消</button>
+        <button id="promptOk" class="btn btn-primary" type="button">确定</button>
+      </div>
+    </div>
   </div>
 
   <script>
+    /* ================================================================
+     * 1. Pure-JS Zero-Dependency ISO/IEC 18004 QR Code Generator (V1-V10, ECC-L)
+     * ================================================================ */
+    const MiniQR = (() => {
+      const GF_EXP = new Uint8Array(512);
+      const GF_LOG = new Uint8Array(256);
+      for (let i = 0, x = 1; i < 255; i++) {
+        GF_EXP[i] = x;
+        GF_LOG[x] = i;
+        x = (x << 1) ^ (x & 0x80 ? 0x11d : 0);
+      }
+      for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+
+      const gfMul = (a, b) => (a && b ? GF_EXP[GF_LOG[a] + GF_LOG[b]] : 0);
+
+      function rsPoly(deg) {
+        let p = [1];
+        for (let i = 0; i < deg; i++) {
+          const next = new Array(p.length + 1).fill(0);
+          const factor = GF_EXP[i];
+          for (let j = 0; j < p.length; j++) {
+            next[j] ^= p[j];
+            next[j + 1] ^= gfMul(p[j], factor);
+          }
+          p = next;
+        }
+        return p;
+      }
+
+      function rsEncode(data, ecLen) {
+        const gen = rsPoly(ecLen);
+        const rem = new Uint8Array(data.length + ecLen);
+        rem.set(data);
+        for (let i = 0; i < data.length; i++) {
+          const coef = rem[i];
+          if (coef !== 0) {
+            for (let j = 0; j < gen.length; j++) {
+              rem[i + j] ^= gfMul(gen[j], coef);
+            }
+          }
+        }
+        return rem.slice(data.length);
+      }
+
+      // [version, totalDataBytes, ecPerBlock, b1Count, b1Data, b2Count, b2Data, alignCenters]
+      const VERSIONS = [
+        null,
+        [1, 19, 7, 1, 19, 0, 0, []],
+        [2, 34, 10, 1, 34, 0, 0, [6, 18]],
+        [3, 55, 15, 1, 55, 0, 0, [6, 22]],
+        [4, 80, 20, 1, 80, 0, 0, [6, 26]],
+        [5, 108, 26, 1, 108, 0, 0, [6, 30]],
+        [6, 136, 18, 2, 68, 0, 0, [6, 34]],
+        [7, 156, 20, 2, 78, 0, 0, [6, 22, 38]],
+        [8, 194, 24, 2, 97, 0, 0, [6, 24, 42]],
+        [9, 232, 30, 2, 116, 0, 0, [6, 26, 46]],
+        [10, 274, 18, 2, 68, 2, 69, [6, 28, 50]],
+      ];
+
+      // Version info 18-bit BCH for V7..V10
+      const VER_BITS = { 7: 0x07c94, 8: 0x085bc, 9: 0x09a99, 10: 0x0a4d3 };
+      // Format info 15-bit BCH for ECC-L (01) and Mask 0..7
+      const FMT_L = [0x77c4, 0x72f3, 0x7daa, 0x789d, 0x662f, 0x6318, 0x6c41, 0x6976];
+
+      function encode(text) {
+        const bytes = new TextEncoder().encode(String(text || ''));
+        let ver = 1;
+        while (ver <= 10) {
+          const cap = VERSIONS[ver][1] - (ver <= 9 ? 2 : 3);
+          if (bytes.length <= cap) break;
+          ver++;
+        }
+        if (ver > 10) throw new Error('QR 内容过长');
+
+        const [, totalData, ecLen, b1, d1, b2, d2, align] = VERSIONS[ver];
+        const bits = [];
+        const pushBits = (val, len) => {
+          for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+        };
+
+        pushBits(0b0100, 4); // Byte mode
+        pushBits(bytes.length, ver <= 9 ? 8 : 16);
+        for (const b of bytes) pushBits(b, 8);
+        const maxBits = totalData * 8;
+        pushBits(0, Math.min(4, maxBits - bits.length));
+        while (bits.length % 8 !== 0) bits.push(0);
+
+        const dataBytes = [];
+        for (let i = 0; i < bits.length; i += 8) {
+          let v = 0;
+          for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+          dataBytes.push(v);
+        }
+        const pads = [0xec, 0x11];
+        for (let p = 0; dataBytes.length < totalData; p++) dataBytes.push(pads[p & 1]);
+
+        const blocks = [];
+        const ecs = [];
+        let off = 0;
+        for (let i = 0; i < b1; i++) {
+          const blk = dataBytes.slice(off, off + d1);
+          off += d1;
+          blocks.push(blk);
+          ecs.push(rsEncode(blk, ecLen));
+        }
+        for (let i = 0; i < b2; i++) {
+          const blk = dataBytes.slice(off, off + d2);
+          off += d2;
+          blocks.push(blk);
+          ecs.push(rsEncode(blk, ecLen));
+        }
+
+        const codewords = [];
+        const maxD = Math.max(d1, d2);
+        for (let i = 0; i < maxD; i++) {
+          for (const blk of blocks) if (i < blk.length) codewords.push(blk[i]);
+        }
+        for (let i = 0; i < ecLen; i++) {
+          for (const ec of ecs) codewords.push(ec[i]);
+        }
+
+        const size = ver * 4 + 17;
+        const grid = Array.from({ length: size }, () => new Int8Array(size).fill(-1));
+        const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+
+        const setMod = (r, c, val, fn = true) => {
+          if (r >= 0 && r < size && c >= 0 && c < size) {
+            grid[r][c] = val ? 1 : 0;
+            if (fn) isFunc[r][c] = 1;
+          }
+        };
+
+        const drawFinder = (r0, c0) => {
+          for (let r = -1; r <= 7; r++) {
+            for (let c = -1; c <= 7; c++) {
+              const rr = r0 + r, cc = c0 + c;
+              if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+              const on = (r >= 0 && r <= 6 && c >= 0 && c <= 6) &&
+                (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+              setMod(rr, cc, on, true);
+            }
+          }
+        };
+
+        drawFinder(0, 0);
+        drawFinder(0, size - 7);
+        drawFinder(size - 7, 0);
+
+        for (let i = 8; i < size - 8; i++) {
+          setMod(6, i, i % 2 === 0, true);
+          setMod(i, 6, i % 2 === 0, true);
+        }
+
+        for (const r of align) {
+          for (const c of align) {
+            if (isFunc[r][c]) continue;
+            for (let dr = -2; dr <= 2; dr++) {
+              for (let dc = -2; dc <= 2; dc++) {
+                const on = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
+                setMod(r + dr, c + dc, on, true);
+              }
+            }
+          }
+        }
+
+        // Reserve format areas + dark module
+        for (let i = 0; i < 9; i++) {
+          setMod(8, i, 0, true);
+          setMod(i, 8, 0, true);
+        }
+        for (let i = 0; i < 8; i++) {
+          setMod(8, size - 1 - i, 0, true);
+          setMod(size - 1 - i, 8, 0, true);
+        }
+        setMod(size - 8, 8, 1, true);
+
+        if (ver >= 7) {
+          const vb = VER_BITS[ver];
+          for (let i = 0; i < 18; i++) {
+            const bit = (vb >> i) & 1;
+            const r = Math.floor(i / 3), c = size - 11 + (i % 3);
+            setMod(r, c, bit, true);
+            setMod(c, r, bit, true);
+          }
+        }
+
+        // Place data bits
+        let bitIdx = 0;
+        const totalBits = codewords.length * 8;
+        for (let right = size - 1; right >= 1; right -= 2) {
+          if (right === 6) right = 5;
+          const upward = ((right + 1) & 2) === 0;
+          for (let vert = 0; vert < size; vert++) {
+            const r = upward ? size - 1 - vert : vert;
+            for (let j = 0; j < 2; j++) {
+              const c = right - j;
+              if (isFunc[r][c]) continue;
+              let bit = 0;
+              if (bitIdx < totalBits) {
+                bit = (codewords[bitIdx >> 3] >> (7 - (bitIdx & 7))) & 1;
+                bitIdx++;
+              }
+              grid[r][c] = bit;
+            }
+          }
+        }
+
+        // Evaluate 8 mask patterns
+        const maskFn = [
+          (r, c) => (r + c) % 2 === 0,
+          (r) => r % 2 === 0,
+          (_, c) => c % 3 === 0,
+          (r, c) => (r + c) % 3 === 0,
+          (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0,
+          (r, c) => ((r * c) % 2) + ((r * c) % 3) === 0,
+          (r, c) => (((r * c) % 2) + ((r * c) % 3)) % 2 === 0,
+          (r, c) => (((r + c) % 2) + ((r * c) % 3)) % 2 === 0,
+        ];
+
+        const applyMask = (m) => {
+          const g = grid.map((row) => Int8Array.from(row));
+          for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+              if (!isFunc[r][c] && maskFn[m](r, c)) g[r][c] ^= 1;
+            }
+          }
+          const fmt = FMT_L[m];
+          for (let i = 0; i <= 5; i++) g[8][i] = (fmt >> (14 - i)) & 1;
+          g[8][7] = (fmt >> 8) & 1;
+          g[8][8] = (fmt >> 7) & 1;
+          g[7][8] = (fmt >> 6) & 1;
+          for (let i = 9; i < 15; i++) g[14 - i][8] = (fmt >> (14 - i)) & 1;
+          for (let i = 0; i < 8; i++) g[8][size - 1 - i] = (fmt >> i) & 1;
+          for (let i = 0; i < 7; i++) g[size - 7 + i][8] = (fmt >> (14 - i)) & 1;
+          g[size - 8][8] = 1;
+          return g;
+        };
+
+        const score = (g) => {
+          let pen = 0;
+          for (let r = 0; r < size; r++) {
+            let run = 1;
+            for (let c = 1; c < size; c++) {
+              if (g[r][c] === g[r][c - 1]) { run++; if (run === 5) pen += 3; else if (run > 5) pen += 1; }
+              else run = 1;
+            }
+          }
+          for (let c = 0; c < size; c++) {
+            let run = 1;
+            for (let r = 1; r < size; r++) {
+              if (g[r][c] === g[r - 1][c]) { run++; if (run === 5) pen += 3; else if (run > 5) pen += 1; }
+              else run = 1;
+            }
+          }
+          for (let r = 0; r < size - 1; r++) {
+            for (let c = 0; c < size - 1; c++) {
+              const v = g[r][c];
+              if (v === g[r][c + 1] && v === g[r + 1][c] && v === g[r + 1][c + 1]) pen += 3;
+            }
+          }
+          return pen;
+        };
+
+        let best = null, bestPen = Infinity;
+        for (let m = 0; m < 8; m++) {
+          const cand = applyMask(m);
+          const p = score(cand);
+          if (p < bestPen) { bestPen = p; best = cand; }
+        }
+        return { size, modules: best };
+      }
+
+      function renderSvg(container, text, px = 196) {
+        try {
+          const { size, modules } = encode(text);
+          const quiet = 3;
+          const total = size + quiet * 2;
+          let d = '';
+          for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+              if (modules[r][c]) {
+                d += `M${c + quiet},${r + quiet}h1v1h-1z`;
+              }
+            }
+          }
+          container.innerHTML = `<svg width="${px}" height="${px}" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="#FFFFFF"/><path d="${d}" fill="#000000"/></svg>`;
+        } catch (err) {
+          container.innerHTML = `<div style="padding:20px;font-size:12px;color:#8E8E93">${escapeHtml(err.message)}</div>`;
+        }
+      }
+
+      return { encode, renderSvg };
+    })();
+
+    /* ================================================================
+     * 2. Core Helpers, Theme, Modals & Toast
+     * ================================================================ */
     const $ = (id) => document.getElementById(id);
     let currentState = null;
+    let activeTab = 'transfer';
 
     function applyTheme(t) {
       const mode = t === 'dark' ? 'dark' : 'light';
       document.documentElement.setAttribute('data-theme', mode);
       localStorage.setItem('litedrop-theme', mode);
-      const iconUse = $('themeIconUse');
-      if (iconUse) {
-        iconUse.setAttribute('href', mode === 'dark' ? '#ic-moon' : '#ic-sun');
-      }
-      const btn = $('btnTheme');
-      if (btn) {
-        btn.title = mode === 'dark' ? '当前暗色模式，点击切换浅色' : '当前浅色模式，点击切换暗色';
-      }
+      $('themeIconUse').setAttribute('href', mode === 'dark' ? '#ic-moon' : '#ic-sun');
+      $('btnTheme').title = mode === 'dark' ? '当前深色模式，点击切换浅色' : '当前浅色模式，点击切换深色';
     }
-    const savedTheme = localStorage.getItem('litedrop-theme');
-    applyTheme(savedTheme || 'light');
+    applyTheme(localStorage.getItem('litedrop-theme') || 'light');
     $('btnTheme').addEventListener('click', () => {
       applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
     });
@@ -782,11 +2163,12 @@
     }
 
     function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
     function formatBytes(b) {
-      if (!Number.isFinite(b) || b <= 0) return '';
+      if (!Number.isFinite(b) || b < 0) return '';
+      if (b === 0) return '0 B';
       if (b < 1024) return b + ' B';
       if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
       if (b < 1024 * 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + ' MB';
@@ -800,39 +2182,769 @@
       return (bps / (1024 * 1024)).toFixed(1) + ' MB/s';
     }
 
+    function formatEta(sec) {
+      if (!Number.isFinite(sec) || sec <= 0 || sec > 86400) return '';
+      if (sec < 60) return `剩余 ${Math.ceil(sec)}秒`;
+      const m = Math.floor(sec / 60);
+      const s = Math.ceil(sec % 60);
+      return `剩余 ${m}分${s}秒`;
+    }
+
+    function formatDuration(msOrSec) {
+      if (!msOrSec || !Number.isFinite(msOrSec)) return '';
+      const sec = msOrSec > 10000 ? Math.round(msOrSec / 1000) : Math.round(msOrSec);
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
     function formatTime(ts) {
-      const d = new Date(ts);
+      if (!ts) return '';
+      const ms = ts < 1e12 ? ts * 1000 : ts;
+      const d = new Date(ms);
       const pad = (n) => String(n).padStart(2, '0');
       return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
     }
 
+    function formatDate(ts) {
+      if (!ts) return '';
+      const ms = ts < 1e12 ? ts * 1000 : ts;
+      const d = new Date(ms);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    async function apiJson(url, opts = {}) {
+      const res = await fetch(url, opts);
+      const txt = await res.text();
+      try { return JSON.parse(txt); } catch { return { ok: res.ok, error: txt || `HTTP ${res.status}` }; }
+    }
+
+    function openModal(id) { $(id).classList.add('open'); }
+    function closeModal(id) { $(id).classList.remove('open'); }
+
+    document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+      btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+    });
+    document.querySelectorAll('.modal-backdrop').forEach((bg) => {
+      bg.addEventListener('click', (e) => {
+        if (e.target === bg && bg.id !== 'confirmModal' && bg.id !== 'promptModal') {
+          bg.classList.remove('open');
+        }
+      });
+    });
+
+    function showConfirm(title, message, okLabel = '确认删除', danger = true) {
+      return new Promise((resolve) => {
+        $('confirmTitle').textContent = title;
+        $('confirmMsg').textContent = message;
+        $('confirmOk').textContent = okLabel;
+        $('confirmOk').className = danger ? 'btn btn-danger-solid' : 'btn btn-primary';
+        openModal('confirmModal');
+        const cleanup = (val) => {
+          closeModal('confirmModal');
+          $('confirmOk').onclick = null;
+          $('confirmCancel').onclick = null;
+          resolve(val);
+        };
+        $('confirmOk').onclick = () => cleanup(true);
+        $('confirmCancel').onclick = () => cleanup(false);
+      });
+    }
+
+    function showPrompt(title, placeholder = '', defaultVal = '') {
+      return new Promise((resolve) => {
+        $('promptTitle').textContent = title;
+        $('promptInput').placeholder = placeholder;
+        $('promptInput').value = defaultVal;
+        openModal('promptModal');
+        setTimeout(() => $('promptInput').focus(), 40);
+        const cleanup = (val) => {
+          closeModal('promptModal');
+          $('promptOk').onclick = null;
+          $('promptCancel').onclick = null;
+          $('promptInput').onkeydown = null;
+          resolve(val);
+        };
+        $('promptOk').onclick = () => cleanup($('promptInput').value.trim());
+        $('promptCancel').onclick = () => cleanup(null);
+        $('promptInput').onkeydown = (e) => {
+          if (e.key === 'Enter') cleanup($('promptInput').value.trim());
+          if (e.key === 'Escape') cleanup(null);
+        };
+      });
+    }
+
+    async function copyText(str, okMsg = '已复制到剪贴板') {
+      try {
+        await navigator.clipboard.writeText(str);
+        showToast(okMsg);
+      } catch {
+        showToast('复制失败，请手动选中复制');
+      }
+    }
+
+    /* ================================================================
+     * 3. Tab Switching
+     * ================================================================ */
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.seg-btn').forEach((b) => {
+        const on = b.dataset.tab === tab;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      document.querySelectorAll('.tab-panel').forEach((p) => {
+        p.classList.toggle('active', p.id === `tab-${tab}`);
+      });
+      exitAllSelectModes();
+      if (tab === 'gallery' && !galleryLoadedOnce) loadGallery(true);
+      if (tab === 'files' && !fsLoadedOnce) loadFsDir(fsCurrentPath);
+    }
+
+    document.querySelectorAll('.seg-btn').forEach((b) => {
+      b.addEventListener('click', () => switchTab(b.dataset.tab));
+    });
+
+    /* ================================================================
+     * 4. State Rendering & SSE
+     * ================================================================ */
+    function isPhoneOnlineState(st) {
+      return Boolean(st && (st.phoneOnline || st.phone?.online));
+    }
+
     function renderState(st) {
       currentState = st;
+      const online = isPhoneOnlineState(st);
       const pill = $('statusPill');
-      if (st.phoneOnline && st.phone) {
+      const batEl = $('batteryChip');
+
+      if (online && st.phone) {
         pill.classList.add('online');
-        $('statusText').textContent = `${st.phone.name} (${st.phone.ip}) · 已在线`;
+        const label = st.phone.model || st.phone.name || '我的手机';
+        $('statusText').textContent = `${label} · 已连`;
+        if (typeof st.phone.battery === 'number' && st.phone.battery >= 0) {
+          const pct = Math.round(st.phone.battery);
+          const chg = Boolean(st.phone.charging);
+          batEl.style.display = 'inline-flex';
+          batEl.className = 'battery-chip' + (chg ? ' charging' : (pct < 20 ? ' low' : ''));
+          batEl.innerHTML = `${chg ? '<svg class="svg-icon xs" viewBox="0 0 24 24"><use href="#ic-bolt"/></svg>' : '<svg class="svg-icon xs" viewBox="0 0 24 24"><use href="#ic-battery"/></svg>'}<span>${pct}%</span>`;
+        } else {
+          batEl.style.display = 'none';
+        }
+        $('fsPermNotice').style.display = st.phone.hasAllFilesPerm === false ? 'flex' : 'none';
       } else {
         pill.classList.remove('online');
-        $('statusText').textContent = '等待手机打开「轻传」（点我可填 IP）';
+        $('statusText').textContent = '等待手机在线（点我填 IP）';
+        batEl.style.display = 'none';
+        $('fsPermNotice').style.display = 'none';
       }
 
-      if (st.lastPhone && st.lastPhone.ip && !$('manualIpInput').value) {
+      if (st.lastPhone?.ip && !$('manualIpInput').value) {
         $('manualIpInput').value = st.lastPhone.ip;
       }
 
-      const ips = (st.pcIps || []).join(' / ') || '无局域网 IP';
-      $('pcInfoText').textContent = `电脑名称：${st.pcName || 'PC'} · 局域网 IP：${ips} · 接收端口 ${st.dropPort || 53318}`;
+      const ips = st.pc?.ips || st.pcIps || [];
+      const tsIp = st.pc?.tailscaleIp || '';
+      const port = st.pc?.port || st.dropPort || 53318;
+      $('pcInfoText').textContent = `电脑：${st.pcName || 'PC'} · 局域网 ${ips.join(' / ') || '无'}${tsIp ? ` · Tailscale ${tsIp}` : ''} · 端口 ${port}`;
+
+      // Guest indicator dot
+      $('btnGuest').classList.toggle('active-dot', Boolean(st.guest?.enabled));
+      if ($('guestModal').classList.contains('open')) {
+        syncGuestModalFromState(st.guest);
+      }
 
       renderHistory(st.history || []);
     }
 
+    /* ================================================================
+     * 5. Tab 1: Resumable Chunked Upload Queue + Drag/Folder + Ctrl+V
+     * ================================================================ */
+    const CHUNK_THRESHOLD = 4 * 1024 * 1024; // 4MB
+    const CHUNK_SIZE = 2 * 1024 * 1024; // 2MB
+    const MAX_CONCURRENT_UPLOADS = 3;
+    const uploadTasks = [];
+    let activeUploadCount = 0;
+    let queueCollapsed = false;
+
+    function isTaskFinished(t) {
+      return t.status === 'done' || t.status === 'error' || t.status === 'canceled';
+    }
+
+    function updateQueueHeader() {
+      const wrap = $('uploadQueueWrap');
+      const queue = $('uploadQueue');
+      const total = uploadTasks.length;
+      if (total === 0) {
+        wrap.classList.remove('has-items');
+        queueCollapsed = false;
+        queue.classList.remove('collapsed');
+        return;
+      }
+      wrap.classList.add('has-items');
+
+      const finished = uploadTasks.filter(isTaskFinished).length;
+      const active = uploadTasks.filter((t) => t.status === 'uploading' || t.status === 'paused').length;
+      const queued = uploadTasks.filter((t) => t.status === 'queued').length;
+      const allDone = finished === total;
+
+      if (allDone) {
+        const okCount = uploadTasks.filter((t) => t.status === 'done').length;
+        $('uploadQueueSummary').textContent = `传输队列已结束 · 成功 ${okCount} / ${total}`;
+      } else {
+        $('uploadQueueSummary').textContent = `传输队列 · 进行中 ${active}${queued > 0 ? ` · 排队 ${queued}` : ''} · 已结束 ${finished}/${total}`;
+      }
+
+      $('btnClearDone').style.display = finished > 0 ? '' : 'none';
+      $('btnToggleQueue').style.display = allDone ? '' : 'none';
+      if (!allDone && queueCollapsed) queueCollapsed = false;
+      queue.classList.toggle('collapsed', queueCollapsed);
+      $('toggleQueueIcon').setAttribute('href', queueCollapsed ? '#ic-chevron-down' : '#ic-chevron-up');
+      $('toggleQueueText').textContent = queueCollapsed ? `展开 (${total})` : '折叠';
+    }
+
+    $('btnToggleQueue').addEventListener('click', () => {
+      queueCollapsed = !queueCollapsed;
+      updateQueueHeader();
+    });
+
+    $('btnClearDone').addEventListener('click', () => {
+      for (let i = uploadTasks.length - 1; i >= 0; i--) {
+        if (isTaskFinished(uploadTasks[i])) {
+          uploadTasks[i].row.remove();
+          uploadTasks.splice(i, 1);
+        }
+      }
+      updateQueueHeader();
+    });
+
+    function pumpUploadQueue() {
+      while (activeUploadCount < MAX_CONCURRENT_UPLOADS) {
+        const next = uploadTasks.find((t) => t.status === 'queued');
+        if (!next) break;
+        startUploadTask(next);
+      }
+      updateQueueHeader();
+    }
+
+    function finishTaskSlot(task) {
+      if (task.slotReleased) return;
+      task.slotReleased = true;
+      task.xhr = null;
+      task.pauseBtn.style.display = 'none';
+      task.cancelBtn.style.display = 'none';
+      task.speedEl.textContent = '';
+      activeUploadCount = Math.max(0, activeUploadCount - 1);
+      pumpUploadQueue();
+    }
+
+    function togglePauseTask(task) {
+      if (task.status === 'uploading') {
+        task.paused = true;
+        task.status = 'paused';
+        if (task.xhr) task.xhr.abort();
+        task.bar.className = 'progress-bar paused';
+        task.badge.textContent = '已暂停';
+        task.badge.className = 'badge paused';
+        task.speedEl.textContent = '';
+        task.sub.textContent = `${formatBytes(task.file.size)} · 已暂停（可断点续传）`;
+        task.pauseBtn.innerHTML = '<svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-play"/></svg><span>继续</span>';
+        updateQueueHeader();
+      } else if (task.status === 'paused') {
+        task.paused = false;
+        task.status = 'uploading';
+        task.bar.className = 'progress-bar';
+        task.badge.className = 'badge';
+        task.pauseBtn.innerHTML = '<svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-pause"/></svg><span>暂停</span>';
+        runChunkLoop(task);
+        updateQueueHeader();
+      }
+    }
+
+    function cancelUploadTask(task) {
+      if (task.status === 'queued') {
+        task.status = 'canceled';
+        task.slotReleased = true;
+        task.bar.className = 'progress-bar canceled';
+        task.badge.textContent = '已取消';
+        task.badge.className = 'badge muted';
+        task.sub.textContent = `${formatBytes(task.file.size)} · 已取消`;
+        task.pauseBtn.style.display = 'none';
+        task.cancelBtn.style.display = 'none';
+        updateQueueHeader();
+        return;
+      }
+      task.status = 'canceled';
+      task.paused = false;
+      if (task.xhr) task.xhr.abort();
+      task.bar.className = 'progress-bar canceled';
+      task.badge.textContent = '已取消';
+      task.badge.className = 'badge muted';
+      task.sub.textContent = `${formatBytes(task.file.size)} · 已取消`;
+      finishTaskSlot(task);
+    }
+
+    function startUploadTask(task) {
+      task.status = 'uploading';
+      task.slotReleased = false;
+      activeUploadCount += 1;
+
+      const useChunked = task.file.size > CHUNK_THRESHOLD || Boolean(task.targetDir) || Boolean(task.relPath && task.relPath.includes('/'));
+      if (useChunked) {
+        task.pauseBtn.style.display = '';
+        startChunkedUpload(task);
+      } else {
+        startSimpleUpload(task);
+      }
+    }
+
+    function startSimpleUpload(task) {
+      task.sub.textContent = `${formatBytes(task.file.size)} · 正在发给手机...`;
+      task.badge.textContent = '0%';
+      task.badge.className = 'badge';
+
+      const xhr = new XMLHttpRequest();
+      task.xhr = xhr;
+      let lastTime = performance.now();
+      let lastLoaded = 0;
+      let smoothBps = 0;
+
+      xhr.open('POST', '/api/send-file');
+      xhr.setRequestHeader('X-File-Name', encodeURIComponent(task.file.name));
+      if (task.relPath) xhr.setRequestHeader('X-Rel-Path', encodeURIComponent(task.relPath));
+
+      xhr.upload.onprogress = (ev) => {
+        if (task.status !== 'uploading') return;
+        if (ev.lengthComputable && ev.total > 0) {
+          const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+          task.bar.style.width = pct + '%';
+          task.badge.textContent = pct + '%';
+        }
+        const now = performance.now();
+        const dt = (now - lastTime) / 1000;
+        if (dt >= 0.15 && ev.loaded >= lastLoaded) {
+          const instBps = (ev.loaded - lastLoaded) / dt;
+          smoothBps = smoothBps > 0 ? smoothBps * 0.65 + instBps * 0.35 : instBps;
+          lastTime = now;
+          lastLoaded = ev.loaded;
+          const eta = smoothBps > 0 ? formatEta((ev.total - ev.loaded) / smoothBps) : '';
+          task.speedEl.textContent = [formatSpeed(smoothBps), eta].filter(Boolean).join(' · ');
+        }
+      };
+
+      xhr.onload = () => {
+        if (task.status === 'canceled') return finishTaskSlot(task);
+        try {
+          const res = JSON.parse(xhr.responseText || '{}');
+          if (xhr.status === 200 && res.ok) {
+            task.status = 'done';
+            task.bar.style.width = '100%';
+            task.bar.className = 'progress-bar ok';
+            task.badge.textContent = '完成';
+            task.badge.className = 'badge ok';
+            task.sub.textContent = `${formatBytes(task.file.size)} · 已无损存入${res.locationLabel || '手机'}`;
+          } else {
+            markTaskError(task, res.error || '发送失败');
+          }
+        } catch {
+          markTaskError(task, '发送失败');
+        }
+        finishTaskSlot(task);
+      };
+      xhr.onerror = () => {
+        if (task.status !== 'canceled') markTaskError(task, '网络或连接中断');
+        finishTaskSlot(task);
+      };
+      xhr.onabort = () => {
+        if (task.status === 'canceled') finishTaskSlot(task);
+      };
+      xhr.send(task.file);
+    }
+
+    function markTaskError(task, msg) {
+      task.status = 'error';
+      task.bar.className = 'progress-bar err';
+      task.badge.textContent = '失败';
+      task.badge.className = 'badge err';
+      task.sub.textContent = msg || '发送失败';
+    }
+
+    async function startChunkedUpload(task) {
+      task.uploadId = (crypto.randomUUID ? crypto.randomUUID() : `u_${Date.now()}_${Math.random().toString(16).slice(2)}`);
+      task.totalChunks = Math.max(1, Math.ceil(task.file.size / CHUNK_SIZE));
+      task.chunkIndex = 0;
+      task.smoothBps = 0;
+      task.sub.textContent = `${formatBytes(task.file.size)} · 初始化分片续传...`;
+      task.badge.textContent = '0%';
+      task.badge.className = 'badge';
+
+      try {
+        const initRes = await apiJson('/api/upload/init', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            uploadId: task.uploadId,
+            name: task.file.name,
+            size: task.file.size,
+            relPath: task.relPath || task.file.name,
+            targetDir: task.targetDir || '',
+            chunkSize: CHUNK_SIZE,
+          }),
+        });
+        if (!initRes.ok) {
+          markTaskError(task, initRes.error || '初始化分片失败');
+          finishTaskSlot(task);
+          return;
+        }
+        if (initRes.uploadId) task.uploadId = initRes.uploadId;
+        await runChunkLoop(task);
+      } catch (err) {
+        if (task.status !== 'canceled') {
+          markTaskError(task, err?.message || '分片初始化异常');
+          finishTaskSlot(task);
+        }
+      }
+    }
+
+    async function runChunkLoop(task) {
+      const totalSize = Math.max(1, task.file.size);
+      while (task.chunkIndex < task.totalChunks) {
+        if (task.paused || task.status === 'paused' || task.status === 'canceled') return;
+        const idx = task.chunkIndex;
+        const offset = idx * CHUNK_SIZE;
+        const slice = task.file.slice(offset, Math.min(task.file.size, offset + CHUNK_SIZE));
+        task.sub.textContent = `${formatBytes(task.file.size)} · 分片 ${idx + 1}/${task.totalChunks}`;
+
+        let chunkOk = false;
+        let lastErr = '';
+        for (let attempt = 0; attempt < 3; attempt++) {
+          if (task.paused || task.status === 'canceled') return;
+          try {
+            await uploadSingleChunk(task, idx, offset, slice, totalSize);
+            chunkOk = true;
+            break;
+          } catch (e) {
+            if (e?.aborted) return;
+            lastErr = e?.message || '分片上传失败';
+            await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+          }
+        }
+        if (!chunkOk) {
+          if (task.status !== 'canceled' && !task.paused) {
+            markTaskError(task, lastErr || '分片上传失败');
+            finishTaskSlot(task);
+          }
+          return;
+        }
+        task.chunkIndex += 1;
+      }
+
+      if (task.paused || task.status === 'canceled') return;
+      task.sub.textContent = `${formatBytes(task.file.size)} · 正在合并校验...`;
+      try {
+        const comp = await apiJson('/api/upload/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ uploadId: task.uploadId }),
+        });
+        if (comp.ok) {
+          task.status = 'done';
+          task.bar.style.width = '100%';
+          task.bar.className = 'progress-bar ok';
+          task.badge.textContent = '完成';
+          task.badge.className = 'badge ok';
+          task.sub.textContent = `${formatBytes(task.file.size)} · 已无损存入${comp.locationLabel || (task.targetDir ? task.targetDir : '手机')}`;
+          if (task.onDone) task.onDone();
+        } else {
+          markTaskError(task, comp.error || '合并文件失败');
+        }
+      } catch (err) {
+        markTaskError(task, err?.message || '合并请求失败');
+      }
+      finishTaskSlot(task);
+    }
+
+    function uploadSingleChunk(task, index, offset, blob, totalSize) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        task.xhr = xhr;
+        let lastTime = performance.now();
+        let lastLoaded = 0;
+
+        xhr.open('PUT', `/api/upload/chunk?uploadId=${encodeURIComponent(task.uploadId)}&index=${index}&offset=${offset}`);
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+
+        xhr.upload.onprogress = (ev) => {
+          if (task.status !== 'uploading') return;
+          const totalLoaded = offset + ev.loaded;
+          const pct = Math.min(99, Math.round((totalLoaded / totalSize) * 100));
+          task.bar.style.width = pct + '%';
+          task.badge.textContent = pct + '%';
+
+          const now = performance.now();
+          const dt = (now - lastTime) / 1000;
+          if (dt >= 0.15 && ev.loaded >= lastLoaded) {
+            const inst = (ev.loaded - lastLoaded) / dt;
+            task.smoothBps = task.smoothBps > 0 ? task.smoothBps * 0.65 + inst * 0.35 : inst;
+            lastTime = now;
+            lastLoaded = ev.loaded;
+            const eta = task.smoothBps > 0 ? formatEta((totalSize - totalLoaded) / task.smoothBps) : '';
+            task.speedEl.textContent = [formatSpeed(task.smoothBps), eta].filter(Boolean).join(' · ');
+          }
+        };
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve();
+          } else {
+            let msg = `HTTP ${xhr.status}`;
+            try { msg = JSON.parse(xhr.responseText).error || msg; } catch {}
+            reject(new Error(msg));
+          }
+        };
+        xhr.onerror = () => reject(new Error('网络中断'));
+        xhr.onabort = () => reject({ aborted: true });
+        xhr.send(blob);
+      });
+    }
+
+    function enqueueFiles(inputList, opts = {}) {
+      const items = Array.from(inputList || [])
+        .map((x) => {
+          if (x instanceof File) {
+            const rel = x.webkitRelativePath || x.name;
+            return { file: x, displayName: rel, relPath: rel };
+          }
+          return x;
+        })
+        .filter((x) => x && x.file instanceof File);
+      if (!items.length) return;
+
+      const queue = $('uploadQueue');
+      items.forEach(({ file, displayName, relPath }) => {
+        const row = document.createElement('div');
+        row.className = 'upload-row';
+        row.innerHTML = `
+          <div class="upload-meta">
+            <div class="upload-name" title="${escapeHtml(displayName)}">${escapeHtml(displayName)}</div>
+            <div class="upload-sub">${formatBytes(file.size)} · 排队等待中...</div>
+            <div class="progress-row">
+              <div class="progress-track"><div class="progress-bar"></div></div>
+              <span class="upload-speed"></span>
+            </div>
+          </div>
+          <div class="upload-right">
+            <div class="badge muted">排队</div>
+            <button class="btn-mini soft pause-btn" type="button" style="display:none" title="暂停/继续">
+              <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-pause"/></svg>
+              <span>暂停</span>
+            </button>
+            <button class="btn-mini danger cancel-btn" type="button" title="取消传输">
+              <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-x"/></svg>
+              <span>取消</span>
+            </button>
+          </div>
+        `;
+        queue.prepend(row);
+
+        const task = {
+          file,
+          displayName,
+          relPath: relPath || file.name,
+          targetDir: opts.targetDir || '',
+          onDone: opts.onDone || null,
+          status: 'queued',
+          paused: false,
+          slotReleased: false,
+          xhr: null,
+          row,
+          bar: row.querySelector('.progress-bar'),
+          sub: row.querySelector('.upload-sub'),
+          speedEl: row.querySelector('.upload-speed'),
+          badge: row.querySelector('.badge'),
+          pauseBtn: row.querySelector('.pause-btn'),
+          cancelBtn: row.querySelector('.cancel-btn'),
+        };
+        task.pauseBtn.addEventListener('click', () => togglePauseTask(task));
+        task.cancelBtn.addEventListener('click', () => cancelUploadTask(task));
+        uploadTasks.push(task);
+      });
+
+      queueCollapsed = false;
+      pumpUploadQueue();
+    }
+
+    async function collectEntryFiles(entry, prefix = '') {
+      if (!entry) return [];
+      if (entry.isFile) {
+        return await new Promise((resolve) => {
+          entry.file(
+            (file) => {
+              const rel = prefix ? `${prefix}/${file.name}` : file.name;
+              resolve([{ file, displayName: rel, relPath: rel }]);
+            },
+            () => resolve([]),
+          );
+        });
+      }
+      if (entry.isDirectory) {
+        const reader = entry.createReader();
+        const children = [];
+        while (true) {
+          const batch = await new Promise((resolve) => {
+            reader.readEntries((res) => resolve(res || []), () => resolve([]));
+          });
+          if (!batch.length) break;
+          children.push(...batch);
+        }
+        const nextPrefix = prefix ? `${prefix}/${entry.name}` : entry.name;
+        const out = [];
+        for (const child of children) {
+          const sub = await collectEntryFiles(child, nextPrefix);
+          out.push(...sub);
+        }
+        return out;
+      }
+      return [];
+    }
+
+    const dropzone = $('dropzone');
+    $('btnPickFiles').addEventListener('click', (e) => { e.stopPropagation(); $('fileInput').click(); });
+    $('btnPickFolder').addEventListener('click', (e) => { e.stopPropagation(); $('folderInput').click(); });
+    dropzone.addEventListener('click', () => $('fileInput').click());
+    $('fileInput').addEventListener('change', (e) => { enqueueFiles(e.target.files); e.target.value = ''; });
+    $('folderInput').addEventListener('change', (e) => {
+      const files = e.target.files;
+      if (files?.length) showToast(`已选择文件夹，共 ${files.length} 个文件加入队列`);
+      enqueueFiles(files);
+      e.target.value = '';
+    });
+
+    ['dragenter', 'dragover'].forEach((ev) => {
+      dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    });
+    ['dragleave', 'drop'].forEach((ev) => {
+      dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove('dragover'); });
+    });
+    dropzone.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      const dtItems = e.dataTransfer?.items;
+      if (dtItems && dtItems.length) {
+        const entries = [];
+        let hasDir = false;
+        for (let i = 0; i < dtItems.length; i++) {
+          const item = dtItems[i];
+          if (item.kind !== 'file') continue;
+          const entry = typeof item.webkitGetAsEntry === 'function' ? item.webkitGetAsEntry() : null;
+          if (entry) {
+            if (entry.isDirectory) hasDir = true;
+            entries.push(entry);
+          }
+        }
+        if (entries.length > 0) {
+          const collected = [];
+          for (const entry of entries) collected.push(...(await collectEntryFiles(entry)));
+          if (collected.length > 0) {
+            if (hasDir) showToast(`已扫描文件夹，共 ${collected.length} 个文件加入队列`);
+            enqueueFiles(collected);
+          } else {
+            showToast('拖入的文件夹中没有可发送的文件');
+          }
+          return;
+        }
+      }
+      enqueueFiles(e.dataTransfer?.files);
+    });
+
+    // Global Ctrl+V lossless PNG screenshot paste
+    function buildScreenshotName(index = 0) {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const ts = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+      return index > 0 ? `screenshot_${ts}_${index}.png` : `screenshot_${ts}.png`;
+    }
+
+    async function toLosslessPngBlob(blob) {
+      if (blob.type === 'image/png') return blob;
+      try {
+        const bmp = await createImageBitmap(blob);
+        const canvas = document.createElement('canvas');
+        canvas.width = bmp.width;
+        canvas.height = bmp.height;
+        canvas.getContext('2d').drawImage(bmp, 0, 0);
+        bmp.close();
+        const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+        if (pngBlob) return pngBlob;
+      } catch {}
+      return blob;
+    }
+
+    window.addEventListener('paste', async (e) => {
+      const cd = e.clipboardData;
+      if (!cd || !cd.items) return;
+      const imgItems = Array.from(cd.items).filter((it) => it.kind === 'file' && it.type?.startsWith('image/'));
+      if (!imgItems.length) return;
+      const activeTag = document.activeElement?.tagName;
+      const inEditable = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || document.activeElement?.isContentEditable;
+      if (inEditable && cd.getData('text/plain')?.trim()) return;
+
+      e.preventDefault();
+      const rawBlobs = imgItems.map((it) => it.getAsFile()).filter(Boolean);
+      const filesToSend = [];
+      for (let i = 0; i < rawBlobs.length; i++) {
+        const pngBlob = await toLosslessPngBlob(rawBlobs[i]);
+        filesToSend.push(new File([pngBlob], buildScreenshotName(rawBlobs.length > 1 ? i + 1 : 0), { type: 'image/png' }));
+      }
+      if (filesToSend.length > 0) {
+        if (activeTab !== 'transfer') switchTab('transfer');
+        showToast('已粘贴截图，正在无损发往手机...');
+        enqueueFiles(filesToSend);
+      }
+    });
+
+    /* ================================================================
+     * 6. Text / Link Sender & History
+     * ================================================================ */
+    $('btnPasteSend').addEventListener('click', async () => {
+      try {
+        const t = await navigator.clipboard.readText();
+        if (t) {
+          $('textInput').value = t;
+          if (/^https?:\/\//i.test(t.trim())) $('chkOpenUrl').checked = true;
+        }
+      } catch {
+        showToast('请直接按 Ctrl+V 粘贴');
+      }
+    });
+
+    $('btnSendText').addEventListener('click', async () => {
+      const text = $('textInput').value;
+      if (!text.trim()) return showToast('请先输入文字或链接');
+      $('btnSendText').disabled = true;
+      try {
+        const openUrl = $('chkOpenUrl').checked;
+        const res = await apiJson('/api/send-text', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, openUrl }),
+        });
+        if (res.ok) {
+          $('textInput').value = '';
+          showToast(openUrl && /^https?:\/\//i.test(text.trim()) ? '已发送并在手机打开链接' : '已发到手机并自动复制');
+        } else {
+          showToast(res.error || '发送失败');
+        }
+      } finally {
+        $('btnSendText').disabled = false;
+      }
+    });
+
     function handleThumbError(imgEl) {
       const box = imgEl.parentElement;
       if (!box) return;
-      box.removeAttribute('data-zoom');
+      box.removeAttribute('data-zoom-history');
       box.dataset.openFolder = 'pictures';
-      box.title = '该图片格式或体积不支持网页缩略图预览，点击打开所在文件夹';
       box.innerHTML = '<svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-image"/></svg>';
     }
     window.handleThumbError = handleThumbError;
@@ -840,7 +2952,7 @@
     function renderHistory(list) {
       const box = $('historyList');
       if (!list.length) {
-        box.innerHTML = '<div class="empty-history">暂无互传记录。把电脑文件拖进上方发给手机，或在手机「轻传」选照片/点系统分享发过来，都会实时显示在这里。</div>';
+        box.innerHTML = '<div class="empty-state"><svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-transfer"/></svg><span>暂无互传记录。把文件拖到上方发给手机，或在手机「轻传」发送过来，都会实时显示在这里。</span></div>';
         return;
       }
 
@@ -849,7 +2961,7 @@
         const dirTag = `<span class="dir-tag ${isIn ? 'in' : ''}">${isIn ? '手机 → 电脑' : '电脑 → 手机'}</span>`;
         let thumbHtml = '';
         if (isIn && item.kind === 'image') {
-          thumbHtml = `<div class="h-thumb in" data-zoom="${escapeHtml(item.id)}"><img src="/api/local-thumb?id=${encodeURIComponent(item.id)}" alt="" loading="lazy" onerror="window.handleThumbError(this)" /></div>`;
+          thumbHtml = `<div class="h-thumb in" data-zoom-history="${escapeHtml(item.id)}"><img src="/api/local-thumb?id=${encodeURIComponent(item.id)}" alt="" loading="lazy" onerror="window.handleThumbError(this)" /></div>`;
         } else if (item.kind === 'image') {
           thumbHtml = `<div class="h-thumb"><svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-image"/></svg></div>`;
         } else if (item.kind === 'text') {
@@ -878,10 +2990,7 @@
           <div class="h-item">
             ${thumbHtml}
             <div class="h-main">
-              <div class="h-title-row">
-                ${dirTag}
-                <span class="h-name">${escapeHtml(item.name || '文件')}</span>
-              </div>
+              <div class="h-title-row">${dirTag}<span class="h-name">${escapeHtml(item.name || '文件')}</span></div>
               ${textHtml}
               <div class="h-meta">${sizeTxt}${escapeHtml(item.locationLabel || '')} · ${formatTime(item.ts)}</div>
             </div>
@@ -892,36 +3001,31 @@
     }
 
     $('historyList').addEventListener('click', async (e) => {
-      const zoomEl = e.target.closest('[data-zoom]');
-      if (zoomEl) {
-        $('lbImg').src = `/api/local-thumb?id=${encodeURIComponent(zoomEl.dataset.zoom)}`;
-        $('lightbox').classList.add('open');
+      const zoomEl = e.target.closest('[data-zoom-history]');
+      if (zoomEl && currentState) {
+        const hit = (currentState.history || []).find((x) => x.id === zoomEl.dataset.zoomHistory);
+        if (hit) {
+          openLightbox([{
+            source: 'local',
+            kind: 'image',
+            name: hit.name,
+            size: hit.size,
+            localPath: hit.localPath,
+            url: `/api/local-thumb?id=${encodeURIComponent(hit.id)}&full=1`,
+            downloadUrl: `/api/local-thumb?id=${encodeURIComponent(hit.id)}&full=1`,
+          }], 0);
+        }
         return;
       }
       const copyBtn = e.target.closest('[data-copy-id]');
       if (copyBtn && currentState) {
         const hit = (currentState.history || []).find((x) => x.id === copyBtn.dataset.copyId);
-        if (hit && hit.text) {
-          await navigator.clipboard.writeText(hit.text);
-          showToast('已复制到剪贴板');
-        }
+        if (hit?.text) copyText(hit.text);
         return;
       }
       const openBtn = e.target.closest('[data-open-folder]');
-      if (openBtn) {
-        openFolder(openBtn.dataset.openFolder);
-      }
+      if (openBtn) openFolder(openBtn.dataset.openFolder);
     });
-
-    $('lightbox').addEventListener('click', () => {
-      $('lightbox').classList.remove('open');
-      $('lbImg').src = '';
-    });
-
-    async function apiJson(url, opts = {}) {
-      const res = await fetch(url, opts);
-      return await res.json();
-    }
 
     async function openFolder(target) {
       await apiJson('/api/open-folder', {
@@ -931,368 +3035,968 @@
       });
     }
 
-    const MAX_CONCURRENT_UPLOADS = 3;
-    const uploadTasks = [];
-    let activeUploadCount = 0;
-    let queueCollapsed = false;
-
-    function isTaskFinished(t) {
-      return t.status === 'done' || t.status === 'error' || t.status === 'canceled';
-    }
-
-    function updateQueueHeader() {
-      const wrap = $('uploadQueueWrap');
-      const queue = $('uploadQueue');
-      const total = uploadTasks.length;
-      if (total === 0) {
-        wrap.classList.remove('has-items');
-        queueCollapsed = false;
-        queue.classList.remove('collapsed');
-        return;
+    $('btnOpenPicDir').addEventListener('click', () => openFolder('pictures'));
+    $('btnOpenDlDir').addEventListener('click', () => openFolder('downloads'));
+    $('btnClearHistory').addEventListener('click', async () => {
+      const ok = await showConfirm('清空互传记录', '仅清空网页列表记录，不会删除电脑或手机上的文件。', '清空记录', false);
+      if (ok) {
+        await apiJson('/api/clear-history', { method: 'POST' });
+        showToast('已清空记录');
       }
-      wrap.classList.add('has-items');
-
-      const finished = uploadTasks.filter(isTaskFinished).length;
-      const uploading = uploadTasks.filter((t) => t.status === 'uploading').length;
-      const queued = uploadTasks.filter((t) => t.status === 'queued').length;
-      const allDone = finished === total;
-
-      if (allDone) {
-        const okCount = uploadTasks.filter((t) => t.status === 'done').length;
-        $('uploadQueueSummary').textContent = `传输队列已全部结束 · 成功 ${okCount} / ${total}`;
-      } else {
-        $('uploadQueueSummary').textContent = `传输队列 · 进行中 ${uploading}${queued > 0 ? ` · 排队 ${queued}` : ''} · 已结束 ${finished}/${total}`;
-      }
-
-      $('btnClearDone').style.display = finished > 0 ? '' : 'none';
-      $('btnToggleQueue').style.display = allDone ? '' : 'none';
-      if (!allDone && queueCollapsed) {
-        queueCollapsed = false;
-      }
-      queue.classList.toggle('collapsed', queueCollapsed);
-      $('toggleQueueIcon').setAttribute('href', queueCollapsed ? '#ic-chevron-down' : '#ic-chevron-up');
-      $('toggleQueueText').textContent = queueCollapsed ? `展开 (${total})` : '折叠';
-    }
-
-    $('btnToggleQueue').addEventListener('click', () => {
-      queueCollapsed = !queueCollapsed;
-      updateQueueHeader();
     });
 
-    $('btnClearDone').addEventListener('click', () => {
-      for (let i = uploadTasks.length - 1; i >= 0; i -= 1) {
-        if (isTaskFinished(uploadTasks[i])) {
-          uploadTasks[i].row.remove();
-          uploadTasks.splice(i, 1);
-        }
-      }
-      updateQueueHeader();
-    });
+    /* ================================================================
+     * 7. Tab 2: Phone Gallery
+     * ================================================================ */
+    let galleryFilter = 'all';
+    let galleryItems = [];
+    let galleryTotal = 0;
+    let galleryLoadedOnce = false;
+    let gallerySelectMode = false;
+    const gallerySelected = new Set();
 
-    function pumpUploadQueue() {
-      while (activeUploadCount < MAX_CONCURRENT_UPLOADS) {
-        const next = uploadTasks.find((t) => t.status === 'queued');
-        if (!next) break;
-        startUploadTask(next);
-      }
-      updateQueueHeader();
+    function normalizeGalleryItem(it) {
+      const p = it.path || '';
+      const name = it.name || p.split('/').pop() || '媒体文件';
+      const ext = (name.split('.').pop() || '').toLowerCase();
+      const isVid = it.mediaType === 'video' || it.kind === 'video' || it.type === 'video' ||
+        ['mp4', 'mov', 'mkv', 'avi', 'webm', '3gp'].includes(ext);
+      return {
+        id: it.id,
+        name,
+        path: p,
+        kind: isVid ? 'video' : 'image',
+        size: Number(it.size || 0),
+        duration: Number(it.duration || 0),
+        mtime: it.dateModified || it.mtime || 0,
+        thumbUrl: it.id != null ? `/api/phone/gallery/thumb?id=${encodeURIComponent(it.id)}` : `/api/phone/file/stream?path=${encodeURIComponent(p)}`,
+        streamUrl: `/api/phone/file/stream?path=${encodeURIComponent(p)}`,
+        downloadUrl: `/api/phone/file/stream?path=${encodeURIComponent(p)}&download=1`,
+      };
     }
 
-    function cancelUploadTask(task) {
-      if (task.status === 'queued') {
-        task.status = 'canceled';
-        task.bar.className = 'progress-bar canceled';
-        task.badge.textContent = '已取消';
-        task.badge.className = 'badge muted';
-        task.speedEl.textContent = '';
-        task.sub.textContent = `${formatBytes(task.file.size)} · 已取消`;
-        task.cancelBtn.style.display = 'none';
-        updateQueueHeader();
-        return;
+    async function loadGallery(reset = true) {
+      const grid = $('galleryGrid');
+      const status = $('galleryStatus');
+      if (reset) {
+        galleryItems = [];
+        galleryTotal = 0;
+        gallerySelected.clear();
+        updateBatchDock();
+        grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><span class="spinner"></span><span>正在加载手机相册...</span></div>';
+        status.textContent = '';
+        $('galleryLoadMoreWrap').style.display = 'none';
       }
-      if (task.status === 'uploading' && task.xhr) {
-        task.status = 'canceled';
-        task.xhr.abort();
-      }
-    }
 
-    function startUploadTask(task) {
-      task.status = 'uploading';
-      activeUploadCount += 1;
-      task.sub.textContent = `${formatBytes(task.file.size)} · 正在发给手机...`;
-      task.badge.textContent = '0%';
-      task.badge.className = 'badge';
-
-      const xhr = new XMLHttpRequest();
-      task.xhr = xhr;
-      let lastTime = performance.now();
-      let lastLoaded = 0;
-      let smoothBps = 0;
-
-      const finishTask = () => {
-        if (task.settled) return;
-        task.settled = true;
-        task.xhr = null;
-        task.cancelBtn.style.display = 'none';
-        task.speedEl.textContent = '';
-        activeUploadCount = Math.max(0, activeUploadCount - 1);
-        pumpUploadQueue();
-      };
-
-      xhr.open('POST', '/api/send-file');
-      xhr.setRequestHeader('X-File-Name', encodeURIComponent(task.file.name));
-      xhr.upload.onprogress = (ev) => {
-        if (task.status !== 'uploading') return;
-        if (ev.lengthComputable && ev.total > 0) {
-          const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
-          task.bar.style.width = pct + '%';
-          task.badge.textContent = pct + '%';
-        }
-        const now = performance.now();
-        const dt = (now - lastTime) / 1000;
-        if (dt >= 0.15 && ev.loaded >= lastLoaded) {
-          const instBps = (ev.loaded - lastLoaded) / dt;
-          smoothBps = smoothBps > 0 ? smoothBps * 0.65 + instBps * 0.35 : instBps;
-          lastTime = now;
-          lastLoaded = ev.loaded;
-          const spd = formatSpeed(smoothBps);
-          if (spd) task.speedEl.textContent = spd;
-        }
-      };
-
-      xhr.onload = () => {
-        if (task.status === 'canceled') {
-          finishTask();
+      try {
+        const offset = reset ? 0 : galleryItems.length;
+        const res = await apiJson(`/api/phone/gallery?filter=${encodeURIComponent(galleryFilter)}&offset=${offset}&limit=60`);
+        if (!res.ok) {
+          grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-phone"/></svg><span>${escapeHtml(res.error || '无法连接手机相册，请确认手机端「轻传」已在线')}</span></div>`;
           return;
         }
-        try {
-          const res = JSON.parse(xhr.responseText || '{}');
-          if (xhr.status === 200 && res.ok) {
-            task.status = 'done';
-            task.bar.style.width = '100%';
-            task.bar.className = 'progress-bar ok';
-            task.badge.textContent = '完成';
-            task.badge.className = 'badge ok';
-            task.sub.textContent = `${formatBytes(task.file.size)} · 已无损存入${res.locationLabel || '手机'}`;
-          } else {
-            task.status = 'error';
-            task.bar.className = 'progress-bar err';
-            task.badge.textContent = '失败';
-            task.badge.className = 'badge err';
-            task.sub.textContent = res.error || '发送失败';
-          }
-        } catch {
-          task.status = 'error';
-          task.bar.className = 'progress-bar err';
-          task.badge.textContent = '失败';
-          task.badge.className = 'badge err';
-          task.sub.textContent = '发送失败';
-        }
-        finishTask();
-      };
-
-      xhr.onerror = () => {
-        if (task.status !== 'canceled') {
-          task.status = 'error';
-          task.bar.className = 'progress-bar err';
-          task.badge.textContent = '失败';
-          task.badge.className = 'badge err';
-          task.sub.textContent = '网络或连接中断';
-        }
-        finishTask();
-      };
-
-      xhr.onabort = () => {
-        task.status = 'canceled';
-        task.bar.className = 'progress-bar canceled';
-        task.badge.textContent = '已取消';
-        task.badge.className = 'badge muted';
-        task.sub.textContent = `${formatBytes(task.file.size)} · 已取消`;
-        finishTask();
-      };
-
-      xhr.send(task.file);
+        galleryLoadedOnce = true;
+        const batch = (res.items || res.files || []).map(normalizeGalleryItem);
+        galleryItems = reset ? batch : galleryItems.concat(batch);
+        galleryTotal = Number(res.total ?? galleryItems.length);
+        renderGallery();
+      } catch (err) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><span>加载相册失败：${escapeHtml(err.message)}</span></div>`;
+      }
     }
 
-    function sendFiles(inputList) {
-      const items = Array.from(inputList || [])
-        .map((x) => (x instanceof File ? { file: x, displayName: x.name } : x))
-        .filter((x) => x && x.file instanceof File);
-      if (!items.length) return;
-      const queue = $('uploadQueue');
+    function renderGallery() {
+      const grid = $('galleryGrid');
+      grid.classList.toggle('select-mode', gallerySelectMode);
+      $('galleryStatus').textContent = galleryTotal > 0 ? `共 ${galleryTotal} 项 · 已加载 ${galleryItems.length} 项` : '';
 
-      items.forEach(({ file, displayName }) => {
-        const row = document.createElement('div');
-        row.className = 'upload-row';
-        row.innerHTML = `
-          <div class="upload-meta">
-            <div class="upload-name" title="${escapeHtml(displayName)}">${escapeHtml(displayName)}</div>
-            <div class="upload-sub">${formatBytes(file.size)} · 排队等待中...</div>
-            <div class="progress-row">
-              <div class="progress-track"><div class="progress-bar"></div></div>
-              <span class="upload-speed"></span>
-            </div>
-          </div>
-          <div class="upload-right">
-            <div class="badge muted">排队</div>
-            <button class="btn-mini danger" type="button" title="取消传输">
-              <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-x"/></svg>
-              <span>取消</span>
-            </button>
+      if (!galleryItems.length) {
+        grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-image"/></svg><span>当前分类下暂无照片或视频</span></div>';
+        $('galleryLoadMoreWrap').style.display = 'none';
+        return;
+      }
+
+      grid.innerHTML = galleryItems.map((item, idx) => {
+        const sel = gallerySelected.has(item.path);
+        const vidBadge = item.kind === 'video'
+          ? `<div class="g-video-badge"><svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-play"/></svg><span>${formatDuration(item.duration) || '视频'}</span></div>`
+          : '';
+        return `
+          <div class="g-cell ${sel ? 'selected' : ''}" data-gidx="${idx}" title="${escapeHtml(item.name)}">
+            <img src="${escapeHtml(item.thumbUrl)}" alt="" loading="lazy" />
+            <div class="g-check">${sel ? '<svg class="svg-icon xs" viewBox="0 0 24 24"><use href="#ic-check"/></svg>' : ''}</div>
+            ${vidBadge}
           </div>
         `;
-        queue.prepend(row);
+      }).join('');
 
-        const task = {
-          file,
-          displayName,
-          status: 'queued',
-          settled: false,
-          xhr: null,
-          row,
-          bar: row.querySelector('.progress-bar'),
-          sub: row.querySelector('.upload-sub'),
-          speedEl: row.querySelector('.upload-speed'),
-          badge: row.querySelector('.badge'),
-          cancelBtn: row.querySelector('.btn-mini.danger'),
-        };
-        task.cancelBtn.addEventListener('click', () => cancelUploadTask(task));
-        uploadTasks.push(task);
-      });
-
-      queueCollapsed = false;
-      pumpUploadQueue();
+      $('galleryLoadMoreWrap').style.display = galleryItems.length < galleryTotal ? 'flex' : 'none';
     }
 
-    async function collectEntryFiles(entry, prefix = '') {
-      if (!entry) return [];
-      if (entry.isFile) {
-        return await new Promise((resolve) => {
-          entry.file(
-            (file) => resolve([{ file, displayName: prefix ? `${prefix}/${file.name}` : file.name }]),
-            () => resolve([]),
-          );
-        });
+    $('galleryFilters').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-filter]');
+      if (!btn) return;
+      galleryFilter = btn.dataset.filter;
+      $('galleryFilters').querySelectorAll('.pill-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      loadGallery(true);
+    });
+
+    $('btnGalleryRefresh').addEventListener('click', () => loadGallery(true));
+    $('btnGalleryMore').addEventListener('click', () => loadGallery(false));
+
+    $('btnGallerySelect').addEventListener('click', () => {
+      gallerySelectMode = !gallerySelectMode;
+      if (!gallerySelectMode) gallerySelected.clear();
+      $('btnGallerySelect').classList.toggle('btn-primary', gallerySelectMode);
+      $('btnGallerySelect').textContent = gallerySelectMode ? '退出多选' : '多选';
+      renderGallery();
+      updateBatchDock();
+    });
+
+    $('galleryGrid').addEventListener('click', (e) => {
+      const cell = e.target.closest('[data-gidx]');
+      if (!cell) return;
+      const idx = Number(cell.dataset.gidx);
+      const item = galleryItems[idx];
+      if (!item) return;
+
+      if (gallerySelectMode) {
+        if (gallerySelected.has(item.path)) gallerySelected.delete(item.path);
+        else gallerySelected.add(item.path);
+        cell.classList.toggle('selected', gallerySelected.has(item.path));
+        cell.querySelector('.g-check').innerHTML = gallerySelected.has(item.path)
+          ? '<svg class="svg-icon xs" viewBox="0 0 24 24"><use href="#ic-check"/></svg>' : '';
+        updateBatchDock();
+      } else {
+        openLightbox(galleryItems.map((g) => ({
+          source: 'phone',
+          kind: g.kind,
+          name: g.name,
+          path: g.path,
+          size: g.size,
+          url: g.streamUrl,
+          downloadUrl: g.downloadUrl,
+        })), idx);
       }
-      if (entry.isDirectory) {
-        const reader = entry.createReader();
-        const children = [];
-        while (true) {
-          const batch = await new Promise((resolve) => {
-            reader.readEntries((res) => resolve(res || []), () => resolve([]));
-          });
-          if (!batch.length) break;
-          children.push(...batch);
-        }
-        const nextPrefix = prefix ? `${prefix}/${entry.name}` : entry.name;
-        const out = [];
-        for (const child of children) {
-          const sub = await collectEntryFiles(child, nextPrefix);
-          out.push(...sub);
-        }
-        return out;
-      }
-      return [];
+    });
+
+    /* ================================================================
+     * 8. Tab 3: Phone File Manager (/sdcard)
+     * ================================================================ */
+    let fsCurrentPath = '/sdcard';
+    let fsItems = [];
+    let fsLoadedOnce = false;
+    let fsSelectMode = false;
+    const fsSelected = new Set();
+
+    function getFsIconSpec(item) {
+      if (item.isDir || item.type === 'dir') return { cls: 'folder', icon: '#ic-folder' };
+      const ext = (item.name.split('.').pop() || '').toLowerCase();
+      if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'bmp'].includes(ext)) return { cls: 'image', icon: '#ic-image', kind: 'image' };
+      if (['mp4', 'mov', 'mkv', 'avi', 'webm', '3gp'].includes(ext)) return { cls: 'video', icon: '#ic-play', kind: 'video' };
+      if (ext === 'apk') return { cls: 'apk', icon: '#ic-pkg', kind: 'file' };
+      if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) return { cls: 'file', icon: '#ic-archive', kind: 'file' };
+      return { cls: 'file', icon: '#ic-file', kind: 'file' };
     }
 
-    const dropzone = $('dropzone');
-    dropzone.addEventListener('click', () => $('fileInput').click());
-    $('fileInput').addEventListener('change', (e) => {
-      sendFiles(e.target.files);
-      e.target.value = '';
-    });
-    ['dragenter', 'dragover'].forEach((ev) => {
-      dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
-    });
-    ['dragleave', 'drop'].forEach((ev) => {
-      dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove('dragover'); });
-    });
-    dropzone.addEventListener('drop', async (e) => {
-      e.preventDefault();
-      const dtItems = e.dataTransfer?.items;
-      if (dtItems && dtItems.length) {
-        const entries = [];
-        let hasDir = false;
-        for (let i = 0; i < dtItems.length; i += 1) {
-          const item = dtItems[i];
-          if (item.kind !== 'file') continue;
-          const entry = typeof item.webkitGetAsEntry === 'function' ? item.webkitGetAsEntry() : null;
-          if (entry) {
-            if (entry.isDirectory) hasDir = true;
-            entries.push(entry);
-          }
-        }
-        if (entries.length > 0) {
-          const collected = [];
-          for (const entry of entries) {
-            const list = await collectEntryFiles(entry);
-            collected.push(...list);
-          }
-          if (collected.length > 0) {
-            if (hasDir) showToast(`已扫描文件夹，共 ${collected.length} 个文件加入队列`);
-            sendFiles(collected);
-          } else {
-            showToast('拖入的文件夹中没有可发送的文件');
-          }
+    function renderBreadcrumbs(curPath) {
+      const parts = curPath.split('/').filter(Boolean);
+      const bar = $('fsBreadcrumbs');
+      let acc = '';
+      const html = parts.map((seg, i) => {
+        acc += '/' + seg;
+        const isLast = i === parts.length - 1;
+        const label = (i === 0 && seg === 'sdcard') ? '手机存储' : seg;
+        return `${i > 0 ? '<span class="crumb-sep">/</span>' : ''}<button class="crumb-btn ${isLast ? 'current' : ''}" data-crumb="${escapeHtml(acc)}" type="button">${escapeHtml(label)}</button>`;
+      }).join('');
+      bar.innerHTML = html || '<button class="crumb-btn current" data-crumb="/sdcard" type="button">手机存储</button>';
+    }
+
+    async function loadFsDir(dirPath, query = '') {
+      fsCurrentPath = dirPath || '/sdcard';
+      fsSelected.clear();
+      updateBatchDock();
+      renderBreadcrumbs(fsCurrentPath);
+      const box = $('fsList');
+      box.innerHTML = '<div class="empty-state"><span class="spinner"></span><span>正在读取手机目录...</span></div>';
+
+      try {
+        const qs = new URLSearchParams({ path: fsCurrentPath });
+        if (query) qs.set('q', query);
+        const res = await apiJson(`/api/phone/fs/list?${qs.toString()}`);
+        if (!res.ok) {
+          box.innerHTML = `<div class="empty-state"><svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-folder"/></svg><span>${escapeHtml(res.error || '无法读取手机目录，请确认手机端「轻传」已在线')}</span></div>`;
           return;
         }
+        fsLoadedOnce = true;
+        if (res.hasAllFilesPerm === false) $('fsPermNotice').style.display = 'flex';
+        fsItems = (res.items || []).map((it) => ({
+          name: it.name || (it.path || '').split('/').pop() || '未命名',
+          path: it.path || `${fsCurrentPath.replace(/\/$/, '')}/${it.name}`,
+          isDir: Boolean(it.isDir || it.type === 'dir'),
+          size: Number(it.size || 0),
+          mtime: it.mtime || it.lastModified || 0,
+        }));
+        renderFsList();
+      } catch (err) {
+        box.innerHTML = `<div class="empty-state"><span>读取失败：${escapeHtml(err.message)}</span></div>`;
       }
-      sendFiles(e.dataTransfer?.files);
-    });
-
-    function buildScreenshotName(index = 0) {
-      const d = new Date();
-      const pad = (n) => String(n).padStart(2, '0');
-      const ts = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
-      return index > 0 ? `screenshot_${ts}_${index}.png` : `screenshot_${ts}.png`;
     }
 
-    async function toLosslessPngBlob(blob) {
-      if (blob.type === 'image/png') return blob;
-      try {
-        const bmp = await createImageBitmap(blob);
-        const canvas = document.createElement('canvas');
-        canvas.width = bmp.width;
-        canvas.height = bmp.height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(bmp, 0, 0);
-        bmp.close();
-        const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-        if (pngBlob) return pngBlob;
-      } catch {}
-      return blob;
-    }
-
-    window.addEventListener('paste', async (e) => {
-      const cd = e.clipboardData;
-      if (!cd || !cd.items) return;
-      const items = Array.from(cd.items);
-      const imgItems = items.filter((it) => it.kind === 'file' && it.type && it.type.startsWith('image/'));
-      if (!imgItems.length) return;
-
-      const activeTag = document.activeElement?.tagName;
-      const inEditable = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || document.activeElement?.isContentEditable;
-      const plainText = cd.getData('text/plain');
-      if (inEditable && plainText && plainText.trim()) {
+    function renderFsList() {
+      const box = $('fsList');
+      box.classList.toggle('select-mode', fsSelectMode);
+      if (!fsItems.length) {
+        box.innerHTML = '<div class="empty-state"><svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-folder"/></svg><span>当前目录为空</span></div>';
         return;
       }
 
-      e.preventDefault();
-      const rawBlobs = imgItems.map((it) => it.getAsFile()).filter(Boolean);
-      if (!rawBlobs.length) return;
+      box.innerHTML = fsItems.map((it, idx) => {
+        const spec = getFsIconSpec(it);
+        const sel = fsSelected.has(it.path);
+        const meta = it.isDir
+          ? `文件夹${it.mtime ? ' · ' + formatDate(it.mtime) : ''}`
+          : `${formatBytes(it.size)}${it.mtime ? ' · ' + formatDate(it.mtime) : ''}`;
+        return `
+          <div class="fs-row ${sel ? 'selected' : ''}" data-fsidx="${idx}">
+            <div class="fs-check">${sel ? '<svg class="svg-icon xs" viewBox="0 0 24 24"><use href="#ic-check"/></svg>' : ''}</div>
+            <div class="fs-icon ${spec.cls}">
+              <svg class="svg-icon" viewBox="0 0 24 24"><use href="${spec.icon}"/></svg>
+            </div>
+            <div class="fs-main">
+              <div class="fs-name">${escapeHtml(it.name)}</div>
+              <div class="fs-meta">${escapeHtml(meta)}</div>
+            </div>
+            <div class="fs-actions">
+              ${!it.isDir ? `<button class="btn-mini soft" data-fs-dl="${idx}" type="button">下载</button>` : ''}
+              <button class="btn-mini danger" data-fs-del="${idx}" type="button">删除</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
 
-      const filesToSend = [];
-      for (let i = 0; i < rawBlobs.length; i += 1) {
-        const pngBlob = await toLosslessPngBlob(rawBlobs[i]);
-        const name = buildScreenshotName(rawBlobs.length > 1 ? i + 1 : 0);
-        filesToSend.push(new File([pngBlob], name, { type: 'image/png' }));
-      }
-      if (filesToSend.length > 0) {
-        showToast(`已粘贴截图，正在无损发往手机...`);
-        sendFiles(filesToSend);
+    $('fsBreadcrumbs').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-crumb]');
+      if (!btn) return;
+      $('fsSearchInput').value = '';
+      loadFsDir(btn.dataset.crumb);
+    });
+
+    let fsSearchTimer = null;
+    $('fsSearchInput').addEventListener('input', () => {
+      clearTimeout(fsSearchTimer);
+      fsSearchTimer = setTimeout(() => {
+        loadFsDir(fsCurrentPath, $('fsSearchInput').value.trim());
+      }, 320);
+    });
+
+    $('btnFsRefresh').addEventListener('click', () => loadFsDir(fsCurrentPath, $('fsSearchInput').value.trim()));
+
+    $('btnFsSelect').addEventListener('click', () => {
+      fsSelectMode = !fsSelectMode;
+      if (!fsSelectMode) fsSelected.clear();
+      $('btnFsSelect').classList.toggle('btn-primary', fsSelectMode);
+      $('btnFsSelect').textContent = fsSelectMode ? '退出多选' : '多选';
+      renderFsList();
+      updateBatchDock();
+    });
+
+    $('btnFsUpload').addEventListener('click', () => $('fsUploadInput').click());
+    $('fsUploadInput').addEventListener('change', (e) => {
+      const files = e.target.files;
+      if (!files?.length) return;
+      const target = fsCurrentPath;
+      enqueueFiles(files, {
+        targetDir: target,
+        onDone: () => { if (activeTab === 'files' && fsCurrentPath === target) loadFsDir(target); },
+      });
+      showToast(`已加入上传队列，目标目录：${target}`);
+      switchTab('transfer');
+      e.target.value = '';
+    });
+
+    $('btnFsMkdir').addEventListener('click', async () => {
+      const name = await showPrompt('新建文件夹', '输入文件夹名称');
+      if (!name) return;
+      const fullPath = `${fsCurrentPath.replace(/\/$/, '')}/${name}`;
+      const res = await apiJson('/api/phone/fs/mkdir', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: fullPath }),
+      });
+      if (res.ok) {
+        showToast('文件夹已创建');
+        loadFsDir(fsCurrentPath);
+      } else {
+        showToast(res.error || '创建失败');
       }
     });
 
+    $('fsList').addEventListener('click', async (e) => {
+      const dlBtn = e.target.closest('[data-fs-dl]');
+      if (dlBtn) {
+        e.stopPropagation();
+        const item = fsItems[Number(dlBtn.dataset.fsDl)];
+        if (item) triggerDownload(`/api/phone/file/stream?path=${encodeURIComponent(item.path)}&download=1`, item.name);
+        return;
+      }
+      const delBtn = e.target.closest('[data-fs-del]');
+      if (delBtn) {
+        e.stopPropagation();
+        const item = fsItems[Number(delBtn.dataset.fsDel)];
+        if (!item) return;
+        const ok = await showConfirm('删除手机文件', `确定永久删除「${item.name}」吗？此操作无法撤销。`, '确认删除', true);
+        if (!ok) return;
+        const res = await apiJson('/api/phone/fs/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paths: [item.path] }),
+        });
+        if (res.ok) {
+          showToast('已删除');
+          loadFsDir(fsCurrentPath, $('fsSearchInput').value.trim());
+        } else {
+          showToast(res.error || '删除失败');
+        }
+        return;
+      }
+
+      const row = e.target.closest('[data-fsidx]');
+      if (!row) return;
+      const idx = Number(row.dataset.fsidx);
+      const item = fsItems[idx];
+      if (!item) return;
+
+      if (fsSelectMode) {
+        if (fsSelected.has(item.path)) fsSelected.delete(item.path);
+        else fsSelected.add(item.path);
+        row.classList.toggle('selected', fsSelected.has(item.path));
+        row.querySelector('.fs-check').innerHTML = fsSelected.has(item.path)
+          ? '<svg class="svg-icon xs" viewBox="0 0 24 24"><use href="#ic-check"/></svg>' : '';
+        updateBatchDock();
+        return;
+      }
+
+      if (item.isDir) {
+        $('fsSearchInput').value = '';
+        loadFsDir(item.path);
+      } else {
+        const spec = getFsIconSpec(item);
+        if (spec.kind === 'image' || spec.kind === 'video') {
+          openLightbox([{
+            source: 'phone',
+            kind: spec.kind,
+            name: item.name,
+            path: item.path,
+            size: item.size,
+            url: `/api/phone/file/stream?path=${encodeURIComponent(item.path)}`,
+            downloadUrl: `/api/phone/file/stream?path=${encodeURIComponent(item.path)}&download=1`,
+          }], 0);
+        } else {
+          triggerDownload(`/api/phone/file/stream?path=${encodeURIComponent(item.path)}&download=1`, item.name);
+        }
+      }
+    });
+
+    /* ================================================================
+     * 9. Multi-Select Floating Batch Dock (Gallery & Files)
+     * ================================================================ */
+    function getActiveSelectContext() {
+      if (activeTab === 'gallery' && gallerySelectMode) {
+        return { mode: 'gallery', set: gallerySelected, allPaths: galleryItems.map((x) => x.path) };
+      }
+      if (activeTab === 'files' && fsSelectMode) {
+        return { mode: 'files', set: fsSelected, allPaths: fsItems.map((x) => x.path) };
+      }
+      return null;
+    }
+
+    function updateBatchDock() {
+      const ctx = getActiveSelectContext();
+      const dock = $('batchDock');
+      if (!ctx) {
+        dock.classList.remove('open');
+        return;
+      }
+      dock.classList.add('open');
+      $('batchCount').textContent = `已选 ${ctx.set.size} 项`;
+      $('btnBatchAll').textContent = (ctx.allPaths.length > 0 && ctx.set.size === ctx.allPaths.length) ? '取消全选' : '全选';
+      $('btnBatchDownload').disabled = ctx.set.size === 0;
+      $('btnBatchZip').disabled = ctx.set.size === 0;
+      $('btnBatchDelete').disabled = ctx.set.size === 0;
+    }
+
+    function exitAllSelectModes() {
+      gallerySelectMode = false;
+      fsSelectMode = false;
+      gallerySelected.clear();
+      fsSelected.clear();
+      $('btnGallerySelect').classList.remove('btn-primary');
+      $('btnGallerySelect').textContent = '多选';
+      $('btnFsSelect').classList.remove('btn-primary');
+      $('btnFsSelect').textContent = '多选';
+      $('galleryGrid').classList.remove('select-mode');
+      $('fsList').classList.remove('select-mode');
+      updateBatchDock();
+    }
+
+    function triggerDownload(url, filename) {
+      const a = document.createElement('a');
+      a.href = url;
+      if (filename) a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    async function downloadZip(paths, zipName = 'litedrop-files.zip') {
+      showToast(`正在打包 ${paths.length} 项为 ZIP...`);
+      try {
+        const res = await fetch('/api/phone/fs/zip', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paths }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          showToast(err.error || '打包 ZIP 失败');
+          return;
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        triggerDownload(url, zipName);
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        showToast('ZIP 打包完成，已开始下载');
+      } catch (err) {
+        showToast('打包失败：' + err.message);
+      }
+    }
+
+    $('btnBatchAll').addEventListener('click', () => {
+      const ctx = getActiveSelectContext();
+      if (!ctx) return;
+      if (ctx.set.size === ctx.allPaths.length) {
+        ctx.set.clear();
+      } else {
+        ctx.allPaths.forEach((p) => ctx.set.add(p));
+      }
+      if (ctx.mode === 'gallery') renderGallery(); else renderFsList();
+      updateBatchDock();
+    });
+
+    $('btnBatchDownload').addEventListener('click', () => {
+      const ctx = getActiveSelectContext();
+      if (!ctx || ctx.set.size === 0) return;
+      const paths = Array.from(ctx.set);
+      if (paths.length > 5) {
+        showToast(`正在依次下载 ${paths.length} 个文件（多文件推荐使用打包 ZIP）`);
+      }
+      paths.forEach((p, idx) => {
+        setTimeout(() => {
+          const name = p.split('/').pop() || 'file';
+          triggerDownload(`/api/phone/file/stream?path=${encodeURIComponent(p)}&download=1`, name);
+        }, idx * 250);
+      });
+    });
+
+    $('btnBatchZip').addEventListener('click', () => {
+      const ctx = getActiveSelectContext();
+      if (!ctx || ctx.set.size === 0) return;
+      downloadZip(Array.from(ctx.set), ctx.mode === 'gallery' ? 'litedrop-gallery.zip' : 'litedrop-files.zip');
+    });
+
+    $('btnBatchDelete').addEventListener('click', async () => {
+      const ctx = getActiveSelectContext();
+      if (!ctx || ctx.set.size === 0) return;
+      const paths = Array.from(ctx.set);
+      const ok = await showConfirm('批量删除手机文件', `确定永久删除选中的 ${paths.length} 项吗？此操作无法撤销。`, '确认删除', true);
+      if (!ok) return;
+      const res = await apiJson('/api/phone/fs/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paths }),
+      });
+      if (res.ok) {
+        showToast(`已删除 ${paths.length} 项`);
+        ctx.set.clear();
+        if (ctx.mode === 'gallery') loadGallery(true); else loadFsDir(fsCurrentPath, $('fsSearchInput').value.trim());
+      } else {
+        showToast(res.error || '删除失败');
+      }
+    });
+
+    $('btnBatchClose').addEventListener('click', () => {
+      const mode = activeTab;
+      exitAllSelectModes();
+      if (mode === 'gallery') renderGallery(); else if (mode === 'files') renderFsList();
+    });
+
+    /* ================================================================
+     * 10. Upgraded Lightbox + Copy Original + Offline OCR
+     * ================================================================ */
+    let lbList = [];
+    let lbIdx = 0;
+
+    function openLightbox(list, index = 0) {
+      lbList = list;
+      lbIdx = index;
+      renderLightbox();
+      $('lightbox').classList.add('open');
+    }
+
+    function closeLightbox() {
+      $('lightbox').classList.remove('open');
+      $('lbImg').src = '';
+      $('lbVideo').pause();
+      $('lbVideo').removeAttribute('src');
+      $('lbVideo').load();
+    }
+
+    function renderLightbox() {
+      const item = lbList[lbIdx];
+      if (!item) return closeLightbox();
+
+      $('lbTitle').textContent = item.name || '预览';
+      $('lbSub').textContent = [
+        lbList.length > 1 ? `${lbIdx + 1} / ${lbList.length}` : '',
+        item.size ? formatBytes(item.size) : '',
+      ].filter(Boolean).join(' · ');
+
+      $('lbPrev').style.display = lbList.length > 1 && lbIdx > 0 ? 'flex' : 'none';
+      $('lbNext').style.display = lbList.length > 1 && lbIdx < lbList.length - 1 ? 'flex' : 'none';
+
+      const img = $('lbImg');
+      const vid = $('lbVideo');
+      if (item.kind === 'video') {
+        img.style.display = 'none';
+        img.src = '';
+        vid.style.display = 'block';
+        vid.src = item.url;
+        $('lbCopyImg').style.display = 'none';
+        $('lbOcr').style.display = 'none';
+      } else {
+        vid.pause();
+        vid.style.display = 'none';
+        vid.removeAttribute('src');
+        img.style.display = 'block';
+        img.src = item.url;
+        $('lbCopyImg').style.display = '';
+        $('lbOcr').style.display = '';
+      }
+
+      $('lbDelete').style.display = item.source === 'phone' ? '' : 'none';
+    }
+
+    $('lbClose').addEventListener('click', closeLightbox);
+    $('lbPrev').addEventListener('click', () => { if (lbIdx > 0) { lbIdx--; renderLightbox(); } });
+    $('lbNext').addEventListener('click', () => { if (lbIdx < lbList.length - 1) { lbIdx++; renderLightbox(); } });
+    $('lightbox').addEventListener('click', (e) => { if (e.target === $('lightbox') || e.target === $('lbStage')) closeLightbox(); });
+
+    window.addEventListener('keydown', (e) => {
+      if (!$('lightbox').classList.contains('open')) return;
+      if (e.key === 'Escape') closeLightbox();
+      if (e.key === 'ArrowLeft' && lbIdx > 0) { lbIdx--; renderLightbox(); }
+      if (e.key === 'ArrowRight' && lbIdx < lbList.length - 1) { lbIdx++; renderLightbox(); }
+    });
+
+    $('lbCopyImg').addEventListener('click', async () => {
+      const item = lbList[lbIdx];
+      if (!item) return;
+      try {
+        showToast('正在复制原图到剪贴板...');
+        const res = await fetch(item.url);
+        const rawBlob = await res.blob();
+        const pngBlob = await toLosslessPngBlob(rawBlob);
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+        showToast('原图已复制到剪贴板');
+      } catch (err) {
+        showToast('复制原图失败：' + (err.message || '浏览器权限受限'));
+      }
+    });
+
+    $('lbDownload').addEventListener('click', () => {
+      const item = lbList[lbIdx];
+      if (item) triggerDownload(item.downloadUrl || item.url, item.name);
+    });
+
+    $('lbOcr').addEventListener('click', async () => {
+      const item = lbList[lbIdx];
+      if (!item) return;
+      $('ocrLoading').style.display = 'flex';
+      $('ocrResultWrap').style.display = 'none';
+      $('btnOcrCopy').style.display = 'none';
+      openModal('ocrModal');
+
+      try {
+        const body = item.source === 'phone' ? { phonePath: item.path } : { path: item.localPath };
+        const res = await apiJson('/api/ocr', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        $('ocrLoading').style.display = 'none';
+        $('ocrResultWrap').style.display = 'block';
+        if (res.ok) {
+          const txt = (res.text || '').trim();
+          $('ocrTextArea').value = txt || '未识别到文字内容';
+          $('ocrMeta').textContent = txt ? `共识别 ${txt.length} 个字符（100% Windows 本地离线识别）` : '';
+          $('btnOcrCopy').style.display = txt ? '' : 'none';
+        } else {
+          $('ocrTextArea').value = res.error || 'OCR 识别失败';
+          $('ocrMeta').textContent = '';
+        }
+      } catch (err) {
+        $('ocrLoading').style.display = 'none';
+        $('ocrResultWrap').style.display = 'block';
+        $('ocrTextArea').value = 'OCR 请求失败：' + err.message;
+      }
+    });
+
+    $('btnOcrCopy').addEventListener('click', () => copyText($('ocrTextArea').value, '已复制识别文字'));
+
+    $('lbDelete').addEventListener('click', async () => {
+      const item = lbList[lbIdx];
+      if (!item || item.source !== 'phone') return;
+      const ok = await showConfirm('删除手机文件', `确定永久删除「${item.name}」吗？`, '确认删除', true);
+      if (!ok) return;
+      const res = await apiJson('/api/phone/fs/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paths: [item.path] }),
+      });
+      if (res.ok) {
+        showToast('已删除');
+        lbList.splice(lbIdx, 1);
+        if (lbIdx >= lbList.length) lbIdx = lbList.length - 1;
+        if (lbList.length === 0) closeLightbox(); else renderLightbox();
+        if (activeTab === 'gallery') loadGallery(true);
+        if (activeTab === 'files') loadFsDir(fsCurrentPath, $('fsSearchInput').value.trim());
+      } else {
+        showToast(res.error || '删除失败');
+      }
+    });
+
+    /* ================================================================
+     * 11. Storage Audit Panel
+     * ================================================================ */
+    let auditData = null;
+    const auditSelected = new Set();
+
+    async function openStorageAudit() {
+      openModal('auditModal');
+      await loadStorageAudit();
+    }
+
+    async function loadStorageAudit() {
+      auditSelected.clear();
+      updateAuditFoot();
+      $('auditBody').innerHTML = '<div class="empty-state"><span class="spinner"></span><span>正在扫描手机大文件与存储分类...</span></div>';
+      try {
+        const res = await apiJson('/api/phone/storage/audit');
+        if (!res.ok) {
+          $('auditBody').innerHTML = `<div class="empty-state"><span>${escapeHtml(res.error || '无法获取手机存储体检数据')}</span></div>`;
+          return;
+        }
+        auditData = res;
+        renderStorageAudit(res);
+      } catch (err) {
+        $('auditBody').innerHTML = `<div class="empty-state"><span>体检失败：${escapeHtml(err.message)}</span></div>`;
+      }
+    }
+
+    function renderStorageAudit(d) {
+      const total = Number(d.totalBytes || 0);
+      const free = Number(d.freeBytes || 0);
+      const used = Math.max(0, total - free);
+      const cats = d.categories || {};
+
+      const catDefs = [
+        { key: 'videos', label: '视频', color: '#FF9500' },
+        { key: 'photos', label: '照片', color: '#007AFF' },
+        { key: 'screenshots', label: '截图', color: '#AF52DE' },
+        { key: 'apks', label: '安装包 APK', color: '#34C759' },
+        { key: 'downloads', label: '下载目录', color: '#5AC8FA' },
+      ];
+
+      const segsHtml = total > 0 ? catDefs.map((c) => {
+        const sz = Number(cats[c.key]?.bytes || cats[c.key]?.size || 0);
+        const pct = Math.min(100, (sz / total) * 100);
+        return pct > 0.3 ? `<div class="storage-seg" style="width:${pct.toFixed(2)}%;background:${c.color}" title="${c.label} ${formatBytes(sz)}"></div>` : '';
+      }).join('') : '';
+
+      const catCardsHtml = catDefs.map((c) => {
+        const info = cats[c.key] || {};
+        const sz = Number(info.bytes || info.size || 0);
+        const cnt = Number(info.count || 0);
+        return `
+          <div class="cat-tile">
+            <div class="cat-head"><span class="cat-dot" style="background:${c.color}"></span><span>${c.label}</span></div>
+            <div class="cat-size">${formatBytes(sz)}</div>
+            <div class="cat-cnt">${cnt} 个文件</div>
+          </div>
+        `;
+      }).join('');
+
+      const topFiles = d.topFiles || [];
+      const rowsHtml = topFiles.length ? topFiles.map((f, idx) => {
+        const name = f.name || (f.path || '').split('/').pop() || '文件';
+        const checked = auditSelected.has(f.path) ? 'checked' : '';
+        return `
+          <label class="audit-row">
+            <input type="checkbox" data-audit-path="${escapeHtml(f.path)}" ${checked} />
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${idx + 1}. ${escapeHtml(name)}</div>
+              <div class="audit-path">${escapeHtml(f.path || '')}</div>
+            </div>
+            <div style="font-weight:650;font-variant-numeric:tabular-nums;color:var(--text-2);flex-shrink:0">${formatBytes(Number(f.size || 0))}</div>
+          </label>
+        `;
+      }).join('') : '<div class="empty-state" style="padding:20px">未发现超大文件</div>';
+
+      $('auditBody').innerHTML = `
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px">
+            <span style="font-weight:600">已用 ${formatBytes(used)} / 共 ${formatBytes(total)}</span>
+            <span style="color:var(--green);font-weight:600">可用 ${formatBytes(free)}</span>
+          </div>
+          <div class="storage-bar-track">${segsHtml}</div>
+        </div>
+        <div class="storage-cats">${catCardsHtml}</div>
+        <div>
+          <div style="font-size:13.5px;font-weight:650;margin-bottom:8px">空间占用 Top ${topFiles.length} 大文件（勾选可备份或清理）</div>
+          <div id="auditList" class="audit-list">${rowsHtml}</div>
+        </div>
+      `;
+
+      const listEl = $('auditList');
+      if (listEl) {
+        listEl.addEventListener('change', (e) => {
+          const chk = e.target.closest('[data-audit-path]');
+          if (!chk) return;
+          if (chk.checked) auditSelected.add(chk.dataset.auditPath);
+          else auditSelected.delete(chk.dataset.auditPath);
+          updateAuditFoot();
+        });
+      }
+      updateAuditFoot();
+    }
+
+    function updateAuditFoot() {
+      const cnt = auditSelected.size;
+      const top = auditData?.topFiles || [];
+      let totalSelBytes = 0;
+      for (const f of top) if (auditSelected.has(f.path)) totalSelBytes += Number(f.size || 0);
+      $('auditSelText').textContent = cnt > 0 ? `已选 ${cnt} 项（${formatBytes(totalSelBytes)}）` : '已选 0 项';
+      $('btnAuditBackup').disabled = cnt === 0;
+      $('btnAuditClean').disabled = cnt === 0;
+      $('btnAuditSelectAll').textContent = (top.length > 0 && cnt === top.length) ? '取消全选' : `全选前 ${top.length || 50}`;
+    }
+
+    $('btnStorageAudit').addEventListener('click', openStorageAudit);
+    $('btnAuditRefresh').addEventListener('click', loadStorageAudit);
+
+    $('btnAuditSelectAll').addEventListener('click', () => {
+      const top = auditData?.topFiles || [];
+      if (!top.length) return;
+      if (auditSelected.size === top.length) auditSelected.clear();
+      else top.forEach((f) => auditSelected.add(f.path));
+      renderStorageAudit(auditData);
+    });
+
+    $('btnAuditBackup').addEventListener('click', async () => {
+      const paths = Array.from(auditSelected);
+      if (!paths.length) return;
+      $('btnAuditBackup').disabled = true;
+      showToast(`正在备份 ${paths.length} 个大文件到电脑...`);
+      try {
+        const res = await apiJson('/api/phone/backup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paths, targetSubdir: 'StorageBackup' }),
+        });
+        if (res.ok) {
+          showToast(`备份完成！已保存至电脑目录`);
+        } else {
+          showToast(res.error || '备份失败');
+        }
+      } finally {
+        updateAuditFoot();
+      }
+    });
+
+    $('btnAuditClean').addEventListener('click', async () => {
+      const paths = Array.from(auditSelected);
+      if (!paths.length) return;
+      const ok = await showConfirm('清理释放空间', `确定永久删除手机上选中的 ${paths.length} 个大文件吗？建议先点「一键备份到电脑」。`, '确认清理', true);
+      if (!ok) return;
+      const res = await apiJson('/api/phone/fs/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paths }),
+      });
+      if (res.ok) {
+        showToast(`已清理 ${paths.length} 个文件`);
+        await loadStorageAudit();
+        if (galleryLoadedOnce) loadGallery(true);
+      } else {
+        showToast(res.error || '清理失败');
+      }
+    });
+
+    /* ================================================================
+     * 12. Guest Quick Share Modal
+     * ================================================================ */
+    const guestSharePaths = new Set();
+
+    function renderGuestShareCandidates() {
+      const box = $('guestShareList');
+      const localFiles = (currentState?.history || []).filter((h) => h.dir === 'in' && h.localPath);
+      const allPaths = new Map();
+      localFiles.forEach((h) => allPaths.set(h.localPath, h.name || h.localPath));
+      guestSharePaths.forEach((p) => { if (!allPaths.has(p)) allPaths.set(p, p.split(/[\\/]/).pop() || p); });
+
+      if (allPaths.size === 0) {
+        box.innerHTML = '<div style="font-size:12px;color:var(--text-3);padding:8px 2px">暂无可勾选的近期文件，可在下方手动添加电脑文件路径，或仅开放访客上传</div>';
+        return;
+      }
+
+      box.innerHTML = Array.from(allPaths.entries()).map(([p, name]) => `
+        <label class="share-pick-item">
+          <input type="checkbox" data-share-path="${escapeHtml(p)}" ${guestSharePaths.has(p) ? 'checked' : ''} />
+          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${escapeHtml(p)}">${escapeHtml(name)}</span>
+        </label>
+      `).join('');
+    }
+
+    function syncGuestModalFromState(guest) {
+      const enabled = Boolean(guest?.enabled);
+      $('chkGuestEnable').checked = enabled;
+      if (enabled && guest.url) {
+        $('guestQrBox').style.display = 'flex';
+        $('guestUrlText').textContent = guest.url;
+        MiniQR.renderSvg($('guestQrCanvas'), guest.url, 188);
+      } else {
+        $('guestQrBox').style.display = 'none';
+      }
+    }
+
+    async function pushGuestToggle(enable) {
+      const res = await apiJson('/api/guest/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enable, sharePaths: Array.from(guestSharePaths) }),
+      });
+      if (res.ok) {
+        syncGuestModalFromState(res.guest || { enabled: enable, url: res.url });
+        showToast(enable ? '访客快传已开启' : '访客快传已关闭');
+      } else {
+        showToast(res.error || '操作失败');
+      }
+    }
+
+    $('btnGuest').addEventListener('click', () => {
+      renderGuestShareCandidates();
+      syncGuestModalFromState(currentState?.guest);
+      openModal('guestModal');
+    });
+
+    $('chkGuestEnable').addEventListener('change', (e) => pushGuestToggle(e.target.checked));
+
+    $('guestShareList').addEventListener('change', (e) => {
+      const chk = e.target.closest('[data-share-path]');
+      if (!chk) return;
+      if (chk.checked) guestSharePaths.add(chk.dataset.sharePath);
+      else guestSharePaths.delete(chk.dataset.sharePath);
+      if ($('chkGuestEnable').checked) pushGuestToggle(true);
+    });
+
+    $('btnAddGuestPath').addEventListener('click', () => {
+      const p = $('guestCustomPath').value.trim().replace(/^"|"$/g, '');
+      if (!p) return;
+      guestSharePaths.add(p);
+      $('guestCustomPath').value = '';
+      renderGuestShareCandidates();
+      if ($('chkGuestEnable').checked) pushGuestToggle(true);
+    });
+
+    $('btnCopyGuestUrl').addEventListener('click', () => copyText($('guestUrlText').textContent, '已复制访客链接'));
+
+    /* ================================================================
+     * 13. Pair QR & LAN Speedtest Modal
+     * ================================================================ */
+    let currentPairPayload = '';
+
+    async function openPairModal() {
+      openModal('pairModal');
+      $('pairPayloadText').textContent = '正在获取配对信息...';
+      $('pairIpGroup').innerHTML = '';
+      try {
+        const res = await apiJson('/api/pair/info');
+        if (!res.ok) {
+          $('pairPayloadText').textContent = res.error || '获取失败';
+          return;
+        }
+        currentPairPayload = res.qrPayload || '';
+        $('pairPayloadText').textContent = currentPairPayload;
+        if (currentPairPayload) MiniQR.renderSvg($('pairQrCanvas'), currentPairPayload, 188);
+
+        const ips = res.ips || [];
+        const rows = [];
+        rows.push(`<div class="info-row"><span class="info-label">局域网 IP</span><span class="info-val">${escapeHtml(ips.join(' / ') || '未检测到')}</span></div>`);
+        rows.push(`<div class="info-row"><span class="info-label">Tailscale 异地直连 IP</span><span class="info-val">${escapeHtml(res.tailscaleIp || '未开启')}</span></div>`);
+        rows.push(`<div class="info-row"><span class="info-label">接收端口</span><span class="info-val">${escapeHtml(res.port || 53318)}</span></div>`);
+        $('pairIpGroup').innerHTML = rows.join('');
+      } catch (err) {
+        $('pairPayloadText').textContent = '获取失败：' + err.message;
+      }
+    }
+
+    $('btnPair').addEventListener('click', openPairModal);
+    $('btnCopyPair').addEventListener('click', () => { if (currentPairPayload) copyText(currentPairPayload, '已复制配对口令'); });
+
+    $('btnRunSpeedtest').addEventListener('click', async () => {
+      const btn = $('btnRunSpeedtest');
+      btn.disabled = true;
+      $('speedDownVal').textContent = '...';
+      $('speedUpVal').textContent = '...';
+      $('speedStatus').textContent = '正在测试下行吞吐（16 MB）...';
+
+      try {
+        // 1. Download test
+        const t0 = performance.now();
+        const dlRes = await fetch('/api/speedtest/download?mb=16', { cache: 'no-store' });
+        if (!dlRes.ok) throw new Error('测速接口返回异常');
+        const dlBuf = await dlRes.arrayBuffer();
+        const dlSec = Math.max(0.001, (performance.now() - t0) / 1000);
+        const dlMBs = (dlBuf.byteLength / (1024 * 1024)) / dlSec;
+        $('speedDownVal').textContent = `${dlMBs.toFixed(1)} MB/s`;
+
+        // 2. Upload test
+        $('speedStatus').textContent = '正在测试上行吞吐（16 MB）...';
+        const payload = new Uint8Array(16 * 1024 * 1024);
+        const t1 = performance.now();
+        const upRes = await fetch('/api/speedtest/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: payload,
+        });
+        if (!upRes.ok) throw new Error('上行测速失败');
+        await upRes.text();
+        const upSec = Math.max(0.001, (performance.now() - t1) / 1000);
+        const upMBs = (payload.byteLength / (1024 * 1024)) / upSec;
+        $('speedUpVal').textContent = `${upMBs.toFixed(1)} MB/s`;
+        $('speedStatus').textContent = '测速完成（本地回环/通道真实吞吐）';
+      } catch (err) {
+        $('speedStatus').textContent = '测速失败：' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    /* ================================================================
+     * 14. Top Header Actions & Live SSE
+     * ================================================================ */
     $('statusPill').addEventListener('click', () => $('ipDrawer').classList.toggle('open'));
 
     $('btnScan').addEventListener('click', async () => {
@@ -1300,7 +4004,7 @@
       try {
         const res = await apiJson('/api/scan', { method: 'POST' });
         if (res.state) renderState(res.state);
-        showToast(res.ok ? `已发现手机：${res.phone.name}` : '暂未发现手机，请确认手机已打开「轻传」App');
+        showToast(res.ok ? `已发现手机：${res.phone?.model || res.phone?.name || ''}` : '暂未发现手机，请确认手机已打开「轻传」');
       } finally {
         $('btnScan').disabled = false;
       }
@@ -1314,7 +4018,7 @@
         body: JSON.stringify({ ip }),
       });
       if (res.ok) {
-        renderState(res.state);
+        if (res.state) renderState(res.state);
         $('ipDrawer').classList.remove('open');
         showToast('手机连接成功');
       } else {
@@ -1322,46 +4026,12 @@
       }
     });
 
-    $('btnPasteSend').addEventListener('click', async () => {
-      try {
-        const t = await navigator.clipboard.readText();
-        if (t) $('textInput').value = t;
-      } catch {
-        showToast('请直接按 Ctrl+V 粘贴');
-      }
-    });
-
-    $('btnSendText').addEventListener('click', async () => {
-      const text = $('textInput').value;
-      if (!text.trim()) return showToast('请先输入文字或链接');
-      $('btnSendText').disabled = true;
-      try {
-        const res = await apiJson('/api/send-text', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text }),
-        });
-        if (res.ok) {
-          $('textInput').value = '';
-          showToast('已发到手机并自动复制');
-        } else {
-          showToast(res.error || '发送失败');
-        }
-      } finally {
-        $('btnSendText').disabled = false;
-      }
-    });
-
     $('btnScrcpy').addEventListener('click', async () => {
       const res = await apiJson('/api/scrcpy', { method: 'POST' });
-      showToast(res.ok ? res.message : res.error || '投屏启动失败');
+      showToast(res.ok ? (res.message || '正在启动投屏...') : (res.error || '投屏启动失败'));
     });
 
-    $('btnOpenPicDir').addEventListener('click', () => openFolder('pictures'));
-    $('btnOpenDlDir').addEventListener('click', () => openFolder('downloads'));
-    $('btnClearHistory').addEventListener('click', () => apiJson('/api/clear-history', { method: 'POST' }));
-
-    // SSE live sync + initial fetch
+    // Initial state + SSE live updates
     apiJson('/api/state').then(renderState).catch(() => {});
     const es = new EventSource('/api/events');
     es.addEventListener('state', (ev) => {
