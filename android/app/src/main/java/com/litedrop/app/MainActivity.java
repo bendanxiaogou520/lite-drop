@@ -9,6 +9,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
@@ -57,6 +58,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
     private int safeBottomPx = 0;
     private boolean webReady = false;
     private boolean isDarkMode = false;
+    private boolean isLandscapeFullscreen = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -134,6 +136,54 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         super.onDestroy();
         // Keep LiteDropService alive in background so large uploads never drop
         LiteDropService.setUiCallback(null);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (isLandscapeFullscreen) {
+            applyLandscapeFullscreen(false);
+            if (webView != null && webReady) {
+                webView.evaluateJavascript("window.__onExitLandscapeFullscreen && window.__onExitLandscapeFullscreen()", null);
+            }
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    private void applyLandscapeFullscreen(boolean enable) {
+        isLandscapeFullscreen = enable;
+        setRequestedOrientation(enable
+                ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        Window w = getWindow();
+        if (w == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController ctrl = w.getInsetsController();
+            if (ctrl != null) {
+                if (enable) {
+                    ctrl.hide(WindowInsets.Type.systemBars());
+                    ctrl.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                } else {
+                    ctrl.show(WindowInsets.Type.systemBars());
+                }
+            }
+        } else {
+            View decor = w.getDecorView();
+            if (enable) {
+                decor.setSystemUiVisibility(
+                        View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                | View.SYSTEM_UI_FLAG_FULLSCREEN
+                                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+            } else {
+                decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+            }
+        }
+        if (!enable) {
+            applySystemBarsAppearance(isDarkMode);
+        }
     }
 
     @Override
@@ -497,6 +547,11 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
                     .putBoolean(KEY_DARK_MODE, dark)
                     .apply();
             mainHandler.post(() -> applySystemBarsAppearance(dark));
+        }
+
+        @JavascriptInterface
+        public void setLandscapeFullscreen(boolean enable) {
+            mainHandler.post(() -> applyLandscapeFullscreen(enable));
         }
 
         @JavascriptInterface

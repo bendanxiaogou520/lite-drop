@@ -1203,6 +1203,82 @@
 
     .zoom-reset-btn.show { display: inline-block; }
 
+    .fs-expand-btn {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      appearance: none;
+      border: none;
+      background: rgba(0, 0, 0, 0.62);
+      color: #FFFFFF;
+      font-size: 11.5px;
+      font-weight: 650;
+      padding: 5px 10px;
+      border-radius: 999px;
+      display: none;
+      align-items: center;
+      gap: 4px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .trackpad-surface.live-on .fs-expand-btn { display: inline-flex; }
+    body.live-fs .fs-expand-btn { display: none !important; }
+
+    .fs-toolbar {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 6px;
+      border-radius: 999px;
+      background: rgba(18, 18, 22, 0.68);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      z-index: 10;
+    }
+
+    body.live-fs .fs-toolbar { display: inline-flex; }
+
+    .fs-tool-btn {
+      appearance: none;
+      border: none;
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .fs-tool-btn.exit {
+      background: rgba(255, 59, 48, 0.85);
+    }
+
+    body.live-fs {
+      overflow: hidden;
+    }
+
+    body.live-fs #trackpadSurface {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      z-index: 9999;
+      border-radius: 0;
+      background: #000000;
+    }
+
+    body.live-fs .zoom-reset-btn {
+      top: 10px;
+      right: auto;
+      left: 112px;
+    }
+
     .tap-ripple {
       position: absolute;
       width: 26px;
@@ -1955,6 +2031,12 @@
           <canvas id="liveCanvas"></canvas>
           <div id="liveBadge" class="live-badge">连接画面中...</div>
           <button id="btnZoomReset" class="zoom-reset-btn" type="button">1.0x 复原</button>
+          <button id="btnEnterFs" class="fs-expand-btn" type="button">横屏全屏</button>
+          <div id="fsToolbar" class="fs-toolbar">
+            <button id="btnFsMode" class="fs-tool-btn" type="button">触控板</button>
+            <button id="btnFsQuality" class="fs-tool-btn" type="button">流畅</button>
+            <button id="btnExitFs" class="fs-tool-btn exit" type="button">退出横屏</button>
+          </div>
           <div id="tapRipple" class="tap-ripple"></div>
         </div>
 
@@ -3175,26 +3257,95 @@
         $('liveBadge').textContent = '连接画面中...';
         startLiveLoop();
       } else {
+        if (isLiveFs) setLiveFullscreen(false);
         stopLiveLoop();
         $('btnZoomReset').classList.remove('show');
       }
+    });
+
+    let isLiveFs = false;
+
+    function syncFsButtons() {
+      $('btnFsMode').textContent = liveMode === 'direct' ? '指哪点哪' : '触控板';
+      $('btnFsQuality').textContent = liveQuality === 'hd' ? '高清' : '流畅';
+    }
+
+    function setLiveFullscreen(enable) {
+      isLiveFs = !!enable;
+      document.body.classList.toggle('live-fs', isLiveFs);
+      syncFsButtons();
+      try {
+        const b = window.AndroidBridge || window.LiteDropBridge;
+        if (b && typeof b.setLandscapeFullscreen === 'function') {
+          b.setLandscapeFullscreen(isLiveFs);
+        }
+      } catch (e) {}
+      viewZoom = 1;
+      viewPanX = 0;
+      viewPanY = 0;
+      setTimeout(() => drawLiveFrame(), 180);
+      setTimeout(() => drawLiveFrame(), 420);
+    }
+
+    window.__onExitLandscapeFullscreen = () => {
+      if (isLiveFs) {
+        isLiveFs = false;
+        document.body.classList.remove('live-fs');
+        viewZoom = 1;
+        viewPanX = 0;
+        viewPanY = 0;
+        setTimeout(() => drawLiveFrame(), 200);
+      }
+    };
+
+    window.addEventListener('resize', () => {
+      if (liveEnabled) setTimeout(() => drawLiveFrame(), 80);
+    });
+
+    $('btnEnterFs').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!liveEnabled) return;
+      setLiveFullscreen(true);
+    });
+
+    $('btnExitFs').addEventListener('click', (e) => {
+      e.stopPropagation();
+      setLiveFullscreen(false);
+    });
+
+    $('btnFsMode').addEventListener('click', (e) => {
+      e.stopPropagation();
+      liveMode = liveMode === 'pad' ? 'direct' : 'pad';
+      $('btnModePad').classList.toggle('active', liveMode === 'pad');
+      $('btnModeDirect').classList.toggle('active', liveMode === 'direct');
+      syncFsButtons();
+    });
+
+    $('btnFsQuality').addEventListener('click', (e) => {
+      e.stopPropagation();
+      liveQuality = liveQuality === 'smooth' ? 'hd' : 'smooth';
+      $('btnQualityToggle').textContent = liveQuality === 'hd' ? '高清' : '流畅';
+      syncFsButtons();
     });
 
     $('btnModePad').addEventListener('click', () => {
       liveMode = 'pad';
       $('btnModePad').classList.add('active');
       $('btnModeDirect').classList.remove('active');
+      syncFsButtons();
     });
 
     $('btnModeDirect').addEventListener('click', () => {
       liveMode = 'direct';
       $('btnModeDirect').classList.add('active');
       $('btnModePad').classList.remove('active');
+      syncFsButtons();
     });
 
     $('btnQualityToggle').addEventListener('click', () => {
       liveQuality = liveQuality === 'smooth' ? 'hd' : 'smooth';
       $('btnQualityToggle').textContent = liveQuality === 'hd' ? '高清' : '流畅';
+      syncFsButtons();
     });
 
     $('btnZoomReset').addEventListener('click', (e) => {
@@ -3231,7 +3382,7 @@
     const padEl = $('trackpadSurface');
 
     padEl.addEventListener('touchstart', (e) => {
-      if (e.target.closest('#btnZoomReset')) return;
+      if (e.target.closest('#btnZoomReset, #btnEnterFs, #fsToolbar')) return;
       e.preventDefault();
       scrollVel = 0;
       const touches = e.touches;
@@ -3254,7 +3405,7 @@
     }, { passive: false });
 
     padEl.addEventListener('touchmove', (e) => {
-      if (e.target.closest('#btnZoomReset')) return;
+      if (e.target.closest('#btnZoomReset, #btnEnterFs, #fsToolbar')) return;
       e.preventDefault();
       const touches = e.touches;
 
@@ -3310,7 +3461,7 @@
     }, { passive: false });
 
     padEl.addEventListener('touchend', (e) => {
-      if (e.target.closest('#btnZoomReset')) return;
+      if (e.target.closest('#btnZoomReset, #btnEnterFs, #fsToolbar')) return;
       e.preventDefault();
       if (e.touches.length > 0) return;
 

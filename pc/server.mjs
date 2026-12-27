@@ -314,6 +314,72 @@ async function getConnectedAdbSerial() {
   }
 }
 
+let lastAdbWakeAt = 0;
+let wakeInFlight = null;
+
+async function wakePhoneAppViaAdb() {
+  if (wakeInFlight) return wakeInFlight;
+  const now = Date.now();
+  if (now - lastAdbWakeAt < 6_000) return false;
+  lastAdbWakeAt = now;
+
+  wakeInFlight = (async () => {
+    try {
+      const adb = getAdbPath();
+      let serial = await getConnectedAdbSerial();
+      if (!serial) {
+        const candidates = [];
+        if (lastPhone?.ip) candidates.push(lastPhone.ip);
+        if (Array.isArray(lastPhone?.history)) {
+          for (const h of lastPhone.history) {
+            if (h && !candidates.includes(h)) candidates.push(h);
+          }
+        }
+        for (const ip of candidates.slice(0, 3)) {
+          await execCmd(adb, ['connect', `${ip}:5555`], 3_000);
+          serial = await getConnectedAdbSerial();
+          if (serial) break;
+        }
+      }
+      if (!serial) return false;
+
+      const svcRes = await execCmd(
+        adb,
+        ['-s', serial, 'shell', 'am', 'start-foreground-service', '-n', 'com.litedrop.app/.LiteDropService'],
+        4_000,
+      );
+      const out = `${svcRes.stdout} ${svcRes.stderr}`;
+      if (svcRes.code !== 0 || /Error|Exception|not allowed/i.test(out)) {
+        await execCmd(
+          adb,
+          ['-s', serial, 'shell', 'am', 'start', '-n', 'com.litedrop.app/.MainActivity'],
+          4_000,
+        );
+      }
+
+      for (let i = 0; i < 6; i++) {
+        await new Promise((r) => setTimeout(r, 450));
+        await probeKnownPhones({ includeDeep: false });
+        if (isPhoneOnline()) return true;
+      }
+      return isPhoneOnline();
+    } catch {
+      return false;
+    } finally {
+      wakeInFlight = null;
+    }
+  })();
+
+  return wakeInFlight;
+}
+
+async function ensurePhoneOnlineOrWake() {
+  if (isPhoneOnline()) return true;
+  await probeKnownPhones({ includeDeep: true });
+  if (isPhoneOnline()) return true;
+  return await wakePhoneAppViaAdb();
+}
+
 let lastBeaconKey = '';
 let beaconSyncing = false;
 
@@ -1781,7 +1847,7 @@ Write-Output ($lines -join "\`n")
 }
 
 async function downloadPhoneFileToTemp(phonePath) {
-  if (!isPhoneOnline()) await probeKnownPhones({ includeDeep: true });
+  await ensurePhoneOnlineOrWake();
   if (!isPhoneOnline()) throw new Error('手机未在线');
 
   const ext = path.extname(String(phonePath || '')) || '.jpg';
@@ -1907,7 +1973,7 @@ async function handleSpeedtestUpload(req, res, withCors) {
 // Helper: Phone HTTP Proxy (on :19876 -> activePhone :53318)
 // ============================================================
 async function proxyToPhone(req, res, phonePathAndQuery, { timeoutMs = 60_000, method = req.method } = {}) {
-  if (!isPhoneOnline()) await probeKnownPhones({ includeDeep: true });
+  await ensurePhoneOnlineOrWake();
   if (!isPhoneOnline()) {
     sendJson(res, 503, { ok: false, error: '手机上的「轻传」未在线，请先在手机打开「轻传」App。' });
     return;
@@ -2027,7 +2093,7 @@ async function phoneJsonRequest(phonePath, { method = 'GET', bodyObj = null, tim
 // Helper: Phone Backup (download selected phone paths to PC)
 // ============================================================
 async function handlePhoneBackup(body) {
-  if (!isPhoneOnline()) await probeKnownPhones({ includeDeep: true });
+  await ensurePhoneOnlineOrWake();
   if (!isPhoneOnline()) {
     return { status: 503, body: { ok: false, error: '手机未在线' } };
   }
@@ -2874,7 +2940,7 @@ const uiServer = http.createServer(async (req, res) => {
 
     // v1.1 single-shot send file to phone (with transfer progress tracking)
     if (req.method === 'POST' && pathname === '/api/send-file') {
-      if (!isPhoneOnline()) await probeKnownPhones({ includeDeep: true });
+      await ensurePhoneOnlineOrWake();
       if (!isPhoneOnline()) {
         sendJson(res, 503, { ok: false, error: '手机上的「轻传」未在线，请先在手机打开「轻传」App。' });
         return;
@@ -3011,7 +3077,7 @@ const uiServer = http.createServer(async (req, res) => {
 
     // Resumable chunked upload FROM :19876 TO phone
     if (req.method === 'POST' && pathname === '/api/upload/init') {
-      if (!isPhoneOnline()) await probeKnownPhones({ includeDeep: true });
+      await ensurePhoneOnlineOrWake();
       if (!isPhoneOnline()) {
         sendJson(res, 503, { ok: false, error: '手机上的「轻传」未在线' });
         return;
@@ -3100,7 +3166,7 @@ const uiServer = http.createServer(async (req, res) => {
 
     // Text & Link Handoff to phone (/api/send-text + /api/text)
     if (req.method === 'POST' && (pathname === '/api/send-text' || pathname === '/api/text')) {
-      if (!isPhoneOnline()) await probeKnownPhones({ includeDeep: true });
+      await ensurePhoneOnlineOrWake();
       if (!isPhoneOnline()) {
         sendJson(res, 503, { ok: false, error: '手机上的「轻传」未在线，请先在手机打开「轻传」App。' });
         return;
@@ -3192,7 +3258,7 @@ const uiServer = http.createServer(async (req, res) => {
           return;
         }
       }
-      if (!isPhoneOnline()) await probeKnownPhones({ includeDeep: true });
+      await ensurePhoneOnlineOrWake();
       if (!isPhoneOnline()) {
         sendJson(res, 503, { ok: false, error: '手机未连接 ADB 且轻传未在线' });
         return;
