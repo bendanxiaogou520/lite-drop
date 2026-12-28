@@ -1228,17 +1228,24 @@
     .fs-toolbar {
       position: absolute;
       top: 10px;
-      right: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: calc(100vw - 24px);
       display: none;
       align-items: center;
-      gap: 6px;
-      padding: 4px 6px;
+      gap: 5px;
+      padding: 5px 8px;
       border-radius: 999px;
-      background: rgba(18, 18, 22, 0.68);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      z-index: 10;
+      background: rgba(24, 24, 28, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      overflow-x: auto;
+      scrollbar-width: none;
+      z-index: 12;
     }
+
+    .fs-toolbar::-webkit-scrollbar { display: none; }
 
     body.live-fs .fs-toolbar { display: inline-flex; }
 
@@ -1249,13 +1256,136 @@
       color: #FFFFFF;
       font-size: 12px;
       font-weight: 600;
-      padding: 5px 11px;
+      height: 30px;
+      padding: 0 11px;
       border-radius: 999px;
       white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .fs-tool-btn:active {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    .fs-tool-btn.active {
+      background: rgba(0, 122, 255, 0.88);
     }
 
     .fs-tool-btn.exit {
-      background: rgba(255, 59, 48, 0.85);
+      background: rgba(255, 59, 48, 0.88);
+    }
+
+    .fs-control-panel {
+      position: absolute;
+      top: 52px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 14px;
+      border-radius: 18px;
+      background: rgba(24, 24, 28, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      min-width: 280px;
+      max-width: calc(100vw - 32px);
+      z-index: 12;
+    }
+
+    body.live-fs .fs-control-panel.open {
+      display: flex;
+    }
+
+    .fs-ctrl-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .fs-ctrl-row.two {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .fs-ctrl-btn {
+      appearance: none;
+      border: none;
+      background: rgba(255, 255, 255, 0.13);
+      color: #FFFFFF;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 11px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .fs-ctrl-btn:active {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    .fs-ctrl-btn.danger {
+      background: rgba(255, 59, 48, 0.24);
+      color: #FF6961;
+    }
+
+    .notif-setting-box {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--sep);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .notif-setting-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .notif-setting-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .notif-ico {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .notif-status-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(255, 149, 0, 0.14);
+      color: var(--orange);
+    }
+
+    .notif-status-tag.ok {
+      background: rgba(52, 199, 89, 0.14);
+      color: var(--green);
     }
 
     body.live-fs {
@@ -1770,6 +1900,10 @@
       <g id="ic-monitor-off"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><line x1="4" y1="4" x2="20" y2="17"/></g>
       <g id="ic-power"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></g>
       <g id="ic-open-ext"><path d="M14 3h7v7"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></g>
+      <g id="ic-bell"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></g>
+      <g id="ic-vol-up"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="18" y1="9" x2="18" y2="15"/><line x1="15" y1="12" x2="21" y2="12"/></g>
+      <g id="ic-vol-down"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="15" y1="12" x2="21" y2="12"/></g>
+      <g id="ic-sliders"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></g>
     </defs>
   </svg>
 
@@ -1778,7 +1912,7 @@
     <div class="header-top">
       <div class="title-wrap">
         <h1 class="title">轻传</h1>
-        <span class="ver-tag">2.0</span>
+        <span class="ver-tag">2.1</span>
       </div>
       <div class="header-actions">
         <button id="btnPcPill" class="pill-btn" type="button">
@@ -1818,7 +1952,7 @@
 
       <div class="drawer-hint">手动填写电脑局域网 IP 或 Tailscale IP（100.x）：</div>
       <div class="ip-row">
-        <input id="manualIpInput" class="input-field" type="text" placeholder="如 10.196.177.184 或 100.x.y.z" />
+        <input id="manualIpInput" class="input-field" type="text" placeholder="如 192.168.1.100 或 100.x.y.z" />
         <button id="btnSaveIp" class="btn-primary" type="button">连接</button>
       </div>
 
@@ -1827,6 +1961,31 @@
         <input id="pairPayloadInput" class="input-field" type="text" placeholder="粘贴 litedrop://pair?..." />
         <button id="btnPastePair" class="btn-soft" type="button">粘贴</button>
         <button id="btnApplyPair" class="btn-primary" type="button">配对</button>
+      </div>
+
+      <div class="notif-setting-box">
+        <div class="notif-setting-top">
+          <div class="notif-setting-info">
+            <div class="notif-ico">
+              <svg class="svg-icon" style="width:17px;height:17px" viewBox="0 0 24 24"><use href="#ic-bell"/></svg>
+            </div>
+            <div style="min-width:0">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span style="font-size:13.5px;font-weight:600;color:var(--text)">通知实时镜像到电脑</span>
+                <span id="notifAuthTag" class="notif-status-tag">未授权</span>
+              </div>
+              <div style="font-size:11.5px;color:var(--text-3);margin-top:2px">智能过滤广告与常驻栏，自动提取短信验证码</div>
+            </div>
+          </div>
+          <label class="ios-switch">
+            <input id="toggleNotifMirror" type="checkbox" checked />
+            <span class="ios-slider"></span>
+          </label>
+        </div>
+        <div id="notifAuthRow" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <span style="font-size:12px;color:var(--text-2)">需在系统「通知使用权」中勾选「轻传」</span>
+          <button id="btnOpenNotifAuth" class="perm-btn" type="button">去授权</button>
+        </div>
       </div>
     </section>
 
@@ -2034,8 +2193,56 @@
           <button id="btnEnterFs" class="fs-expand-btn" type="button">横屏全屏</button>
           <div id="fsToolbar" class="fs-toolbar">
             <button id="btnFsMode" class="fs-tool-btn" type="button">触控板</button>
+            <button class="fs-tool-btn" type="button" data-fs-ctrl="ctrl_c">复制</button>
+            <button class="fs-tool-btn" type="button" data-fs-ctrl="ctrl_v">粘贴</button>
+            <button class="fs-tool-btn" type="button" data-fs-ctrl="win_d">桌面</button>
+            <button class="fs-tool-btn" type="button" data-fs-ctrl="alt_tab">切窗</button>
             <button id="btnFsQuality" class="fs-tool-btn" type="button">流畅</button>
-            <button id="btnExitFs" class="fs-tool-btn exit" type="button">退出横屏</button>
+            <button id="btnFsPanelToggle" class="fs-tool-btn" type="button">
+              <svg class="svg-icon" style="width:13px;height:13px" viewBox="0 0 24 24"><use href="#ic-sliders"/></svg>
+              <span>遥控</span>
+            </button>
+            <button id="btnExitFs" class="fs-tool-btn exit" type="button">退出</button>
+          </div>
+          <div id="fsControlPanel" class="fs-control-panel">
+            <div class="fs-ctrl-row">
+              <button class="fs-ctrl-btn" type="button" data-fs-ctrl="vol_down">
+                <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-vol-down"/></svg>
+                <span>音量-</span>
+              </button>
+              <button class="fs-ctrl-btn" type="button" data-fs-ctrl="vol_mute">
+                <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-mute"/></svg>
+                <span>静音</span>
+              </button>
+              <button class="fs-ctrl-btn" type="button" data-fs-ctrl="vol_up">
+                <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-vol-up"/></svg>
+                <span>音量+</span>
+              </button>
+            </div>
+            <div class="fs-ctrl-row">
+              <button class="fs-ctrl-btn" type="button" data-fs-ctrl="media_prev">
+                <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-prev"/></svg>
+                <span>上一曲</span>
+              </button>
+              <button class="fs-ctrl-btn" type="button" data-fs-ctrl="media_play_pause">
+                <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-playpause"/></svg>
+                <span>播放/暂停</span>
+              </button>
+              <button class="fs-ctrl-btn" type="button" data-fs-ctrl="media_next">
+                <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-next"/></svg>
+                <span>下一曲</span>
+              </button>
+            </div>
+            <div class="fs-ctrl-row two">
+              <button class="fs-ctrl-btn" type="button" data-fs-ctrl="lock">
+                <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-lock"/></svg>
+                <span>一键锁屏</span>
+              </button>
+              <button class="fs-ctrl-btn danger" type="button" data-fs-ctrl="sleep">
+                <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-moon"/></svg>
+                <span>一键休眠</span>
+              </button>
+            </div>
           </div>
           <div id="tapRipple" class="tap-ripple"></div>
         </div>
@@ -2102,6 +2309,10 @@
           <button id="btnPowerLock" class="power-btn" type="button">
             <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-lock"/></svg>
             <span>一键锁屏</span>
+          </button>
+          <button id="btnPowerSleep" class="power-btn" type="button">
+            <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-moon"/></svg>
+            <span>一键休眠</span>
           </button>
           <button id="btnPowerScreenOff" class="power-btn" type="button">
             <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-monitor-off"/></svg>
@@ -2575,6 +2786,13 @@
       $('mainPermBanner').classList.toggle('show', needPerm);
       $('drawerPermBanner').classList.toggle('show', needPerm);
 
+      const notifGranted = !!st.notifAccessGranted;
+      const notifEnabled = st.notifMirrorEnabled !== false;
+      $('toggleNotifMirror').checked = notifEnabled;
+      $('notifAuthTag').textContent = notifGranted ? '已授权' : '未授权';
+      $('notifAuthTag').classList.toggle('ok', notifGranted);
+      $('notifAuthRow').style.display = notifGranted ? 'none' : 'flex';
+
       if (Array.isArray(st.uploadTasks)) {
         uploadTasks.clear();
         for (const t of st.uploadTasks) {
@@ -2673,7 +2891,7 @@
         $('ipDrawer').classList.remove('open');
         showToast('已保存并尝试连接电脑');
       } else {
-        showToast('请输入正确的 IP，例如 10.196.177.184');
+        showToast('请输入正确的 IP，例如 192.168.1.100');
       }
     });
 
@@ -3084,6 +3302,48 @@
       }).catch(() => {});
     }
 
+    function sendRemoteControl(action) {
+      const base = getPcBaseUrl();
+      if (!base) {
+        showToast('电脑未连接');
+        return;
+      }
+      fetch(base + '/api/remote/control', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-LiteDrop-Token': getToken()
+        },
+        body: JSON.stringify({ action })
+      }).catch(() => {});
+    }
+
+    $('toggleNotifMirror').addEventListener('change', () => {
+      const on = $('toggleNotifMirror').checked;
+      const br = B();
+      if (br && typeof br.setNotifMirrorEnabled === 'function') {
+        br.setNotifMirrorEnabled(on);
+      }
+      showToast(on ? '已开启手机通知实时镜像' : '已暂停手机通知镜像');
+    });
+
+    $('btnOpenNotifAuth').addEventListener('click', () => {
+      const br = B();
+      if (br && typeof br.openNotifAccessSettings === 'function') {
+        br.openNotifAccessSettings();
+      } else {
+        showToast('请在系统设置中开启通知使用权');
+      }
+    });
+
+    window.__openRemoteView = () => {
+      switchTab('remote');
+      if (!liveEnabled) {
+        $('toggleLiveScreen').checked = true;
+        $('toggleLiveScreen').dispatchEvent(new Event('change'));
+      }
+    };
+
     // Coalesce rapid move events to 1 packet per animation frame
     let pendingDx = 0;
     let pendingDy = 0;
@@ -3208,9 +3468,9 @@
           liveTimer = setTimeout(pullNext, 1000);
           return;
         }
-        const q = liveQuality === 'hd' ? 72 : 48;
-        const sc = liveQuality === 'hd' ? 0.75 : 0.55;
-        const minInterval = liveQuality === 'hd' ? 50 : 62;
+        const q = liveQuality === 'hd' ? 78 : (liveQuality === 'eco' ? 34 : 52);
+        const sc = liveQuality === 'hd' ? 0.80 : (liveQuality === 'eco' ? 0.42 : 0.58);
+        const minInterval = liveQuality === 'hd' ? 45 : (liveQuality === 'eco' ? 110 : 60);
         const t0 = performance.now();
 
         const img = new Image();
@@ -3222,7 +3482,8 @@
           const now = performance.now();
           if (now - liveFpsTime >= 1000) {
             const fps = Math.round((liveFpsCount * 1000) / (now - liveFpsTime));
-            $('liveBadge').textContent = `${liveQuality === 'hd' ? '高清' : '流畅'} · ${fps} FPS`;
+            const qLabel = liveQuality === 'hd' ? '高清' : (liveQuality === 'eco' ? '省流量' : '流畅');
+            $('liveBadge').textContent = `${qLabel} · ${fps} FPS`;
             liveFpsCount = 0;
             liveFpsTime = now;
           }
@@ -3264,14 +3525,33 @@
     });
 
     let isLiveFs = false;
+    let fsPanelOpen = false;
+
+    function getQualityLabel(q) {
+      if (q === 'hd') return '高清';
+      if (q === 'eco') return '省流量';
+      return '流畅';
+    }
+
+    function cycleLiveQuality() {
+      if (liveQuality === 'hd') liveQuality = 'smooth';
+      else if (liveQuality === 'smooth') liveQuality = 'eco';
+      else liveQuality = 'hd';
+      $('btnQualityToggle').textContent = getQualityLabel(liveQuality);
+      syncFsButtons();
+      showToast('画质已切换为：' + getQualityLabel(liveQuality));
+    }
 
     function syncFsButtons() {
       $('btnFsMode').textContent = liveMode === 'direct' ? '指哪点哪' : '触控板';
-      $('btnFsQuality').textContent = liveQuality === 'hd' ? '高清' : '流畅';
+      $('btnFsQuality').textContent = getQualityLabel(liveQuality);
+      $('btnFsPanelToggle').classList.toggle('active', fsPanelOpen);
+      $('fsControlPanel').classList.toggle('open', isLiveFs && fsPanelOpen);
     }
 
     function setLiveFullscreen(enable) {
       isLiveFs = !!enable;
+      if (!isLiveFs) fsPanelOpen = false;
       document.body.classList.toggle('live-fs', isLiveFs);
       syncFsButtons();
       try {
@@ -3290,7 +3570,9 @@
     window.__onExitLandscapeFullscreen = () => {
       if (isLiveFs) {
         isLiveFs = false;
+        fsPanelOpen = false;
         document.body.classList.remove('live-fs');
+        syncFsButtons();
         viewZoom = 1;
         viewPanX = 0;
         viewPanY = 0;
@@ -3323,9 +3605,24 @@
 
     $('btnFsQuality').addEventListener('click', (e) => {
       e.stopPropagation();
-      liveQuality = liveQuality === 'smooth' ? 'hd' : 'smooth';
-      $('btnQualityToggle').textContent = liveQuality === 'hd' ? '高清' : '流畅';
+      cycleLiveQuality();
+    });
+
+    $('btnFsPanelToggle').addEventListener('click', (e) => {
+      e.stopPropagation();
+      fsPanelOpen = !fsPanelOpen;
       syncFsButtons();
+    });
+
+    document.querySelectorAll('[data-fs-ctrl]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const act = btn.dataset.fsCtrl;
+        if (!act) return;
+        sendRemoteControl(act);
+        if (act === 'lock') showToast('已发送锁屏指令');
+        else if (act === 'sleep') showToast('已发送休眠指令');
+      });
     });
 
     $('btnModePad').addEventListener('click', () => {
@@ -3343,9 +3640,7 @@
     });
 
     $('btnQualityToggle').addEventListener('click', () => {
-      liveQuality = liveQuality === 'smooth' ? 'hd' : 'smooth';
-      $('btnQualityToggle').textContent = liveQuality === 'hd' ? '高清' : '流畅';
-      syncFsButtons();
+      cycleLiveQuality();
     });
 
     $('btnZoomReset').addEventListener('click', (e) => {
@@ -3382,7 +3677,7 @@
     const padEl = $('trackpadSurface');
 
     padEl.addEventListener('touchstart', (e) => {
-      if (e.target.closest('#btnZoomReset, #btnEnterFs, #fsToolbar')) return;
+      if (e.target.closest('#btnZoomReset, #btnEnterFs, #fsToolbar, #fsControlPanel')) return;
       e.preventDefault();
       scrollVel = 0;
       const touches = e.touches;
@@ -3405,7 +3700,7 @@
     }, { passive: false });
 
     padEl.addEventListener('touchmove', (e) => {
-      if (e.target.closest('#btnZoomReset, #btnEnterFs, #fsToolbar')) return;
+      if (e.target.closest('#btnZoomReset, #btnEnterFs, #fsToolbar, #fsControlPanel')) return;
       e.preventDefault();
       const touches = e.touches;
 
@@ -3461,7 +3756,7 @@
     }, { passive: false });
 
     padEl.addEventListener('touchend', (e) => {
-      if (e.target.closest('#btnZoomReset, #btnEnterFs, #fsToolbar')) return;
+      if (e.target.closest('#btnZoomReset, #btnEnterFs, #fsToolbar, #fsControlPanel')) return;
       e.preventDefault();
       if (e.touches.length > 0) return;
 
@@ -3548,8 +3843,13 @@
 
     // Power & Shutdown Action Sheet
     $('btnPowerLock').addEventListener('click', () => {
-      sendRemoteHttp({ cmd: 'power', action: 'lock' });
+      sendRemoteControl('lock');
       showToast('已发送锁屏指令');
+    });
+
+    $('btnPowerSleep').addEventListener('click', () => {
+      sendRemoteControl('sleep');
+      showToast('已发送休眠指令');
     });
 
     $('btnPowerScreenOff').addEventListener('click', () => {

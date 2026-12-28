@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 const UI_HOST = '127.0.0.1';
 const UI_PORT = 19876;
 const DROP_PORT = 53318;
@@ -28,6 +28,7 @@ const LAST_PHONE_FILE = path.join(__dirname, 'last-litedrop-phone.json');
 const ADB_STATE_FILE = path.join(__dirname, 'last-phone.json');
 const BEACON_CFG_FILE = path.join(__dirname, 'beacon-config.json');
 const HISTORY_FILE = path.join(__dirname, 'history.json');
+const NOTIFY_CFG_FILE = path.join(__dirname, 'notify-config.json');
 function getGhPath() {
   const candidates = [
     'C:\\Program Files\\GitHub CLI\\gh.exe',
@@ -1785,6 +1786,23 @@ async function handleRemoteRoutes(req, res, reqUrl, withCors) {
     return true;
   }
 
+  if (req.method === 'POST' && pathname === '/api/remote/control') {
+    const body = await readJsonBody(req).catch(() => ({}));
+    const payload = Buffer.from(JSON.stringify(body), 'utf8');
+    try {
+      const result = await requestTrayBridge('/control', { method: 'POST', bodyBuf: payload, timeoutMs: 4000 });
+      if (withCors) setCorsHeaders(res);
+      res.writeHead(result.status, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Length': result.body.length,
+      });
+      res.end(result.body);
+    } catch (err) {
+      sendJson(res, 502, { ok: false, error: `电脑遥控服务未就绪：${err.message}` }, withCors);
+    }
+    return true;
+  }
+
   if (req.method === 'GET' && pathname === '/api/remote/status') {
     try {
       const result = await requestTrayBridge('/status', { timeoutMs: 3000 });
@@ -1801,6 +1819,338 @@ async function handleRemoteRoutes(req, res, reqUrl, withCors) {
   }
 
   return false;
+}
+
+// ============================================================
+// Helper: Phone Notification Mirror Config & Forwarding (v2.1)
+// ============================================================
+function loadNotifyConfig() {
+  try {
+    if (fs.existsSync(NOTIFY_CFG_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(NOTIFY_CFG_FILE, 'utf8'));
+      return {
+        muted: Boolean(parsed?.muted),
+        blacklist: Array.isArray(parsed?.blacklist) ? parsed.blacklist.filter((x) => typeof x === 'string' && x.trim()) : [],
+        recentApps: Array.isArray(parsed?.recentApps)
+          ? parsed.recentApps
+              .filter((x) => x && typeof x.pkg === 'string' && x.pkg.trim())
+              .slice(0, 30)
+          : [],
+      };
+    }
+  } catch {}
+  return { muted: false, blacklist: [], recentApps: [] };
+}
+
+let notifyConfig = loadNotifyConfig();
+
+function saveNotifyConfig() {
+  try {
+    fs.writeFileSync(NOTIFY_CFG_FILE, JSON.stringify(notifyConfig, null, 2), 'utf8');
+  } catch {}
+}
+
+function recordRecentNotifyApp(pkg, appName, ts) {
+  const cleanPkg = String(pkg || '').trim();
+  if (!cleanPkg) return;
+  const cleanName = String(appName || '').trim() || cleanPkg;
+  const stamp = Number(ts) || Date.now();
+  const next = [{ pkg: cleanPkg, appName: cleanName, lastTs: stamp }];
+  for (const item of notifyConfig.recentApps) {
+    if (item.pkg !== cleanPkg && next.length < 30) {
+      next.push(item);
+    }
+  }
+  notifyConfig.recentApps = next;
+  saveNotifyConfig();
+}
+
+async function handleNotifyRoutes(req, res, reqUrl, withCors) {
+  const pathname = reqUrl.pathname;
+
+  if (req.method === 'GET' && pathname === '/api/notify/config') {
+    sendJson(res, 200, {
+      ok: true,
+      muted: notifyConfig.muted,
+      blacklist: notifyConfig.blacklist,
+      recentApps: notifyConfig.recentApps,
+    }, withCors);
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/notify/config') {
+    const body = await readJsonBody(req).catch(() => ({}));
+    if (typeof body.muted === 'boolean') {
+      notifyConfig.muted = body.muted;
+    }
+    if (Array.isArray(body.blacklist)) {
+      notifyConfig.blacklist = Array.from(new Set(
+        body.blacklist.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()),
+      ));
+    }
+    if (typeof body.togglePkg === 'string' && body.togglePkg.trim()) {
+      const targetPkg = body.togglePkg.trim();
+      const idx = notifyConfig.blacklist.indexOf(targetPkg);
+      if (idx >= 0) {
+        notifyConfig.blacklist.splice(idx, 1);
+      } else {
+        notifyConfig.blacklist.push(targetPkg);
+      }
+      if (typeof body.appName === 'string' && body.appName.trim()) {
+        recordRecentNotifyApp(targetPkg, body.appName.trim(), Date.now());
+      }
+    }
+    saveNotifyConfig();
+    sendJson(res, 200, {
+      ok: true,
+      muted: notifyConfig.muted,
+      blacklist: notifyConfig.blacklist,
+      recentApps: notifyConfig.recentApps,
+    }, withCors);
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/notify/push') {
+    const body = await readJsonBody(req).catch(() => ({}));
+    const pkg = String(body.pkg || '').trim();
+    const appName = String(body.appName || '').trim() || pkg || '手机通知';
+    const title = String(body.title || '').trim();
+    const text = String(body.text || '').trim();
+    const code = String(body.code || '').trim();
+    const ts = Number(body.ts) || Date.now();
+
+    if (pkg) {
+      recordRecentNotifyApp(pkg, appName, ts);
+    }
+
+    if (notifyConfig.muted) {
+      sendJson(res, 200, { ok: true, forwarded: false, suppressed: true, reason: 'muted' }, withCors);
+      return true;
+    }
+    if (pkg && notifyConfig.blacklist.includes(pkg)) {
+      sendJson(res, 200, { ok: true, forwarded: false, suppressed: true, reason: 'blacklisted' }, withCors);
+      return true;
+    }
+
+    const payload = Buffer.from(JSON.stringify({ pkg, appName, title, text, code, ts }), 'utf8');
+    try {
+      const bridgeRes = await requestTrayBridge('/notify', { method: 'POST', bodyBuf: payload, timeoutMs: 3000 });
+      sendJson(res, 200, { ok: true, forwarded: bridgeRes.status === 200, trayStatus: bridgeRes.status }, withCors);
+    } catch (err) {
+      sendJson(res, 200, { ok: true, forwarded: false, error: `托盘服务未就绪：${err.message}` }, withCors);
+    }
+    return true;
+  }
+
+  return false;
+}
+
+// ============================================================
+// Helper: Stream Phone Photos by Month (YYYY-MM) as ZIP (v2.1)
+// ============================================================
+function formatYmFromTimestamp(ts) {
+  const n = Number(ts) || 0;
+  if (n <= 0) return '';
+  const ms = n < 1e12 ? n * 1000 : n;
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+async function streamPhoneMonthPhotosZip(req, res, ym, filter = 'all') {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) {
+    sendJson(res, 400, { ok: false, error: '无效的月份格式，应为 YYYY-MM' });
+    return;
+  }
+  await ensurePhoneOnlineOrWake();
+  if (!isPhoneOnline()) {
+    sendJson(res, 503, { ok: false, error: '手机未在线，请先在手机打开「轻传」App' });
+    return;
+  }
+
+  const targetItems = [];
+  const pageSize = 200;
+  let offset = 0;
+  let total = Infinity;
+  let reachedOlderMonth = false;
+
+  while (offset < total && !reachedOlderMonth && offset < 20_000) {
+    const page = await phoneJsonRequest(
+      `/api/gallery?filter=${encodeURIComponent(filter)}&offset=${offset}&limit=${pageSize}`,
+      { method: 'GET', timeoutMs: 25_000 },
+    );
+    if (page.status !== 200 || !page.body?.ok) {
+      sendJson(res, page.status || 502, { ok: false, error: page.body?.error || '读取手机相册失败' });
+      return;
+    }
+    const items = Array.isArray(page.body.items) ? page.body.items : [];
+    total = Number(page.body.total ?? items.length);
+    if (items.length === 0) break;
+
+    for (const it of items) {
+      const itemYm = formatYmFromTimestamp(it.dateModified || it.mtime || 0);
+      if (itemYm === ym && it.path) {
+        targetItems.push(it);
+      } else if (itemYm && itemYm < ym) {
+        reachedOlderMonth = true;
+        break;
+      }
+    }
+    offset += items.length;
+  }
+
+  if (targetItems.length === 0) {
+    sendJson(res, 404, { ok: false, error: `${ym} 月份暂无可打包的照片或视频` });
+    return;
+  }
+
+  const zipFilename = `手机相册_${ym}.zip`;
+  res.writeHead(200, {
+    'Content-Type': 'application/zip',
+    'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(zipFilename)}`,
+    'Cache-Control': 'no-store',
+  });
+
+  const usedNames = new Set();
+  const uniqueName = (rawName) => {
+    const clean = sanitizeFilename(rawName || 'photo.jpg');
+    if (!usedNames.has(clean)) {
+      usedNames.add(clean);
+      return clean;
+    }
+    const ext = path.extname(clean);
+    const stem = clean.slice(0, clean.length - ext.length);
+    let idx = 1;
+    let cand = `${stem} (${idx})${ext}`;
+    while (usedNames.has(cand)) {
+      idx += 1;
+      cand = `${stem} (${idx})${ext}`;
+    }
+    usedNames.add(cand);
+    return cand;
+  };
+
+  const centralRecords = [];
+  let offsetBytes = 0;
+
+  for (const item of targetItems) {
+    if (res.destroyed || res.writableEnded) break;
+    const entryName = uniqueName(item.name || path.basename(item.path));
+    const nameBuf = Buffer.from(entryName, 'utf8');
+    const mtimeMs = Number(item.dateModified || item.mtime || 0);
+    const mDate = mtimeMs > 0 ? new Date(mtimeMs < 1e12 ? mtimeMs * 1000 : mtimeMs) : new Date();
+    const { dosTime, dosDate } = toDosDateTime(mDate);
+
+    // Fetch photo stream from phone
+    const phoneStreamRes = await new Promise((resolve) => {
+      const outReq = http.request(
+        {
+          host: activePhone.ip,
+          port: activePhone.port || DROP_PORT,
+          path: `/api/file/stream?path=${encodeURIComponent(item.path)}`,
+          method: 'GET',
+          headers: { 'X-LiteDrop-Token': LITEDROP_TOKEN },
+          timeout: 60_000,
+        },
+        (inRes) => resolve(inRes),
+      );
+      outReq.on('error', () => resolve(null));
+      outReq.on('timeout', () => { try { outReq.destroy(); } catch {} resolve(null); });
+      outReq.end();
+    });
+
+    if (!phoneStreamRes || phoneStreamRes.statusCode !== 200) {
+      if (phoneStreamRes) {
+        try { phoneStreamRes.resume(); } catch {}
+      }
+      continue;
+    }
+
+    const localHeaderOffset = offsetBytes;
+    const lfh = Buffer.alloc(30);
+    lfh.writeUInt32LE(0x04034b50, 0);
+    lfh.writeUInt16LE(20, 4);
+    lfh.writeUInt16LE(0x0808, 6);
+    lfh.writeUInt16LE(0, 8);
+    lfh.writeUInt16LE(dosTime, 10);
+    lfh.writeUInt16LE(dosDate, 12);
+    lfh.writeUInt32LE(0, 14);
+    lfh.writeUInt32LE(0, 18);
+    lfh.writeUInt32LE(0, 22);
+    lfh.writeUInt16LE(nameBuf.length, 26);
+    lfh.writeUInt16LE(0, 28);
+
+    await writeChunkSafe(res, lfh);
+    await writeChunkSafe(res, nameBuf);
+    offsetBytes += 30 + nameBuf.length;
+
+    let crc = 0;
+    let fileSize = 0;
+    for await (const chunk of phoneStreamRes) {
+      crc = crc32Update(crc, chunk);
+      fileSize += chunk.length;
+      await writeChunkSafe(res, chunk);
+      offsetBytes += chunk.length;
+    }
+
+    const dd = Buffer.alloc(16);
+    dd.writeUInt32LE(0x08074b50, 0);
+    dd.writeUInt32LE(crc >>> 0, 4);
+    dd.writeUInt32LE(fileSize >>> 0, 8);
+    dd.writeUInt32LE(fileSize >>> 0, 12);
+    await writeChunkSafe(res, dd);
+    offsetBytes += 16;
+
+    centralRecords.push({
+      nameBuf,
+      dosTime,
+      dosDate,
+      crc: crc >>> 0,
+      size: fileSize >>> 0,
+      localHeaderOffset: localHeaderOffset >>> 0,
+    });
+  }
+
+  const cdStartOffset = offsetBytes >>> 0;
+  let cdSize = 0;
+  for (const rec of centralRecords) {
+    const cdh = Buffer.alloc(46);
+    cdh.writeUInt32LE(0x02014b50, 0);
+    cdh.writeUInt16LE(20, 4);
+    cdh.writeUInt16LE(20, 6);
+    cdh.writeUInt16LE(0x0808, 8);
+    cdh.writeUInt16LE(0, 10);
+    cdh.writeUInt16LE(rec.dosTime, 12);
+    cdh.writeUInt16LE(rec.dosDate, 14);
+    cdh.writeUInt32LE(rec.crc, 16);
+    cdh.writeUInt32LE(rec.size, 20);
+    cdh.writeUInt32LE(rec.size, 24);
+    cdh.writeUInt16LE(rec.nameBuf.length, 28);
+    cdh.writeUInt16LE(0, 30);
+    cdh.writeUInt16LE(0, 32);
+    cdh.writeUInt16LE(0, 34);
+    cdh.writeUInt16LE(0, 36);
+    cdh.writeUInt32LE(0, 38);
+    cdh.writeUInt32LE(rec.localHeaderOffset, 42);
+
+    await writeChunkSafe(res, cdh);
+    await writeChunkSafe(res, rec.nameBuf);
+    cdSize += 46 + rec.nameBuf.length;
+  }
+
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(centralRecords.length & 0xffff, 8);
+  eocd.writeUInt16LE(centralRecords.length & 0xffff, 10);
+  eocd.writeUInt32LE(cdSize >>> 0, 12);
+  eocd.writeUInt32LE(cdStartOffset >>> 0, 16);
+  eocd.writeUInt16LE(0, 20);
+  await writeChunkSafe(res, eocd);
+  res.end();
 }
 
 // ============================================================
@@ -2817,6 +3167,9 @@ const dropServer = http.createServer(async (req, res) => {
     // Remote Desktop & Win32 Bridge Proxy (exposed on :53318 for phone)
     if (await handleRemoteRoutes(req, res, reqUrl, true)) return;
 
+    // Phone Notification Mirror (exposed on :53318 for phone)
+    if (await handleNotifyRoutes(req, res, reqUrl, true)) return;
+
     // Pair Info & Speedtest & OCR on :53318
     if (req.method === 'GET' && pathname === '/api/pair/info') {
       sendJson(res, 200, buildPairInfo(), true);
@@ -2925,7 +3278,7 @@ const uiServer = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const rawIp = String(body.ip || '').trim().replace(/^https?:\/\//, '').split(':')[0];
       if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(rawIp)) {
-        sendJson(res, 400, { ok: false, error: '请输入正确的手机 IP，例如 10.196.177.83' });
+        sendJson(res, 400, { ok: false, error: '请输入正确的手机 IP，例如 192.168.1.101' });
         return;
       }
       const hit = await pingPhone(rawIp, DROP_PORT, 2000);
@@ -3204,6 +3557,13 @@ const uiServer = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'GET' && pathname === '/api/phone/photos/zip-month') {
+      const ym = String(reqUrl.searchParams.get('ym') || '').trim();
+      const filter = String(reqUrl.searchParams.get('filter') || 'all').trim();
+      await streamPhoneMonthPhotosZip(req, res, ym, filter);
+      return;
+    }
+
     if (req.method === 'GET' && pathname === '/api/phone/gallery/thumb') {
       await proxyToPhone(req, res, `/api/gallery/thumb${reqUrl.search}`, { timeoutMs: 20_000 });
       return;
@@ -3335,6 +3695,9 @@ const uiServer = http.createServer(async (req, res) => {
 
     // Remote Desktop & Win32 Bridge Proxy on :19876
     if (await handleRemoteRoutes(req, res, reqUrl, false)) return;
+
+    // Phone Notification Mirror Config on :19876
+    if (await handleNotifyRoutes(req, res, reqUrl, false)) return;
 
     // Local history thumbnail (v1.1)
     if (req.method === 'GET' && pathname === '/api/local-thumb') {

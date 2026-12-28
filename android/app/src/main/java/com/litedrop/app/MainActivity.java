@@ -59,6 +59,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
     private boolean webReady = false;
     private boolean isDarkMode = false;
     private boolean isLandscapeFullscreen = false;
+    private boolean pendingOpenRemote = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -106,6 +107,14 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
                 webReady = true;
                 pushSafeInsets();
                 pushState();
+                if (pendingOpenRemote) {
+                    pendingOpenRemote = false;
+                    mainHandler.postDelayed(() -> {
+                        if (webView != null) {
+                            webView.evaluateJavascript("window.__openRemoteView && window.__openRemoteView();", null);
+                        }
+                    }, 120);
+                }
             }
         });
         webView.loadUrl("file:///android_asset/index.html");
@@ -300,6 +309,8 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
             obj.put("localIps", new JSONArray(LiteDropServer.getLocalIps()));
             obj.put("dropPort", LiteDropServer.DROP_PORT);
             obj.put("hasAllFilesPerm", LiteDropMediaFs.hasAllFilesPermission());
+            obj.put("notifAccessGranted", LiteDropNotifService.isNotificationAccessEnabled(this));
+            obj.put("notifMirrorEnabled", LiteDropNotifService.isMirrorEnabled(this));
             obj.put("version", LiteDropServer.VERSION);
             obj.put("history", new JSONArray());
             obj.put("uploadTasks", new JSONArray());
@@ -341,6 +352,14 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
 
     private void handleIncomingIntent(Intent intent) {
         if (intent == null) return;
+        if (intent.getBooleanExtra("open_remote", false)) {
+            if (webReady && webView != null) {
+                mainHandler.post(() -> webView.evaluateJavascript("window.__openRemoteView && window.__openRemoteView();", null));
+            } else {
+                pendingOpenRemote = true;
+            }
+            return;
+        }
         String action = intent.getAction();
         if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null) {
             String raw = intent.getData().toString();
@@ -498,6 +517,34 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         @JavascriptInterface
         public boolean hasAllFilesPermission() {
             return LiteDropMediaFs.hasAllFilesPermission();
+        }
+
+        @JavascriptInterface
+        public boolean isNotifAccessGranted() {
+            return LiteDropNotifService.isNotificationAccessEnabled(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void openNotifAccessSettings() {
+            mainHandler.post(() -> {
+                try {
+                    Intent i = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+                    startActivity(i);
+                } catch (Exception e) {
+                    pushToast("无法打开通知使用权设置页面");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean isNotifMirrorEnabled() {
+            return LiteDropNotifService.isMirrorEnabled(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setNotifMirrorEnabled(boolean enabled) {
+            LiteDropNotifService.setMirrorEnabled(MainActivity.this, enabled);
+            pushState();
         }
 
         @JavascriptInterface

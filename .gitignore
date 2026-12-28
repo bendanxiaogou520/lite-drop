@@ -10,3 +10,4 @@ beacon-config.json
 last-*.json
 history.json
 tray-settings.json
+notify-config.json

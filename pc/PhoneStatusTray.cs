@@ -86,6 +86,38 @@ namespace PhoneStatusTrayApp
         public string locationLabel = "";
     }
 
+    public class NotifyPayload
+    {
+        public string pkg = "";
+        public string appName = "";
+        public string title = "";
+        public string text = "";
+        public string code = "";
+        public long ts = 0;
+    }
+
+    public class NotifyRecentApp
+    {
+        public string pkg = "";
+        public string appName = "";
+        public long lastTs = 0;
+    }
+
+    public class NotifyConfigResp
+    {
+        public bool ok = false;
+        public bool muted = false;
+        public List<string> blacklist = new List<string>();
+        public List<NotifyRecentApp> recentApps = new List<NotifyRecentApp>();
+    }
+
+    public class ControlCommand
+    {
+        public string action = "";
+        public string key = "";
+        public double? value = null;
+    }
+
     public enum CapsuleFlashMode
     {
         None = 0,
@@ -608,6 +640,7 @@ namespace PhoneStatusTrayApp
         private const string LITEDROP_SEND_URL = "http://127.0.0.1:19876/api/send-file";
         private const string LITEDROP_RING_URL = "http://127.0.0.1:19876/api/phone/device/ring";
         private const string LITEDROP_SCREEN_URL = "http://127.0.0.1:19876/api/phone/device/screen";
+        private const string LITEDROP_NOTIFY_CONFIG_URL = "http://127.0.0.1:19876/api/notify/config";
         private const int ADB_PORT = 5555;
 
         private readonly string _adbPath;
@@ -619,6 +652,8 @@ namespace PhoneStatusTrayApp
         private readonly ContextMenuStrip _menu;
         private readonly ToolStripMenuItem _miLiteDropStatus;
         private readonly ToolStripMenuItem _miAdbStatus;
+        private readonly ToolStripMenuItem _miMuteNotif;
+        private readonly ToolStripMenuItem _miBlacklistMenu;
         private readonly ToolStripMenuItem _miToggleCapsule;
         private readonly CapsuleForm _capsule;
         private readonly System.Windows.Forms.Timer _pollTimer;
@@ -647,6 +682,9 @@ namespace PhoneStatusTrayApp
         private bool _isDropUploading = false;
         private Icon _currentTrayIconHandle = null;
         private string _lastSavedTarget = "";
+        private bool _notifyMuted = false;
+        private string _lastNotifCode = "";
+        private DateTime _lastNotifCodeAt = DateTime.MinValue;
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool DestroyIcon(IntPtr hIcon);
@@ -682,6 +720,11 @@ namespace PhoneStatusTrayApp
             ToolStripMenuItem miRingPhone = new ToolStripMenuItem("查找手机（响铃）", null, delegate { TriggerPhoneRing(); });
             ToolStripMenuItem miTogglePhoneScreen = new ToolStripMenuItem("手机息屏 / 亮屏", null, delegate { TriggerPhoneScreenToggle(); });
             ToolStripMenuItem miReconnect = new ToolStripMenuItem("立即重连手机", null, delegate { TriggerManualReconnect(); });
+            _miMuteNotif = new ToolStripMenuItem("静音手机通知", null, delegate { ToggleNotifyMute(); });
+            _miMuteNotif.Checked = false;
+            _miBlacklistMenu = new ToolStripMenuItem("通知黑名单管理");
+            _miBlacklistMenu.DropDownItems.Add(new ToolStripMenuItem("加载中...") { Enabled = false });
+            _miBlacklistMenu.DropDownOpening += delegate { RefreshBlacklistMenuItems(); };
             _miToggleCapsule = new ToolStripMenuItem("显示桌面小胶囊", null, delegate { ToggleCapsule(); });
             _miToggleCapsule.Checked = _settings.showCapsule;
             ToolStripMenuItem miResetPos = new ToolStripMenuItem("重置胶囊位置", null, delegate { ResetCapsulePosition(); });
@@ -696,12 +739,15 @@ namespace PhoneStatusTrayApp
             _menu.Items.Add(miTogglePhoneScreen);
             _menu.Items.Add(miReconnect);
             _menu.Items.Add(new ToolStripSeparator());
+            _menu.Items.Add(_miMuteNotif);
+            _menu.Items.Add(_miBlacklistMenu);
+            _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add(_miToggleCapsule);
             _menu.Items.Add(miResetPos);
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add(miExit);
 
-            _localEngine = new Win32LocalEngine();
+            _localEngine = new Win32LocalEngine(OnNotifyReceived);
             _localEngine.Start();
 
             _capsule = new CapsuleForm(_menu, OpenTransferWeb, OnCapsuleMoved, OnCapsuleFilesDropped);
@@ -742,6 +788,11 @@ namespace PhoneStatusTrayApp
                 }
             };
 
+            _trayIcon.BalloonTipClicked += delegate
+            {
+                OnBalloonTipClicked();
+            };
+
             _pollTimer = new System.Windows.Forms.Timer { Interval = 5000 };
             _pollTimer.Tick += delegate { PollStatusAsync(false); };
             _pollTimer.Start();
@@ -777,7 +828,16 @@ namespace PhoneStatusTrayApp
                 catch { }
                 StatusSnapshot snap = CheckAdbDevices();
                 LiteDropStateResp gd = FetchLiteDropState();
-                SafeUi(delegate { ApplyStateSnapshot(snap, gd); });
+                NotifyConfigResp ncfg = FetchNotifyConfig();
+                SafeUi(delegate
+                {
+                    ApplyStateSnapshot(snap, gd);
+                    if (ncfg != null && ncfg.ok)
+                    {
+                        _notifyMuted = ncfg.muted;
+                        _miMuteNotif.Checked = _notifyMuted;
+                    }
+                });
                 if (snap.State == ConnState.Disconnected)
                 {
                     await Task.Delay(1500);
@@ -1928,6 +1988,241 @@ namespace PhoneStatusTrayApp
             PostLiteDropActionAsync(LITEDROP_SCREEN_URL, "{\"action\":\"toggle\"}", "已切换手机屏幕", "切换失败 · 请查连接");
         }
 
+        private NotifyConfigResp FetchNotifyConfig()
+        {
+            try
+            {
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create(LITEDROP_NOTIFY_CONFIG_URL);
+                req.Method = "GET";
+                req.Proxy = null;
+                req.Timeout = 2000;
+                req.ReadWriteTimeout = 2000;
+                req.KeepAlive = false;
+                using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                using (Stream st = resp.GetResponseStream())
+                using (StreamReader sr = new StreamReader(st, Encoding.UTF8))
+                {
+                    string body = sr.ReadToEnd();
+                    JavaScriptSerializer ser = new JavaScriptSerializer();
+                    return ser.Deserialize<NotifyConfigResp>(body);
+                }
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private NotifyConfigResp PostNotifyConfig(object payloadObj)
+        {
+            try
+            {
+                JavaScriptSerializer ser = new JavaScriptSerializer();
+                byte[] payload = Encoding.UTF8.GetBytes(ser.Serialize(payloadObj));
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create(LITEDROP_NOTIFY_CONFIG_URL);
+                req.Method = "POST";
+                req.Proxy = null;
+                req.Timeout = 2500;
+                req.ReadWriteTimeout = 2500;
+                req.KeepAlive = false;
+                req.ContentType = "application/json; charset=utf-8";
+                req.ContentLength = payload.Length;
+                using (Stream rs = req.GetRequestStream())
+                {
+                    rs.Write(payload, 0, payload.Length);
+                }
+                using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                using (Stream st = resp.GetResponseStream())
+                using (StreamReader sr = new StreamReader(st, Encoding.UTF8))
+                {
+                    string body = sr.ReadToEnd();
+                    return ser.Deserialize<NotifyConfigResp>(body);
+                }
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private void ToggleNotifyMute()
+        {
+            bool nextMuted = !_notifyMuted;
+            _notifyMuted = nextMuted;
+            _miMuteNotif.Checked = nextMuted;
+            Task.Run(delegate
+            {
+                NotifyConfigResp res = PostNotifyConfig(new { muted = nextMuted });
+                SafeUi(delegate
+                {
+                    if (res != null && res.ok)
+                    {
+                        _notifyMuted = res.muted;
+                        _miMuteNotif.Checked = _notifyMuted;
+                        _capsule.ShowFlash(CapsuleFlashMode.Success, _notifyMuted ? "已静音手机通知" : "已恢复手机通知", 1800);
+                    }
+                    else
+                    {
+                        _capsule.ShowFlash(CapsuleFlashMode.Error, "通知配置同步失败", 1800);
+                    }
+                });
+            });
+        }
+
+        private void RefreshBlacklistMenuItems()
+        {
+            NotifyConfigResp cfg = FetchNotifyConfig();
+            _miBlacklistMenu.DropDownItems.Clear();
+            if (cfg == null || !cfg.ok)
+            {
+                _miBlacklistMenu.DropDownItems.Add(new ToolStripMenuItem("服务未就绪") { Enabled = false });
+                return;
+            }
+
+            _notifyMuted = cfg.muted;
+            _miMuteNotif.Checked = _notifyMuted;
+
+            HashSet<string> blSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (cfg.blacklist != null)
+            {
+                foreach (string b in cfg.blacklist)
+                {
+                    if (!string.IsNullOrEmpty(b)) blSet.Add(b);
+                }
+            }
+
+            Dictionary<string, string> pkgToName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            List<string> orderedPkgs = new List<string>();
+            if (cfg.recentApps != null)
+            {
+                foreach (NotifyRecentApp app in cfg.recentApps)
+                {
+                    if (app == null || string.IsNullOrEmpty(app.pkg)) continue;
+                    if (!pkgToName.ContainsKey(app.pkg))
+                    {
+                        pkgToName[app.pkg] = string.IsNullOrEmpty(app.appName) ? app.pkg : app.appName;
+                        orderedPkgs.Add(app.pkg);
+                    }
+                }
+            }
+            foreach (string b in blSet)
+            {
+                if (!pkgToName.ContainsKey(b))
+                {
+                    pkgToName[b] = b;
+                    orderedPkgs.Add(b);
+                }
+            }
+
+            if (orderedPkgs.Count == 0)
+            {
+                _miBlacklistMenu.DropDownItems.Add(new ToolStripMenuItem("暂无近期推送通知的应用") { Enabled = false });
+                return;
+            }
+
+            foreach (string pkg in orderedPkgs)
+            {
+                string capturedPkg = pkg;
+                string capturedName = pkgToName[pkg];
+                bool isBlocked = blSet.Contains(pkg);
+                string label = isBlocked
+                    ? string.Format("已屏蔽 · {0}", capturedName)
+                    : capturedName;
+                ToolStripMenuItem item = new ToolStripMenuItem(label);
+                item.Checked = isBlocked;
+                item.Click += delegate
+                {
+                    ToggleNotifyBlacklistPkg(capturedPkg, capturedName);
+                };
+                _miBlacklistMenu.DropDownItems.Add(item);
+            }
+        }
+
+        private void ToggleNotifyBlacklistPkg(string pkg, string appName)
+        {
+            Task.Run(delegate
+            {
+                NotifyConfigResp res = PostNotifyConfig(new { togglePkg = pkg, appName = appName });
+                SafeUi(delegate
+                {
+                    if (res != null && res.ok)
+                    {
+                        bool nowBlocked = res.blacklist != null && res.blacklist.Contains(pkg);
+                        string msg = nowBlocked
+                            ? string.Format("已屏蔽 {0} 通知", appName)
+                            : string.Format("已解除 {0} 屏蔽", appName);
+                        _capsule.ShowFlash(CapsuleFlashMode.Success, msg, 1800);
+                    }
+                });
+            });
+        }
+
+        private void OnNotifyReceived(NotifyPayload payload)
+        {
+            if (payload == null) return;
+            SafeUi(delegate
+            {
+                if (_notifyMuted) return;
+                string appName = (payload.appName ?? "").Trim();
+                string title = (payload.title ?? "").Trim();
+                string text = (payload.text ?? "").Trim();
+                string code = (payload.code ?? "").Trim();
+
+                string balloonTitle;
+                if (!string.IsNullOrEmpty(code))
+                {
+                    _lastNotifCode = code;
+                    _lastNotifCodeAt = DateTime.UtcNow;
+                    balloonTitle = string.Format("点此复制验证码 {0}", code);
+                    if (!string.IsNullOrEmpty(appName))
+                    {
+                        balloonTitle = string.Format("点此复制验证码 {0} · {1}", code, appName);
+                    }
+                }
+                else
+                {
+                    _lastNotifCode = "";
+                    _lastNotifCodeAt = DateTime.MinValue;
+                    if (!string.IsNullOrEmpty(appName) && !string.IsNullOrEmpty(title) && !string.Equals(appName, title, StringComparison.OrdinalIgnoreCase))
+                    {
+                        balloonTitle = appName + " · " + title;
+                    }
+                    else if (!string.IsNullOrEmpty(appName))
+                    {
+                        balloonTitle = appName;
+                    }
+                    else
+                    {
+                        balloonTitle = string.IsNullOrEmpty(title) ? "手机通知" : title;
+                    }
+                }
+
+                string balloonBody = !string.IsNullOrEmpty(text) ? text : title;
+                if (string.IsNullOrEmpty(balloonBody)) balloonBody = "收到一条新通知";
+                if (balloonTitle.Length > 63) balloonTitle = balloonTitle.Substring(0, 63);
+                if (balloonBody.Length > 240) balloonBody = balloonBody.Substring(0, 240) + "...";
+
+                try
+                {
+                    _trayIcon.ShowBalloonTip(5000, balloonTitle, balloonBody, ToolTipIcon.Info);
+                }
+                catch { }
+            });
+        }
+
+        private void OnBalloonTipClicked()
+        {
+            if (string.IsNullOrEmpty(_lastNotifCode)) return;
+            if ((DateTime.UtcNow - _lastNotifCodeAt).TotalSeconds > 120) return;
+            string codeToCopy = _lastNotifCode;
+            try
+            {
+                Clipboard.SetText(codeToCopy);
+                _capsule.ShowFlash(CapsuleFlashMode.Success, "已复制验证码 " + codeToCopy, 2400);
+            }
+            catch { }
+        }
+
         private void ExitApp()
         {
             try
@@ -2118,6 +2413,12 @@ namespace PhoneStatusTrayApp
         private volatile bool _running = false;
         private long _shutdownAtMs = 0;
         private readonly object _shutdownLock = new object();
+        private readonly Action<NotifyPayload> _onNotify;
+
+        public Win32LocalEngine(Action<NotifyPayload> onNotify)
+        {
+            _onNotify = onNotify;
+        }
 
         [StructLayout(LayoutKind.Sequential)]
         private struct INPUT
@@ -2168,6 +2469,12 @@ namespace PhoneStatusTrayApp
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool LockWorkStation();
+
+        [DllImport("user32.dll")]
+        private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
+        [DllImport("powrprof.dll", SetLastError = true)]
+        private static extern bool SetSuspendState(bool hibernate, bool forceCritical, bool disableWakeEvent);
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern IntPtr SendMessageTimeout(
@@ -2273,6 +2580,16 @@ namespace PhoneStatusTrayApp
                 if (req.HttpMethod == "POST" && path == "/ocr")
                 {
                     HandleOcr(req, resp);
+                    return;
+                }
+                if (req.HttpMethod == "POST" && path == "/notify")
+                {
+                    HandleNotify(req, resp);
+                    return;
+                }
+                if (req.HttpMethod == "POST" && path == "/control")
+                {
+                    HandleControl(req, resp);
                     return;
                 }
 
@@ -2505,6 +2822,118 @@ namespace PhoneStatusTrayApp
             }
 
             WriteJson(resp, 200, new { ok = true });
+        }
+
+        private void HandleNotify(HttpListenerRequest req, HttpListenerResponse resp)
+        {
+            string body = ReadBodyUtf8(req);
+            JavaScriptSerializer ser = new JavaScriptSerializer();
+            NotifyPayload payload = null;
+            try
+            {
+                payload = ser.Deserialize<NotifyPayload>(body);
+            }
+            catch
+            {
+                WriteJson(resp, 400, new { ok = false, error = "invalid_json" });
+                return;
+            }
+            if (payload == null)
+            {
+                WriteJson(resp, 400, new { ok = false, error = "empty_payload" });
+                return;
+            }
+            if (_onNotify != null)
+            {
+                _onNotify(payload);
+            }
+            WriteJson(resp, 200, new { ok = true });
+        }
+
+        private static void TapVirtualKey(byte vk)
+        {
+            const uint KEYEVENTF_EXT = 0x0001;
+            const uint KEYEVENTF_UP = 0x0002;
+            keybd_event(vk, 0, KEYEVENTF_EXT, UIntPtr.Zero);
+            keybd_event(vk, 0, KEYEVENTF_EXT | KEYEVENTF_UP, UIntPtr.Zero);
+        }
+
+        private void HandleControl(HttpListenerRequest req, HttpListenerResponse resp)
+        {
+            string body = ReadBodyUtf8(req);
+            JavaScriptSerializer ser = new JavaScriptSerializer();
+            ControlCommand cmd = null;
+            try
+            {
+                cmd = ser.Deserialize<ControlCommand>(body);
+            }
+            catch
+            {
+                WriteJson(resp, 400, new { ok = false, error = "invalid_json" });
+                return;
+            }
+
+            string action = (cmd != null ? (cmd.action ?? "") : "").Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(action))
+            {
+                WriteJson(resp, 400, new { ok = false, error = "missing_action" });
+                return;
+            }
+
+            switch (action)
+            {
+                case "vol_up":
+                case "volume_up":
+                    TapVirtualKey(0xAF); // VK_VOLUME_UP
+                    break;
+                case "vol_down":
+                case "volume_down":
+                    TapVirtualKey(0xAE); // VK_VOLUME_DOWN
+                    break;
+                case "vol_mute":
+                case "volume_mute":
+                case "mute":
+                    TapVirtualKey(0xAD); // VK_VOLUME_MUTE
+                    break;
+                case "media_play_pause":
+                case "play_pause":
+                case "playpause":
+                    TapVirtualKey(0xB3); // VK_MEDIA_PLAY_PAUSE
+                    break;
+                case "media_next":
+                case "next":
+                    TapVirtualKey(0xB0); // VK_MEDIA_NEXT_TRACK
+                    break;
+                case "media_prev":
+                case "prev":
+                    TapVirtualKey(0xB1); // VK_MEDIA_PREV_TRACK
+                    break;
+                case "lock":
+                    LockWorkStation();
+                    break;
+                case "sleep":
+                case "suspend":
+                    ThreadPool.QueueUserWorkItem(delegate
+                    {
+                        Thread.Sleep(150);
+                        try { SetSuspendState(false, true, false); } catch { }
+                    });
+                    break;
+                case "ctrl_c":
+                case "ctrl_v":
+                case "win_d":
+                case "alt_tab":
+                case "ctrl_z":
+                case "ctrl_a":
+                case "alt_f4":
+                    SendSpecialKey(action);
+                    break;
+                default:
+                    WriteJson(resp, 400, new { ok = false, error = "unknown_action" });
+                    return;
+            }
+
+            WriteJson(resp, 200, new { ok = true, action = action });
         }
 
         private void HandleOcr(HttpListenerRequest req, HttpListenerResponse resp)
@@ -2745,6 +3174,7 @@ namespace PhoneStatusTrayApp
                 case "ctrl_a": SendKeyCombo(0x11, 0x41); break;
                 case "alt_f4": SendKeyCombo(0x12, 0x73); break;
                 case "alt_tab": SendKeyCombo(0x12, 0x09); break;
+                case "win_d": SendKeyCombo(0x5B, 0x44); break;
             }
         }
 
@@ -2786,6 +3216,14 @@ namespace PhoneStatusTrayApp
             if (act == "lock")
             {
                 LockWorkStation();
+            }
+            else if (act == "sleep" || act == "suspend")
+            {
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    Thread.Sleep(150);
+                    try { SetSuspendState(false, true, false); } catch { }
+                });
             }
             else if (act == "screenoff")
             {

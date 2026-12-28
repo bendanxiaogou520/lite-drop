@@ -68,7 +68,7 @@ jobs:
           $forbiddenFiles = Get-ChildItem -Recurse -File -Force | Where-Object {
             $_.FullName -notmatch '\\\.git(\\|$)' -and (
               $_.Name -match '\.(jks|apk|exe)$' -or
-              $_.Name -in @('keystore.properties', 'beacon-config.json', 'history.json', 'last-phone.json', 'last-litedrop-phone.json', 'tray-settings.json')
+              $_.Name -in @('keystore.properties', 'beacon-config.json', 'history.json', 'last-phone.json', 'last-litedrop-phone.json', 'tray-settings.json', 'notify-config.json')
             )
           }
           if ($forbiddenFiles.Count -gt 0) {

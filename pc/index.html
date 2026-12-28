@@ -726,6 +726,64 @@
       gap: 10px;
     }
 
+    .g-month-header {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 4px 6px;
+      margin-top: 6px;
+      border-bottom: 1px solid var(--sep);
+    }
+
+    .g-month-header:first-child {
+      margin-top: 0;
+      padding-top: 2px;
+    }
+
+    .g-month-left {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .g-month-title {
+      font-size: 15px;
+      font-weight: 650;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+
+    .g-month-count {
+      font-size: 12px;
+      color: var(--text-3);
+    }
+
+    .g-month-zip-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 12px;
+      border: none;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .g-month-zip-btn:hover {
+      background: rgba(0, 122, 255, 0.18);
+    }
+
+    .g-month-zip-btn:active {
+      opacity: 0.72;
+    }
+
     .g-cell {
       position: relative;
       aspect-ratio: 1 / 1;
@@ -1400,7 +1458,7 @@
         如果校园网隔离了自动发现，可输入手机端「轻传」底部显示的局域网或 Tailscale IP 直连：
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <input id="manualIpInput" class="input-pill" style="width:210px" type="text" placeholder="手机 IP，如 10.196.177.83" />
+        <input id="manualIpInput" class="input-pill" style="width:210px" type="text" placeholder="手机 IP，如 192.168.1.101" />
         <button id="btnConnectIp" class="btn btn-primary" type="button">连接</button>
         <button id="btnScan" class="btn btn-soft" type="button">
           <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>
@@ -1587,7 +1645,7 @@
 
     <div class="foot-note">
       <span id="pcInfoText">本机局域网 IP：检测中...</span>
-      <span>轻传 2.0 · 纯局域网无损直传，无需上传云端</span>
+      <span>轻传 2.1 · 纯局域网无损直传，无需上传云端</span>
     </div>
   </main>
 
@@ -3105,6 +3163,21 @@
       }
     }
 
+    function getGalleryYm(mtime) {
+      const n = Number(mtime) || 0;
+      if (n <= 0) return '';
+      const ms = n < 1e12 ? n * 1000 : n;
+      const d = new Date(ms);
+      if (Number.isNaN(d.getTime())) return '';
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function formatYmLabel(ym) {
+      const m = /^(\d{4})-(\d{2})$/.exec(ym || '');
+      if (!m) return '未知日期';
+      return `${m[1]}年${Number(m[2])}月`;
+    }
+
     function renderGallery() {
       const grid = $('galleryGrid');
       grid.classList.toggle('select-mode', gallerySelectMode);
@@ -3116,20 +3189,49 @@
         return;
       }
 
-      grid.innerHTML = galleryItems.map((item, idx) => {
-        const sel = gallerySelected.has(item.path);
-        const vidBadge = item.kind === 'video'
-          ? `<div class="g-video-badge"><svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-play"/></svg><span>${formatDuration(item.duration) || '视频'}</span></div>`
-          : '';
-        return `
-          <div class="g-cell ${sel ? 'selected' : ''}" data-gidx="${idx}" title="${escapeHtml(item.name)}">
-            <img src="${escapeHtml(item.thumbUrl)}" alt="" loading="lazy" />
-            <div class="g-check">${sel ? '<svg class="svg-icon xs" viewBox="0 0 24 24"><use href="#ic-check"/></svg>' : ''}</div>
-            ${vidBadge}
-          </div>
-        `;
-      }).join('');
+      const groups = [];
+      const groupMap = new Map();
+      galleryItems.forEach((item, idx) => {
+        const ym = getGalleryYm(item.mtime) || 'unknown';
+        let grp = groupMap.get(ym);
+        if (!grp) {
+          grp = { ym, items: [] };
+          groupMap.set(ym, grp);
+          groups.push(grp);
+        }
+        grp.items.push({ item, idx });
+      });
 
+      const chunks = [];
+      for (const grp of groups) {
+        const zipBtn = grp.ym !== 'unknown'
+          ? `<button class="g-month-zip-btn" type="button" data-zip-month="${escapeHtml(grp.ym)}"><svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-archive"/></svg><span>打包本月 ZIP</span></button>`
+          : '';
+        chunks.push(`
+          <div class="g-month-header">
+            <div class="g-month-left">
+              <span class="g-month-title">${escapeHtml(formatYmLabel(grp.ym))}</span>
+              <span class="g-month-count">${grp.items.length} 项</span>
+            </div>
+            ${zipBtn}
+          </div>
+        `);
+        for (const { item, idx } of grp.items) {
+          const sel = gallerySelected.has(item.path);
+          const vidBadge = item.kind === 'video'
+            ? `<div class="g-video-badge"><svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-play"/></svg><span>${formatDuration(item.duration) || '视频'}</span></div>`
+            : '';
+          chunks.push(`
+            <div class="g-cell ${sel ? 'selected' : ''}" data-gidx="${idx}" title="${escapeHtml(item.name)}">
+              <img src="${escapeHtml(item.thumbUrl)}" alt="" loading="lazy" />
+              <div class="g-check">${sel ? '<svg class="svg-icon xs" viewBox="0 0 24 24"><use href="#ic-check"/></svg>' : ''}</div>
+              ${vidBadge}
+            </div>
+          `);
+        }
+      }
+
+      grid.innerHTML = chunks.join('');
       $('galleryLoadMoreWrap').style.display = galleryItems.length < galleryTotal ? 'flex' : 'none';
     }
 
@@ -3154,6 +3256,22 @@
     });
 
     $('galleryGrid').addEventListener('click', (e) => {
+      const zipBtn = e.target.closest('[data-zip-month]');
+      if (zipBtn) {
+        e.stopPropagation();
+        const ym = zipBtn.dataset.zipMonth;
+        if (!ym) return;
+        const url = `/api/phone/photos/zip-month?ym=${encodeURIComponent(ym)}&filter=${encodeURIComponent(galleryFilter)}`;
+        showToast(`正在流式打包 ${formatYmLabel(ym)} 照片 ZIP...`);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `手机相册_${ym}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        return;
+      }
+
       const cell = e.target.closest('[data-gidx]');
       if (!cell) return;
       const idx = Number(cell.dataset.gidx);

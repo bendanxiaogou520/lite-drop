@@ -1548,6 +1548,8 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
             obj.put("localIps", new JSONArray(LiteDropServer.getLocalIps()));
             obj.put("dropPort", LiteDropServer.DROP_PORT);
             obj.put("hasAllFilesPerm", LiteDropMediaFs.hasAllFilesPermission());
+            obj.put("notifAccessGranted", LiteDropNotifService.isNotificationAccessEnabled(this));
+            obj.put("notifMirrorEnabled", LiteDropNotifService.isMirrorEnabled(this));
             obj.put("version", LiteDropServer.VERSION);
             JSONArray arr = new JSONArray();
             synchronized (historyList) {

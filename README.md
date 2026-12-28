@@ -20,7 +20,14 @@
 
 ---
 
-## What's New in v2.0.0
+## What's New in v2.1.0
+
+- **Real-Time Phone Notification Mirror & 1-Click OTP Copy**: Mirrors important Android notifications (WeChat, QQ, SMS, email, work apps) to your Windows desktop tray in real time, smartly filtering out ongoing media players, progress bars, and promo ads. Automatically extracts 4–8 digit SMS verification codes so clicking the Windows toast copies the code to your clipboard in one tap, with tray-level mute toggle and per-app blacklist management.
+- **Fullscreen Remote Quick Touch Bar & PC Media/Power Controls**: Centered Apple-glass floating toolbar in landscape fullscreen remote view with instant shortcuts (`Ctrl+C`, `Ctrl+V`, `Win+D`, `Alt+Tab`), 3-tier stream quality (`HD` / `Smooth` / `Eco`), expandable remote control panel (volume up/down/mute, previous/play-pause/next track, 1-tap Lock & Sleep), and `open_remote` direct-launch Intent support.
+- **Monthly Phone Gallery Streaming ZIP**: Groups your phone's photos and videos by month on the PC console with a 1-click **ZIP This Month** button that streams a lossless monthly archive directly from Android without consuming extra phone storage.
+- **Wireless ADB Auto-Wake & Landscape Fullscreen (v2.0.1+)**: Automatically wakes `LiteDropService` via wireless ADB if the app was swiped away from recents, plus pinch-to-zoom landscape fullscreen remote control.
+
+## Core Capabilities (v2.0+)
 
 - **Redesigned 3-Tab PC & Android UI**: Clean Apple iOS HIG interface split into **Transfer**, **Files / Gallery**, and **Remote**, with manual light/dark theme switching and live SSE device telemetry (battery, charging state, Wi-Fi/ADB status).
 - **Resumable Chunked Uploads & Folder ZIP**: Large files stream in resumable chunks with real-time throughput (MB/s), per-task progress, and mid-flight cancel. Drop entire nested folders to upload recursively or download any folder on demand as a streaming ZIP archive.
@@ -56,7 +63,7 @@ flowchart LR
 
 ## Comparison
 
-| Feature | LiteDrop v2.0 | Chat Apps (WeChat / Telegram) | LocalSend | AirDrop |
+| Feature | LiteDrop v2.1 | Chat Apps (WeChat / Telegram) | LocalSend | AirDrop |
 | :--- | :---: | :---: | :---: | :---: |
 | **Windows ↔ Android native workflow** | Yes | Yes | Yes | No (Apple only) |
 | **Zero cloud / 100% local LAN** | Yes | No | Yes | Yes |
@@ -78,9 +85,9 @@ flowchart LR
 
 Download the latest release assets from [GitHub Releases](https://github.com/bendanxiaogou520/lite-drop/releases/latest):
 
-1. **Android**: Install `LiteDrop-Android-v2.0.0.apk`, launch the app, and grant notification and all-files storage permissions (`MANAGE_EXTERNAL_STORAGE`) so background transfers, gallery browsing, and full-storage access work seamlessly.
+1. **Android**: Install `LiteDrop-Android-v2.1.0.apk`, launch the app, and grant notification, notification listener (optional, for desktop notification mirror), and all-files storage permissions (`MANAGE_EXTERNAL_STORAGE`) so background transfers, gallery browsing, and full-storage access work seamlessly.
 2. **Windows** (requires [Node.js 18+](https://nodejs.org/)):
-   - Extract `LiteDrop-Windows-v2.0.0.zip` to any folder.
+   - Extract `LiteDrop-Windows-v2.1.0.zip` to any folder.
    - Double-click `PhoneStatusTray.exe` to start the floating pill and background server silently, **or** run `launch.vbs` / `launch.ps1` to open the web console at `http://127.0.0.1:19876`.
 3. Connect both devices to the same Wi-Fi, mobile hotspot, or Tailscale tailnet. Within seconds the pill turns green—or scan the **Pair QR** code from the PC console to connect instantly.
 
