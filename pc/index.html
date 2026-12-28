@@ -1367,6 +1367,121 @@
     }
 
     @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Tab 4: Phone App Manager */
+    .apk-dropzone {
+      border: 1.5px dashed var(--sep);
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      padding: 24px 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.14s ease;
+    }
+
+    .apk-dropzone:hover {
+      border-color: var(--accent);
+      background: var(--surface-3);
+    }
+
+    .apk-dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      transform: scale(0.996);
+    }
+
+    .apk-dropzone.busy {
+      pointer-events: none;
+      opacity: 0.72;
+    }
+
+    .apk-install-status {
+      margin-top: 12px;
+      padding: 11px 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      display: none;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    .apk-install-status.show { display: flex; }
+    .apk-install-status.ok { background: var(--green-soft); color: var(--text); }
+    .apk-install-status.err { background: var(--red-soft); color: var(--red); }
+
+    .count-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 22px;
+      padding: 0 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app-list {
+      display: flex;
+      flex-direction: column;
+      margin-top: 10px;
+    }
+
+    .app-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 4px;
+      border-bottom: 0.5px solid var(--sep);
+    }
+
+    .app-row:last-child { border-bottom: none; }
+
+    .app-icon-box {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .app-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .app-pkg {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .app-path {
+      font-size: 11.5px;
+      color: var(--text-3);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .app-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
   </style>
 </head>
 <body>
@@ -1425,11 +1540,24 @@
         </button>
       </div>
 
-      <!-- Apple Segmented Control: 3 Tabs -->
+      <!-- Apple Segmented Control: 4 Tabs -->
       <nav class="segmented" role="tablist" aria-label="功能切换">
-        <button class="seg-btn active" data-tab="transfer" role="tab" aria-selected="true" type="button">互传</button>
-        <button class="seg-btn" data-tab="gallery" role="tab" aria-selected="false" type="button">手机相册</button>
-        <button class="seg-btn" data-tab="files" role="tab" aria-selected="false" type="button">手机文件</button>
+        <button class="seg-btn active" data-tab="transfer" role="tab" aria-selected="true" type="button">
+          <svg class="svg-icon xs" viewBox="0 0 24 24"><use href="#ic-transfer"/></svg>
+          <span>互传</span>
+        </button>
+        <button class="seg-btn" data-tab="gallery" role="tab" aria-selected="false" type="button">
+          <svg class="svg-icon xs" viewBox="0 0 24 24"><use href="#ic-image"/></svg>
+          <span>手机相册</span>
+        </button>
+        <button class="seg-btn" data-tab="files" role="tab" aria-selected="false" type="button">
+          <svg class="svg-icon xs" viewBox="0 0 24 24"><use href="#ic-folder"/></svg>
+          <span>手机文件</span>
+        </button>
+        <button class="seg-btn" data-tab="apps" role="tab" aria-selected="false" type="button">
+          <svg class="svg-icon xs" viewBox="0 0 24 24"><use href="#ic-pkg"/></svg>
+          <span>应用管理</span>
+        </button>
       </nav>
 
       <!-- Compact Action Buttons -->
@@ -1643,9 +1771,63 @@
       </div>
     </section>
 
+    <!-- ============================================================ -->
+    <!-- TAB 4: 应用管理 -->
+    <!-- ============================================================ -->
+    <section id="tab-apps" class="tab-panel">
+      <!-- Install APK Card -->
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">
+              <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-pkg"/></svg>
+              <span>无线安装 APK 到手机</span>
+            </h2>
+            <p class="section-sub">通过无线 ADB 直接覆盖或全新安装应用，安装完成后自动清理临时包</p>
+          </div>
+        </div>
+
+        <div id="apkDropzone" class="apk-dropzone" tabindex="0">
+          <div class="drop-icon">
+            <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-upload"/></svg>
+          </div>
+          <p class="drop-title">拖拽或选择 .apk 安装包安装到手机</p>
+          <p class="drop-desc">安装过程中如手机弹出确认提示框，请在手机端点击「允许/确认」</p>
+          <div class="drop-btns">
+            <button id="btnPickApk" class="btn btn-soft" type="button">选择 .apk 文件</button>
+          </div>
+          <input id="apkInstallInput" type="file" accept=".apk,application/vnd.android.package-archive" hidden />
+        </div>
+
+        <div id="apkInstallStatus" class="apk-install-status"></div>
+      </div>
+
+      <!-- Installed Third-Party Apps List -->
+      <div class="card">
+        <div class="toolbar-row">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <h2 class="section-title">手机已装第三方应用</h2>
+            <span id="appsCountBadge" class="count-pill">0 个</span>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <div class="search-wrap" style="min-width:220px">
+              <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-search"/></svg>
+              <input id="appsSearchInput" class="search-input" type="search" placeholder="搜索应用包名..." />
+            </div>
+            <button id="btnAppsRefresh" class="btn btn-icon" type="button" title="刷新应用列表">
+              <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="appsList" class="app-list"></div>
+      </div>
+    </section>
+
     <div class="foot-note">
       <span id="pcInfoText">本机局域网 IP：检测中...</span>
-      <span>轻传 2.1 · 纯局域网无损直传，无需上传云端</span>
+      <span>轻传 2.2 · 纯局域网无损直传，无需上传云端</span>
     </div>
   </main>
 
@@ -2358,6 +2540,7 @@
       exitAllSelectModes();
       if (tab === 'gallery' && !galleryLoadedOnce) loadGallery(true);
       if (tab === 'files' && !fsLoadedOnce) loadFsDir(fsCurrentPath);
+      if (tab === 'apps' && !appsLoadedOnce) loadPhoneApps();
     }
 
     document.querySelectorAll('.seg-btn').forEach((b) => {
@@ -4148,6 +4331,234 @@
       const res = await apiJson('/api/scrcpy', { method: 'POST' });
       showToast(res.ok ? (res.message || '正在启动投屏...') : (res.error || '投屏启动失败'));
     });
+
+    /* ================================================================
+     * 15. Phone App Manager (Tab 4: APK Install / Backup / Uninstall)
+     * ================================================================ */
+    let appsLoadedOnce = false;
+    let allPhoneApps = [];
+    let apkInstalling = false;
+
+    function renderPhoneApps() {
+      const listEl = $('appsList');
+      const q = ($('appsSearchInput').value || '').trim().toLowerCase();
+      const filtered = q
+        ? allPhoneApps.filter((a) => a.pkg.toLowerCase().includes(q) || a.apkPath.toLowerCase().includes(q))
+        : allPhoneApps;
+
+      $('appsCountBadge').textContent = q
+        ? `${filtered.length} / ${allPhoneApps.length} 个`
+        : `${allPhoneApps.length} 个`;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-state">
+          <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-pkg"/></svg>
+          <span>${q ? '没有匹配该关键词的第三方应用' : '暂无第三方应用记录'}</span>
+        </div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((app) => `
+        <div class="app-row" data-pkg="${escapeHtml(app.pkg)}">
+          <div class="app-icon-box">
+            <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-pkg"/></svg>
+          </div>
+          <div class="app-info">
+            <div class="app-pkg" title="${escapeHtml(app.pkg)}">${escapeHtml(app.pkg)}</div>
+            <div class="app-path" title="${escapeHtml(app.apkPath)}">${escapeHtml(app.apkPath)}</div>
+          </div>
+          <div class="app-actions">
+            <button class="btn-mini soft btn-app-backup" type="button" data-pkg="${escapeHtml(app.pkg)}">
+              <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-download"/></svg>
+              <span>备份 APK</span>
+            </button>
+            <button class="btn-mini danger btn-app-uninstall" type="button" data-pkg="${escapeHtml(app.pkg)}">
+              <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-trash"/></svg>
+              <span>卸载</span>
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('.btn-app-backup').forEach((btn) => {
+        btn.addEventListener('click', () => backupPhoneApp(btn.dataset.pkg, btn));
+      });
+      listEl.querySelectorAll('.btn-app-uninstall').forEach((btn) => {
+        btn.addEventListener('click', () => uninstallPhoneApp(btn.dataset.pkg, btn));
+      });
+    }
+
+    async function loadPhoneApps() {
+      const listEl = $('appsList');
+      listEl.innerHTML = `<div class="empty-state">
+        <span class="spinner"></span>
+        <span>正在通过无线 ADB 读取手机应用列表...</span>
+      </div>`;
+      try {
+        const res = await apiJson('/api/phone/apps');
+        if (!res.ok) {
+          appsLoadedOnce = false;
+          allPhoneApps = [];
+          $('appsCountBadge').textContent = '0 个';
+          listEl.innerHTML = `<div class="empty-state">
+            <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-alert"/></svg>
+            <span>${escapeHtml(res.error || '无法读取手机应用列表')}</span>
+            <button id="btnAppsRetry" class="btn btn-soft" type="button">重新连接并读取</button>
+          </div>`;
+          const retryBtn = $('btnAppsRetry');
+          if (retryBtn) retryBtn.addEventListener('click', loadPhoneApps);
+          return;
+        }
+        appsLoadedOnce = true;
+        allPhoneApps = Array.isArray(res.apps) ? res.apps : [];
+        renderPhoneApps();
+      } catch (err) {
+        appsLoadedOnce = false;
+        listEl.innerHTML = `<div class="empty-state">
+          <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-alert"/></svg>
+          <span>读取失败：${escapeHtml(err.message)}</span>
+        </div>`;
+      }
+    }
+
+    function setApkInstallStatus(type, html) {
+      const el = $('apkInstallStatus');
+      if (!type) {
+        el.className = 'apk-install-status';
+        el.innerHTML = '';
+        return;
+      }
+      el.className = `apk-install-status show ${type}`;
+      el.innerHTML = html;
+    }
+
+    async function installApkFile(file) {
+      if (!file || apkInstalling) return;
+      if (!/\.apk$/i.test(file.name || '')) {
+        showToast('请选择 .apk 后缀的安装包文件');
+        return;
+      }
+      apkInstalling = true;
+      $('apkDropzone').classList.add('busy');
+      setApkInstallStatus('loading', `<span class="spinner"></span><span>正在上传并安装「${escapeHtml(file.name)}」（${fmtSize(file.size)}），如手机弹出确认框请点击允许...</span>`);
+
+      try {
+        const fd = new FormData();
+        fd.append('apk', file, file.name);
+        const resp = await fetch('/api/phone/apps/install', {
+          method: 'POST',
+          body: fd,
+        });
+        const data = await resp.json().catch(() => ({ ok: false, message: '服务器返回异常' }));
+        if (data.ok) {
+          setApkInstallStatus('ok', `<svg class="svg-icon sm" style="color:var(--green)" viewBox="0 0 24 24"><use href="#ic-check"/></svg><span>${escapeHtml(data.message || '安装成功')}</span>`);
+          showToast(data.message || 'APK 安装成功');
+          loadPhoneApps();
+        } else {
+          setApkInstallStatus('err', `<svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-alert"/></svg><span>${escapeHtml(data.message || '安装失败')}</span>`);
+          showToast(data.message || 'APK 安装失败');
+        }
+      } catch (err) {
+        setApkInstallStatus('err', `<svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-alert"/></svg><span>安装出错：${escapeHtml(err.message)}</span>`);
+        showToast('安装出错：' + err.message);
+      } finally {
+        apkInstalling = false;
+        $('apkDropzone').classList.remove('busy');
+        $('apkInstallInput').value = '';
+      }
+    }
+
+    async function backupPhoneApp(pkg, btn) {
+      if (!pkg) return;
+      const origHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner" style="width:12px;height:12px"></span><span>提取中...</span>';
+      try {
+        const resp = await fetch(`/api/phone/apps/backup?pkg=${encodeURIComponent(pkg)}`);
+        if (!resp.ok) {
+          const errData = await resp.json().catch(() => ({}));
+          showToast(errData.error || '备份 APK 失败');
+          return;
+        }
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${pkg}.apk`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast(`已开始下载 ${pkg}.apk`);
+      } catch (err) {
+        showToast('备份失败：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+      }
+    }
+
+    async function uninstallPhoneApp(pkg, btn) {
+      if (!pkg) return;
+      const ok = await showConfirm(
+        '卸载手机应用',
+        `确定从手机卸载「${pkg}」吗？卸载后该应用的本地数据将被清除。`,
+        '确认卸载',
+        true,
+      );
+      if (!ok) return;
+
+      btn.disabled = true;
+      try {
+        const res = await apiJson('/api/phone/apps/uninstall', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pkg }),
+        });
+        if (res.ok) {
+          showToast(res.message || `已卸载 ${pkg}`);
+          allPhoneApps = allPhoneApps.filter((a) => a.pkg !== pkg);
+          renderPhoneApps();
+        } else {
+          showToast(res.message || '卸载失败');
+          btn.disabled = false;
+        }
+      } catch (err) {
+        showToast('卸载出错：' + err.message);
+        btn.disabled = false;
+      }
+    }
+
+    const apkDz = $('apkDropzone');
+    $('btnPickApk').addEventListener('click', (e) => {
+      e.stopPropagation();
+      $('apkInstallInput').click();
+    });
+    apkDz.addEventListener('click', () => $('apkInstallInput').click());
+    $('apkInstallInput').addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (f) installApkFile(f);
+    });
+    ['dragenter', 'dragover'].forEach((ev) => {
+      apkDz.addEventListener(ev, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        apkDz.classList.add('dragover');
+      });
+    });
+    ['dragleave', 'drop'].forEach((ev) => {
+      apkDz.addEventListener(ev, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        apkDz.classList.remove('dragover');
+      });
+    });
+    apkDz.addEventListener('drop', (e) => {
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) installApkFile(f);
+    });
+    $('appsSearchInput').addEventListener('input', renderPhoneApps);
+    $('btnAppsRefresh').addEventListener('click', loadPhoneApps);
 
     // Initial state + SSE live updates
     apiJson('/api/state').then(renderState).catch(() => {});

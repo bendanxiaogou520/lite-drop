@@ -66,7 +66,7 @@ public class LiteDropServer {
     private static final String TAG = "LiteDropServer";
     public static final int DROP_PORT = 53318;
     public static final int UDP_INPUT_PORT = 53319;
-    public static final String VERSION = "2.1.0";
+    public static final String VERSION = "2.2.0";
     public static final String TOKEN = "litedrop-lan-v1";
     private static final String BEACON_RAW_URL = "";
     private static final String PREFS_NAME = "litedrop_prefs";

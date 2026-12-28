@@ -1833,6 +1833,592 @@
       color: rgba(255, 255, 255, 0.72);
     }
 
+    /* ================= V2.2: FILES FILTER PILLS ================= */
+    .files-filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-pill {
+      appearance: none;
+      border: none;
+      background: var(--bg);
+      color: var(--text-2);
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+
+    .filter-pill.active {
+      background: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .filter-pill:active { opacity: 0.78; }
+
+    .filter-count {
+      font-size: 11px;
+      opacity: 0.85;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ================= V2.2: REMOTE TOP SEGMENTED CONTROL & BIG TRACKPAD ================= */
+    .remote-top-seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: rgba(118, 118, 128, 0.14);
+      padding: 3px;
+      border-radius: 12px;
+      gap: 3px;
+      margin-bottom: 12px;
+    }
+
+    [data-theme="dark"] .remote-top-seg {
+      background: rgba(118, 118, 128, 0.28);
+    }
+
+    .remote-top-seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-2);
+      height: 36px;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 650;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    .remote-top-seg-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    [data-theme="dark"] .remote-top-seg-btn.active {
+      background: #2C2C2E;
+      color: #FFFFFF;
+      box-shadow: none;
+    }
+
+    .bigpad-card {
+      padding: 12px;
+    }
+
+    .bigpad-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .bigpad-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .bigpad-title {
+      font-size: 13.5px;
+      font-weight: 650;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .bigpad-badge {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--green);
+      background: var(--green-soft);
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .sens-seg {
+      display: inline-flex;
+      background: var(--bg);
+      padding: 2px;
+      border-radius: 9px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .sens-seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-2);
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .sens-seg-btn.active {
+      background: var(--surface);
+      color: var(--accent);
+    }
+
+    [data-theme="dark"] .sens-seg-btn.active {
+      background: #2C2C2E;
+      color: var(--accent);
+    }
+
+    .bigpad-surface {
+      position: relative;
+      width: 100%;
+      height: clamp(296px, 44vh, 410px);
+      border-radius: 18px;
+      background: linear-gradient(180deg, #EFEFF4 0%, #E7E7EE 100%);
+      border: 0.5px solid var(--sep);
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    [data-theme="dark"] .bigpad-surface {
+      background: linear-gradient(180deg, #1F1F23 0%, #17171A 100%);
+      border-color: rgba(255, 255, 255, 0.10);
+    }
+
+    .bigpad-guide {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      text-align: center;
+      color: var(--text-3);
+      padding: 0 22px;
+      pointer-events: none;
+    }
+
+    .bigpad-guide-title {
+      font-size: 15px;
+      font-weight: 650;
+      color: var(--text-2);
+    }
+
+    .bigpad-guide-sub {
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--text-3);
+    }
+
+    .big-mouse-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .big-mouse-btn {
+      appearance: none;
+      border: none;
+      background: var(--bg);
+      color: var(--text);
+      height: 52px;
+      border-radius: 14px;
+      font-size: 14.5px;
+      font-weight: 650;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: background 0.12s ease, transform 0.1s ease;
+    }
+
+    .big-mouse-btn:active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      transform: scale(0.985);
+    }
+
+    .big-quick-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .big-qbtn {
+      appearance: none;
+      border: none;
+      background: var(--bg);
+      color: var(--text);
+      height: 38px;
+      padding: 0 8px;
+      border-radius: 11px;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .big-qbtn:active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* ================= V2.2: APPLE CINEMA STREAMING PLAYER ================= */
+    .cinema-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      background: #000000;
+      color: #FFFFFF;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .cinema-modal.open { display: flex; }
+
+    .cinema-stage {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000000;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    .cinema-video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000000;
+      display: block;
+    }
+
+    .cinema-top {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: calc(var(--safe-top) + 8px) 14px 12px;
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0) 100%);
+      transition: opacity 0.24s ease, transform 0.24s ease;
+    }
+
+    .cinema-modal.cinema-fs .cinema-top {
+      padding-top: 12px;
+      padding-left: 20px;
+      padding-right: 20px;
+    }
+
+    .cinema-modal.controls-hidden .cinema-top {
+      opacity: 0;
+      transform: translateY(-10px);
+      pointer-events: none;
+    }
+
+    .cinema-title-group {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .cinema-title {
+      font-size: 15px;
+      font-weight: 650;
+      color: #FFFFFF;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cinema-sub {
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.68);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cinema-top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .cinema-icon-btn {
+      appearance: none;
+      border: none;
+      background: rgba(255, 255, 255, 0.16);
+      color: #FFFFFF;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .cinema-icon-btn:active { background: rgba(255, 255, 255, 0.30); }
+
+    .cinema-seek-badge {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%) scale(0.92);
+      z-index: 6;
+      background: rgba(20, 20, 24, 0.76);
+      color: #FFFFFF;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 650;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .cinema-seek-badge.left { left: 10%; }
+    .cinema-seek-badge.right { right: 10%; }
+
+    .cinema-seek-badge.show {
+      opacity: 1;
+      transform: translateY(-50%) scale(1);
+    }
+
+    .cinema-resume-pill {
+      position: absolute;
+      left: 50%;
+      bottom: 112px;
+      transform: translateX(-50%) translateY(8px);
+      z-index: 7;
+      background: rgba(28, 28, 32, 0.86);
+      border: 0.5px solid rgba(255, 255, 255, 0.16);
+      color: #FFFFFF;
+      padding: 7px 10px 7px 14px;
+      border-radius: 999px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      font-weight: 550;
+      white-space: nowrap;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .cinema-resume-pill.show {
+      display: inline-flex;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .cinema-resume-reset {
+      appearance: none;
+      border: none;
+      background: rgba(10, 132, 255, 0.92);
+      color: #FFFFFF;
+      height: 24px;
+      padding: 0 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .cinema-bottom {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 5;
+      padding: 18px 14px calc(max(env(safe-area-inset-bottom, 0px), var(--safe-bot)) + 10px);
+      background: linear-gradient(0deg, rgba(0, 0, 0, 0.84) 0%, rgba(0, 0, 0, 0) 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: opacity 0.24s ease, transform 0.24s ease;
+    }
+
+    .cinema-modal.cinema-fs .cinema-bottom {
+      padding: 14px 22px 14px;
+    }
+
+    .cinema-modal.controls-hidden .cinema-bottom {
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+    }
+
+    .cinema-progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .cinema-time {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.85);
+      font-variant-numeric: tabular-nums;
+      min-width: 42px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .cinema-range {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.28);
+      outline: none;
+    }
+
+    .cinema-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #FFFFFF;
+    }
+
+    .cinema-ctrl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .cinema-ctrl-left, .cinema-ctrl-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cinema-play-btn {
+      appearance: none;
+      border: none;
+      background: rgba(255, 255, 255, 0.18);
+      color: #FFFFFF;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .cinema-play-btn:active { background: rgba(255, 255, 255, 0.32); }
+
+    .cinema-pill-btn {
+      appearance: none;
+      border: none;
+      background: rgba(255, 255, 255, 0.16);
+      color: #FFFFFF;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 650;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cinema-pill-btn:active { background: rgba(255, 255, 255, 0.30); }
+    .cinema-pill-btn.active { background: #0A84FF; color: #FFFFFF; }
+
+    .cinema-speed-wrap {
+      position: relative;
+    }
+
+    .cinema-speed-menu {
+      position: absolute;
+      right: 0;
+      bottom: 42px;
+      display: none;
+      align-items: center;
+      gap: 4px;
+      padding: 5px;
+      border-radius: 999px;
+      background: rgba(28, 28, 32, 0.92);
+      border: 0.5px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      z-index: 10;
+    }
+
+    .cinema-speed-menu.open { display: inline-flex; }
+
+    .cinema-speed-opt {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.82);
+      height: 28px;
+      padding: 0 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 650;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cinema-speed-opt.active {
+      background: #0A84FF;
+      color: #FFFFFF;
+    }
+
     /* Toast */
     .toast {
       position: fixed;
@@ -1904,6 +2490,14 @@
       <g id="ic-vol-up"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="18" y1="9" x2="18" y2="15"/><line x1="15" y1="12" x2="21" y2="12"/></g>
       <g id="ic-vol-down"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="15" y1="12" x2="21" y2="12"/></g>
       <g id="ic-sliders"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></g>
+      <g id="ic-pause"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></g>
+      <g id="ic-fullscreen"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></g>
+      <g id="ic-fullscreen-exit"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></g>
+      <g id="ic-backspace"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></g>
+      <g id="ic-enter"><polyline points="9 10 4 15 9 20"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></g>
+      <g id="ic-rewind"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></g>
+      <g id="ic-forward"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></g>
+      <g id="ic-film"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><line x1="2" y1="12" x2="22" y2="12"/></g>
     </defs>
   </svg>
 
@@ -1912,7 +2506,7 @@
     <div class="header-top">
       <div class="title-wrap">
         <h1 class="title">轻传</h1>
-        <span class="ver-tag">2.1</span>
+        <span class="ver-tag">2.2</span>
       </div>
       <div class="header-actions">
         <button id="btnPcPill" class="pill-btn" type="button">
@@ -2146,6 +2740,15 @@
               <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-close"/></svg>
             </button>
           </div>
+
+          <div class="files-filter-bar" role="tablist" aria-label="文件筛选">
+            <button id="btnFilterAll" class="filter-pill active" type="button" data-file-filter="all">全部</button>
+            <button id="btnFilterVideo" class="filter-pill" type="button" data-file-filter="video">
+              <svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#ic-film"/></svg>
+              <span>仅看视频</span>
+              <span id="videoFilterCount" class="filter-count"></span>
+            </button>
+          </div>
         </div>
 
         <div id="fileListBox" class="file-list" style="margin-top:10px">
@@ -2156,6 +2759,85 @@
 
     <!-- ==================== TAB 3: 遥控 ==================== -->
     <div id="view-remote" class="tab-view">
+      <!-- Top Apple Segmented Control: 实时画面 | 大触控板 -->
+      <div id="remoteTopSeg" class="remote-top-seg" role="tablist" aria-label="遥控模式切换">
+        <button id="btnSegLive" class="remote-top-seg-btn" type="button" data-remote-view="live" role="tab" aria-selected="false">
+          <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-desktop"/></svg>
+          <span>实时画面</span>
+        </button>
+        <button id="btnSegBigPad" class="remote-top-seg-btn active" type="button" data-remote-view="bigpad" role="tab" aria-selected="true">
+          <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-touch"/></svg>
+          <span>大触控板</span>
+        </button>
+      </div>
+
+      <!-- Mode A: 躺床无线大触控板 & 极速键盘 (零延迟、省电省流量) -->
+      <div id="remoteBigPadWrap">
+        <section class="card bigpad-card">
+          <div class="bigpad-head">
+            <div class="bigpad-title-wrap">
+              <span class="bigpad-title">无线大触控板</span>
+              <span class="bigpad-badge">零延迟省电</span>
+            </div>
+            <div class="sens-seg" role="tablist" aria-label="灵敏度">
+              <button class="sens-seg-btn" type="button" data-sens-tier="slow">慢</button>
+              <button class="sens-seg-btn active" type="button" data-sens-tier="std">标准</button>
+              <button class="sens-seg-btn" type="button" data-sens-tier="fast">快</button>
+            </div>
+          </div>
+
+          <div id="bigTrackpadSurface" class="bigpad-surface">
+            <div class="bigpad-guide">
+              <svg class="svg-icon" style="width:32px;height:32px;color:var(--accent)" viewBox="0 0 24 24"><use href="#ic-touch"/></svg>
+              <div class="bigpad-guide-title">MacBook 风格大触控板</div>
+              <div class="bigpad-guide-sub">单指滑动移动光标 · 单指轻点左键<br/>双指轻点右键 · 双指上下滑滚轮</div>
+            </div>
+            <div id="bigTapRipple" class="tap-ripple"></div>
+          </div>
+
+          <div class="big-mouse-row">
+            <button id="btnBigMouseLeft" class="big-mouse-btn" type="button">左键</button>
+            <button id="btnBigMouseRight" class="big-mouse-btn" type="button">右键</button>
+          </div>
+        </section>
+
+        <!-- Bottom Fast Wireless Keyboard Bar -->
+        <section class="card big-kbd-card">
+          <div class="kbd-row">
+            <input id="bigTypeInput" class="input-field" type="text" placeholder="手机输入法打字或语音输入，直达电脑光标..." />
+            <button id="btnBigSendType" class="btn-primary" type="button">发送</button>
+          </div>
+          <div class="big-quick-grid">
+            <button class="big-qbtn" type="button" data-big-key="backspace">
+              <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-backspace"/></svg>
+              <span>退格</span>
+            </button>
+            <button class="big-qbtn" type="button" data-big-key="enter">
+              <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-enter"/></svg>
+              <span>回车</span>
+            </button>
+            <button class="big-qbtn" type="button" data-big-ctrl="win_d">
+              <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-desktop"/></svg>
+              <span>Win+D</span>
+            </button>
+            <button class="big-qbtn" type="button" data-big-ctrl="media_play_pause">
+              <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-playpause"/></svg>
+              <span>播放/暂停</span>
+            </button>
+            <button class="big-qbtn" type="button" data-big-ctrl="vol_down">
+              <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-vol-down"/></svg>
+              <span>音量-</span>
+            </button>
+            <button class="big-qbtn" type="button" data-big-ctrl="vol_up">
+              <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-vol-up"/></svg>
+              <span>音量+</span>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Mode B: 实时画面 + 串流 + 媒体与电源控制 -->
+      <div id="remoteLiveWrap" style="display:none">
       <!-- Top Quick Banner: Artemis 120Hz + Live Screen Switch -->
       <section class="card remote-banner">
         <button id="btnArtemis" class="artemis-btn" type="button">
@@ -2329,6 +3011,7 @@
           <button id="btnQuickCancelShutdown" class="link-btn" style="color:var(--orange);font-size:12px" type="button">取消</button>
         </div>
       </section>
+      </div><!-- /remoteLiveWrap -->
     </div>
   </main>
 
@@ -2364,7 +3047,7 @@
     </div>
   </div>
 
-  <!-- Fullscreen Preview Modal (Photo / Video) -->
+  <!-- Fullscreen Preview Modal (Photo) -->
   <div id="previewModal" class="preview-modal" role="dialog" aria-modal="true">
     <div class="preview-top">
       <div id="previewTitle" class="preview-title">预览</div>
@@ -2379,6 +3062,73 @@
         <svg class="svg-icon" style="width:16px;height:16px" viewBox="0 0 24 24"><use href="#ic-download"/></svg>
         <span>保存到手机</span>
       </button>
+    </div>
+  </div>
+
+  <!-- Apple Cinema Streaming Video Player Modal (Zero Storage, HTTP Range) -->
+  <div id="cinemaModal" class="cinema-modal" role="dialog" aria-modal="true" aria-label="影院播放器">
+    <div id="cinemaStage" class="cinema-stage">
+      <video id="cinemaVideo" class="cinema-video" playsinline webkit-playsinline preload="metadata"></video>
+
+      <div class="cinema-top">
+        <div class="cinema-title-group">
+          <div id="cinemaTitle" class="cinema-title">视频播放</div>
+          <div id="cinemaSub" class="cinema-sub">电脑无线直看 · 0 占用手机存储</div>
+        </div>
+        <div class="cinema-top-actions">
+          <button id="btnCinemaSave" class="cinema-icon-btn" type="button" aria-label="保存到手机">
+            <svg class="svg-icon" style="width:17px;height:17px" viewBox="0 0 24 24"><use href="#ic-download"/></svg>
+          </button>
+          <button id="btnCinemaClose" class="cinema-icon-btn" type="button" aria-label="关闭播放器">
+            <svg class="svg-icon" style="width:18px;height:18px" viewBox="0 0 24 24"><use href="#ic-close"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="cinemaSeekLeft" class="cinema-seek-badge left">
+        <svg class="svg-icon" style="width:16px;height:16px" viewBox="0 0 24 24"><use href="#ic-rewind"/></svg>
+        <span>快退 10 秒</span>
+      </div>
+      <div id="cinemaSeekRight" class="cinema-seek-badge right">
+        <span>快进 10 秒</span>
+        <svg class="svg-icon" style="width:16px;height:16px" viewBox="0 0 24 24"><use href="#ic-forward"/></svg>
+      </div>
+
+      <div id="cinemaResumePill" class="cinema-resume-pill">
+        <span id="cinemaResumeText">已从 00:00 续播</span>
+        <button id="btnCinemaRestart" class="cinema-resume-reset" type="button">重头播放</button>
+      </div>
+
+      <div class="cinema-bottom">
+        <div class="cinema-progress-wrap">
+          <span id="cinemaCurTime" class="cinema-time">00:00</span>
+          <input id="cinemaRange" class="cinema-range" type="range" min="0" max="1000" step="1" value="0" aria-label="播放进度" />
+          <span id="cinemaDurTime" class="cinema-time">00:00</span>
+        </div>
+        <div class="cinema-ctrl-row">
+          <div class="cinema-ctrl-left">
+            <button id="btnCinemaPlay" class="cinema-play-btn" type="button" aria-label="播放或暂停">
+              <svg class="svg-icon" style="width:18px;height:18px" viewBox="0 0 24 24"><use id="cinemaPlayIcon" href="#ic-play"/></svg>
+            </button>
+          </div>
+          <div class="cinema-ctrl-right">
+            <div class="cinema-speed-wrap">
+              <div id="cinemaSpeedMenu" class="cinema-speed-menu" role="menu">
+                <button class="cinema-speed-opt" type="button" data-cinema-rate="0.75">0.75x</button>
+                <button class="cinema-speed-opt active" type="button" data-cinema-rate="1">1.0x</button>
+                <button class="cinema-speed-opt" type="button" data-cinema-rate="1.25">1.25x</button>
+                <button class="cinema-speed-opt" type="button" data-cinema-rate="1.5">1.5x</button>
+                <button class="cinema-speed-opt" type="button" data-cinema-rate="2">2.0x</button>
+              </div>
+              <button id="btnCinemaSpeed" class="cinema-pill-btn" type="button">1.0x</button>
+            </div>
+            <button id="btnCinemaFs" class="cinema-pill-btn" type="button" aria-label="横屏全屏">
+              <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use id="cinemaFsIcon" href="#ic-fullscreen"/></svg>
+              <span id="cinemaFsLabel">横屏全屏</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -2967,9 +3717,26 @@
       currentPath: '',
       parentPath: '',
       items: [],
+      filterMode: 'all', // 'all' | 'video'
       searchTimer: null,
       previewItem: null
     };
+
+    const STREAM_VIDEO_RE = /\.(mp4|mkv|webm|mov)$/i;
+    function isFilterVideoFile(item) {
+      if (!item || item.isDir || item.type === 'dir') return false;
+      return STREAM_VIDEO_RE.test(String(item.name || ''));
+    }
+
+    function setPcFileFilter(mode) {
+      pcFiles.filterMode = mode === 'video' ? 'video' : 'all';
+      $('btnFilterAll').classList.toggle('active', pcFiles.filterMode === 'all');
+      $('btnFilterVideo').classList.toggle('active', pcFiles.filterMode === 'video');
+      renderPcFileList();
+    }
+
+    $('btnFilterAll').addEventListener('click', () => setPcFileFilter('all'));
+    $('btnFilterVideo').addEventListener('click', () => setPcFileFilter('video'));
 
     function updateFilesOfflineBanner() {
       const online = !!getPcBaseUrl() && appState.pcOnline;
@@ -3071,9 +3838,24 @@
     }
 
     function renderPcFileList() {
-      const items = pcFiles.items;
+      const allItems = pcFiles.items || [];
+      const videoCount = allItems.filter(isFilterVideoFile).length;
+      const countEl = $('videoFilterCount');
+      if (countEl) countEl.textContent = videoCount > 0 ? `(${videoCount})` : '';
+
+      const items = pcFiles.filterMode === 'video'
+        ? allItems.filter(isFilterVideoFile)
+        : allItems;
+
       if (!items.length) {
-        $('fileListBox').innerHTML = '<div class="empty-state">当前目录为空</div>';
+        if (pcFiles.filterMode === 'video') {
+          $('fileListBox').innerHTML = `<div class="empty-state"><div>当前目录没有 .mp4/.mkv/.webm/.mov 视频</div><button class="btn-soft" type="button" id="btnResetVideoFilter">查看全部文件</button></div>`;
+          const resetBtn = $('btnResetVideoFilter');
+          if (resetBtn) resetBtn.addEventListener('click', () => setPcFileFilter('all'));
+        } else {
+          $('fileListBox').innerHTML = '<div class="empty-state">当前目录为空</div>';
+        }
+        pcFiles.sortedItems = [];
         return;
       }
 
@@ -3083,6 +3865,8 @@
         if (ad !== bd) return ad - bd;
         return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN');
       });
+
+      const progressMap = loadVideoProgressMap();
 
       $('fileListBox').innerHTML = sorted.map((item, idx) => {
         const info = classifyPcFile(item);
@@ -3094,7 +3878,11 @@
         const metaParts = [];
         if (isDir) metaParts.push('文件夹');
         else if (item.size != null) metaParts.push(formatBytes(item.size) || '0 B');
-        if (item.mtime) metaParts.push(formatDateShort(item.mtime));
+        if (info.kind === 'video' && item.path && progressMap[item.path] && progressMap[item.path].time > 5) {
+          metaParts.push('上次看到 ' + formatMediaTime(progressMap[item.path].time));
+        } else if (item.mtime) {
+          metaParts.push(formatDateShort(item.mtime));
+        }
 
         const rightBtn = isDir
           ? `<svg class="svg-icon" style="width:17px;height:17px;color:var(--text-3)" viewBox="0 0 24 24"><use href="#ic-chevron-right"/></svg>`
@@ -3130,17 +3918,391 @@
       }
     }
 
+    /* ---- Apple Cinema Streaming Player (Zero Storage, HTTP Range, Auto-Resume) ---- */
+    const VIDEO_PROGRESS_KEY = 'litedrop-video-progress-v1';
+
+    function loadVideoProgressMap() {
+      try {
+        const raw = localStorage.getItem(VIDEO_PROGRESS_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return (parsed && typeof parsed === 'object') ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveVideoProgress(path, currentTime, duration) {
+      if (!path) return;
+      const t = Number(currentTime) || 0;
+      const d = Number(duration) || 0;
+      const map = loadVideoProgressMap();
+      const finished = d > 0 && (d - t <= 8 || (t / d) >= 0.96);
+      if (t <= 5 || finished) {
+        if (map[path]) {
+          delete map[path];
+          try { localStorage.setItem(VIDEO_PROGRESS_KEY, JSON.stringify(map)); } catch {}
+        }
+        return;
+      }
+      map[path] = { time: Math.floor(t), duration: Math.floor(d), updatedAt: Date.now() };
+      const keys = Object.keys(map);
+      if (keys.length > 100) {
+        keys.sort((a, b) => (map[a].updatedAt || 0) - (map[b].updatedAt || 0));
+        while (keys.length > 100) {
+          delete map[keys.shift()];
+        }
+      }
+      try { localStorage.setItem(VIDEO_PROGRESS_KEY, JSON.stringify(map)); } catch {}
+    }
+
+    function clearVideoProgress(path) {
+      if (!path) return;
+      const map = loadVideoProgressMap();
+      if (map[path]) {
+        delete map[path];
+        try { localStorage.setItem(VIDEO_PROGRESS_KEY, JSON.stringify(map)); } catch {}
+      }
+    }
+
+    function formatMediaTime(sec) {
+      const s = Math.max(0, Math.floor(Number(sec) || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      const pad = (n) => (n < 10 ? '0' + n : String(n));
+      return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`;
+    }
+
+    const cinema = {
+      open: false,
+      item: null,
+      isFs: false,
+      rate: 1,
+      seeking: false,
+      controlsTimer: null,
+      resumeTimer: null,
+      seekBadgeTimer: null,
+      lastSaveAt: 0,
+      pendingResumeSec: 0,
+      lastTapTime: 0,
+      lastTapSide: '',
+      singleTapTimer: null
+    };
+
+    const cinemaVideo = $('cinemaVideo');
+
+    function syncCinemaPlayIcon() {
+      const paused = cinemaVideo.paused;
+      $('cinemaPlayIcon').setAttribute('href', paused ? '#ic-play' : '#ic-pause');
+    }
+
+    function syncCinemaTimeUi() {
+      const dur = Number.isFinite(cinemaVideo.duration) && cinemaVideo.duration > 0 ? cinemaVideo.duration : 0;
+      const cur = Number.isFinite(cinemaVideo.currentTime) ? cinemaVideo.currentTime : 0;
+      $('cinemaCurTime').textContent = formatMediaTime(cur);
+      $('cinemaDurTime').textContent = formatMediaTime(dur);
+      if (!cinema.seeking && dur > 0) {
+        $('cinemaRange').value = String(Math.round((cur / dur) * 1000));
+      }
+    }
+
+    function showCinemaControls(autoHide = true) {
+      $('cinemaModal').classList.remove('controls-hidden');
+      clearTimeout(cinema.controlsTimer);
+      if (autoHide && !cinemaVideo.paused) {
+        cinema.controlsTimer = setTimeout(() => {
+          if (cinema.open && !cinemaVideo.paused && !$('cinemaSpeedMenu').classList.contains('open')) {
+            $('cinemaModal').classList.add('controls-hidden');
+          }
+        }, 3500);
+      }
+    }
+
+    function toggleCinemaControls() {
+      const hidden = $('cinemaModal').classList.contains('controls-hidden');
+      if (hidden) {
+        showCinemaControls(true);
+      } else {
+        clearTimeout(cinema.controlsTimer);
+        $('cinemaSpeedMenu').classList.remove('open');
+        $('cinemaModal').classList.add('controls-hidden');
+      }
+    }
+
+    function showCinemaSeekFeedback(side) {
+      const el = side === 'left' ? $('cinemaSeekLeft') : $('cinemaSeekRight');
+      const other = side === 'left' ? $('cinemaSeekRight') : $('cinemaSeekLeft');
+      other.classList.remove('show');
+      el.classList.add('show');
+      clearTimeout(cinema.seekBadgeTimer);
+      cinema.seekBadgeTimer = setTimeout(() => {
+        el.classList.remove('show');
+      }, 650);
+    }
+
+    function seekCinemaBy(deltaSec) {
+      const dur = Number.isFinite(cinemaVideo.duration) && cinemaVideo.duration > 0 ? cinemaVideo.duration : 0;
+      const cur = Number.isFinite(cinemaVideo.currentTime) ? cinemaVideo.currentTime : 0;
+      let next = cur + deltaSec;
+      if (next < 0) next = 0;
+      if (dur > 0 && next > dur) next = dur;
+      try { cinemaVideo.currentTime = next; } catch {}
+      syncCinemaTimeUi();
+      showCinemaSeekFeedback(deltaSec < 0 ? 'left' : 'right');
+      if (cinema.item && cinema.item.path) {
+        saveVideoProgress(cinema.item.path, next, dur);
+      }
+    }
+
+    function setCinemaRate(rate) {
+      const r = Number(rate) || 1;
+      cinema.rate = r;
+      try { cinemaVideo.playbackRate = r; } catch {}
+      $('btnCinemaSpeed').textContent = (r % 1 === 0 ? r.toFixed(1) : String(r)) + 'x';
+      document.querySelectorAll('[data-cinema-rate]').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.cinemaRate) === r);
+      });
+      $('cinemaSpeedMenu').classList.remove('open');
+    }
+
+    function setCinemaFullscreen(enable) {
+      cinema.isFs = !!enable;
+      $('cinemaModal').classList.toggle('cinema-fs', cinema.isFs);
+      $('cinemaFsIcon').setAttribute('href', cinema.isFs ? '#ic-fullscreen-exit' : '#ic-fullscreen');
+      $('cinemaFsLabel').textContent = cinema.isFs ? '退出全屏' : '横屏全屏';
+      const br = B();
+      if (br && typeof br.setLandscapeFullscreen === 'function') {
+        try { br.setLandscapeFullscreen(cinema.isFs); } catch {}
+      }
+    }
+
+    function hideCinemaResumePill() {
+      clearTimeout(cinema.resumeTimer);
+      $('cinemaResumePill').classList.remove('show');
+    }
+
+    function openCinemaPlayer(item) {
+      if (!item || !item.path) return;
+      cinema.open = true;
+      cinema.item = item;
+      cinema.lastSaveAt = 0;
+      cinema.pendingResumeSec = 0;
+      $('cinemaTitle').textContent = item.name || '视频播放';
+      const sizeStr = formatBytes(item.size);
+      $('cinemaSub').textContent = sizeStr ? `${sizeStr} · 电脑无线直看 · 0 占用手机存储` : '电脑无线直看 · 0 占用手机存储';
+      $('cinemaRange').value = '0';
+      $('cinemaCurTime').textContent = '00:00';
+      $('cinemaDurTime').textContent = '00:00';
+      $('cinemaSpeedMenu').classList.remove('open');
+      hideCinemaResumePill();
+      setCinemaRate(1);
+
+      const savedMap = loadVideoProgressMap();
+      const saved = savedMap[item.path];
+      if (saved && Number(saved.time) > 5) {
+        cinema.pendingResumeSec = Number(saved.time);
+      }
+
+      const streamUrl = pcFileStreamUrl(item.path, false);
+      cinemaVideo.src = streamUrl;
+      cinemaVideo.load();
+      $('cinemaModal').classList.add('open');
+      showCinemaControls(true);
+
+      const playPromise = cinemaVideo.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {});
+      }
+      syncCinemaPlayIcon();
+    }
+
+    function closeCinemaPlayer() {
+      if (!cinema.open) return;
+      if (cinema.item && cinema.item.path) {
+        saveVideoProgress(cinema.item.path, cinemaVideo.currentTime, cinemaVideo.duration);
+      }
+      if (cinema.isFs) {
+        setCinemaFullscreen(false);
+      }
+      cinema.open = false;
+      cinema.item = null;
+      cinema.pendingResumeSec = 0;
+      clearTimeout(cinema.controlsTimer);
+      clearTimeout(cinema.singleTapTimer);
+      hideCinemaResumePill();
+      $('cinemaSpeedMenu').classList.remove('open');
+      try {
+        cinemaVideo.pause();
+        cinemaVideo.removeAttribute('src');
+        cinemaVideo.load();
+      } catch {}
+      $('cinemaModal').classList.remove('open', 'controls-hidden', 'cinema-fs');
+      if (appState.activeTab === 'files') {
+        renderPcFileList();
+      }
+    }
+
+    cinemaVideo.addEventListener('loadedmetadata', () => {
+      syncCinemaTimeUi();
+      try { cinemaVideo.playbackRate = cinema.rate; } catch {}
+      if (cinema.pendingResumeSec > 5) {
+        const dur = Number.isFinite(cinemaVideo.duration) ? cinemaVideo.duration : 0;
+        const target = dur > 0 ? Math.min(cinema.pendingResumeSec, Math.max(0, dur - 10)) : cinema.pendingResumeSec;
+        cinema.pendingResumeSec = 0;
+        if (target > 5) {
+          try { cinemaVideo.currentTime = target; } catch {}
+          syncCinemaTimeUi();
+          $('cinemaResumeText').textContent = `已从 ${formatMediaTime(target)} 续播`;
+          $('cinemaResumePill').classList.add('show');
+          clearTimeout(cinema.resumeTimer);
+          cinema.resumeTimer = setTimeout(hideCinemaResumePill, 5500);
+        }
+      }
+    });
+
+    cinemaVideo.addEventListener('play', () => {
+      syncCinemaPlayIcon();
+      showCinemaControls(true);
+    });
+
+    cinemaVideo.addEventListener('pause', () => {
+      syncCinemaPlayIcon();
+      showCinemaControls(false);
+      if (cinema.open && cinema.item && cinema.item.path) {
+        saveVideoProgress(cinema.item.path, cinemaVideo.currentTime, cinemaVideo.duration);
+      }
+    });
+
+    cinemaVideo.addEventListener('timeupdate', () => {
+      syncCinemaTimeUi();
+      const now = Date.now();
+      if (cinema.open && cinema.item && cinema.item.path && now - cinema.lastSaveAt >= 2000) {
+        cinema.lastSaveAt = now;
+        saveVideoProgress(cinema.item.path, cinemaVideo.currentTime, cinemaVideo.duration);
+      }
+    });
+
+    cinemaVideo.addEventListener('ended', () => {
+      syncCinemaPlayIcon();
+      showCinemaControls(false);
+      if (cinema.item && cinema.item.path) {
+        clearVideoProgress(cinema.item.path);
+      }
+    });
+
+    $('btnCinemaClose').addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeCinemaPlayer();
+    });
+
+    $('btnCinemaSave').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (cinema.item) triggerDownloadPcFile(cinema.item);
+    });
+
+    $('btnCinemaRestart').addEventListener('click', (e) => {
+      e.stopPropagation();
+      try { cinemaVideo.currentTime = 0; } catch {}
+      if (cinema.item && cinema.item.path) clearVideoProgress(cinema.item.path);
+      hideCinemaResumePill();
+      syncCinemaTimeUi();
+      const p = cinemaVideo.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+      showToast('已从头开始播放');
+    });
+
+    $('btnCinemaPlay').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (cinemaVideo.paused) {
+        const p = cinemaVideo.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } else {
+        cinemaVideo.pause();
+      }
+    });
+
+    $('cinemaRange').addEventListener('input', (e) => {
+      e.stopPropagation();
+      cinema.seeking = true;
+      const dur = Number.isFinite(cinemaVideo.duration) && cinemaVideo.duration > 0 ? cinemaVideo.duration : 0;
+      const val = Number($('cinemaRange').value) || 0;
+      if (dur > 0) {
+        const t = (val / 1000) * dur;
+        $('cinemaCurTime').textContent = formatMediaTime(t);
+      }
+      showCinemaControls(true);
+    });
+
+    $('cinemaRange').addEventListener('change', (e) => {
+      e.stopPropagation();
+      const dur = Number.isFinite(cinemaVideo.duration) && cinemaVideo.duration > 0 ? cinemaVideo.duration : 0;
+      const val = Number($('cinemaRange').value) || 0;
+      if (dur > 0) {
+        const t = (val / 1000) * dur;
+        try { cinemaVideo.currentTime = t; } catch {}
+        if (cinema.item && cinema.item.path) saveVideoProgress(cinema.item.path, t, dur);
+      }
+      cinema.seeking = false;
+      showCinemaControls(true);
+    });
+
+    $('btnCinemaSpeed').addEventListener('click', (e) => {
+      e.stopPropagation();
+      $('cinemaSpeedMenu').classList.toggle('open');
+      showCinemaControls(true);
+    });
+
+    document.querySelectorAll('[data-cinema-rate]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setCinemaRate(Number(btn.dataset.cinemaRate));
+        showCinemaControls(true);
+      });
+    });
+
+    $('btnCinemaFs').addEventListener('click', (e) => {
+      e.stopPropagation();
+      setCinemaFullscreen(!cinema.isFs);
+      showCinemaControls(true);
+    });
+
+    $('cinemaStage').addEventListener('click', (e) => {
+      if (e.target.closest('.cinema-top, .cinema-bottom, .cinema-resume-pill')) return;
+      if ($('cinemaSpeedMenu').classList.contains('open')) {
+        $('cinemaSpeedMenu').classList.remove('open');
+        return;
+      }
+      const rect = $('cinemaStage').getBoundingClientRect();
+      const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+      const side = relX < 0.42 ? 'left' : (relX > 0.58 ? 'right' : 'center');
+      const now = performance.now();
+
+      if (side !== 'center' && cinema.lastTapSide === side && (now - cinema.lastTapTime) < 280) {
+        clearTimeout(cinema.singleTapTimer);
+        cinema.lastTapTime = 0;
+        cinema.lastTapSide = '';
+        seekCinemaBy(side === 'left' ? -10 : 10);
+        return;
+      }
+
+      cinema.lastTapTime = now;
+      cinema.lastTapSide = side;
+      clearTimeout(cinema.singleTapTimer);
+      cinema.singleTapTimer = setTimeout(() => {
+        toggleCinemaControls();
+      }, 240);
+    });
+
     function openPreviewModal(item, kind) {
+      if (kind === 'video') {
+        openCinemaPlayer(item);
+        return;
+      }
       pcFiles.previewItem = item;
       $('previewTitle').textContent = item.name || '预览';
       $('previewMeta').textContent = formatBytes(item.size) || '';
       const streamUrl = pcFileStreamUrl(item.path, false);
-
-      if (kind === 'image') {
-        $('previewBody').innerHTML = `<img src="${escapeHtml(streamUrl)}" alt="${escapeHtml(item.name || '')}" />`;
-      } else {
-        $('previewBody').innerHTML = `<video controls playsinline autoplay src="${escapeHtml(streamUrl)}"></video>`;
-      }
+      $('previewBody').innerHTML = `<img src="${escapeHtml(streamUrl)}" alt="${escapeHtml(item.name || '')}" />`;
       $('previewModal').classList.add('open');
     }
 
@@ -3232,6 +4394,7 @@
     });
 
     /* ==================== TAB 3: REMOTE CONTROL ==================== */
+    let remoteViewMode = 'bigpad'; // 'bigpad' | 'live'
     let liveEnabled = false;
     let liveMode = 'pad'; // 'pad' | 'direct'
     let liveQuality = 'smooth'; // 'smooth' | 'hd'
@@ -3244,23 +4407,103 @@
     let viewPanX = 0;
     let viewPanY = 0;
     let padSens = 1.6;
+    let padSensTier = 'std'; // 'slow' | 'std' | 'fast'
     let remoteMuted = false;
     let shutdownAt = 0;
 
+    const SENS_TIER_VALUES = { slow: 1.0, std: 1.6, fast: 2.5 };
+
+    function applySensTier(tier, save = true) {
+      const t = SENS_TIER_VALUES[tier] ? tier : 'std';
+      padSensTier = t;
+      padSens = SENS_TIER_VALUES[t];
+      $('sensSlider').value = String(padSens);
+      $('sensLabel').textContent = `灵敏度 ${padSens.toFixed(1)}x`;
+      document.querySelectorAll('[data-sens-tier]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.sensTier === t);
+      });
+      if (save) {
+        try {
+          localStorage.setItem('litedrop-pad-sens-tier', t);
+          localStorage.setItem('litedrop-pad-sens', String(padSens));
+        } catch {}
+      }
+    }
+
     try {
-      const savedSens = Number(localStorage.getItem('litedrop-pad-sens'));
-      if (Number.isFinite(savedSens) && savedSens >= 0.6 && savedSens <= 3.2) {
-        padSens = savedSens;
-        $('sensSlider').value = String(padSens);
-        $('sensLabel').textContent = `灵敏度 ${padSens.toFixed(1)}x`;
+      const savedTier = localStorage.getItem('litedrop-pad-sens-tier');
+      if (savedTier && SENS_TIER_VALUES[savedTier]) {
+        applySensTier(savedTier, false);
+      } else {
+        const savedSens = Number(localStorage.getItem('litedrop-pad-sens'));
+        if (Number.isFinite(savedSens) && savedSens >= 0.6 && savedSens <= 3.2) {
+          padSens = savedSens;
+          $('sensSlider').value = String(padSens);
+          $('sensLabel').textContent = `灵敏度 ${padSens.toFixed(1)}x`;
+          const inferred = savedSens <= 1.2 ? 'slow' : (savedSens >= 2.1 ? 'fast' : 'std');
+          padSensTier = inferred;
+          document.querySelectorAll('[data-sens-tier]').forEach((btn) => {
+            btn.classList.toggle('active', btn.dataset.sensTier === inferred);
+          });
+        }
       }
     } catch {}
+
+    document.querySelectorAll('[data-sens-tier]').forEach((btn) => {
+      btn.addEventListener('click', () => applySensTier(btn.dataset.sensTier, true));
+    });
 
     $('sensSlider').addEventListener('input', () => {
       padSens = Number($('sensSlider').value) || 1.6;
       $('sensLabel').textContent = `灵敏度 ${padSens.toFixed(1)}x`;
+      const inferred = padSens <= 1.2 ? 'slow' : (padSens >= 2.1 ? 'fast' : 'std');
+      padSensTier = inferred;
+      document.querySelectorAll('[data-sens-tier]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.sensTier === inferred);
+      });
       try { localStorage.setItem('litedrop-pad-sens', String(padSens)); } catch {}
     });
+
+    function setRemoteViewMode(mode) {
+      const next = mode === 'live' ? 'live' : 'bigpad';
+      remoteViewMode = next;
+      const isLive = next === 'live';
+
+      $('btnSegLive').classList.toggle('active', isLive);
+      $('btnSegLive').setAttribute('aria-selected', isLive ? 'true' : 'false');
+      $('btnSegBigPad').classList.toggle('active', !isLive);
+      $('btnSegBigPad').setAttribute('aria-selected', !isLive ? 'true' : 'false');
+
+      $('remoteBigPadWrap').style.display = isLive ? 'none' : 'block';
+      $('remoteLiveWrap').style.display = isLive ? 'block' : 'none';
+
+      if (!isLive) {
+        // 切到大触控板时自动停止拉取实时画面流，省电省流量、零延迟
+        if (isLiveFs) setLiveFullscreen(false);
+        liveEnabled = false;
+        $('toggleLiveScreen').checked = false;
+        $('trackpadSurface').classList.remove('live-on');
+        $('remoteControlsBar').classList.remove('show');
+        $('btnZoomReset').classList.remove('show');
+        stopLiveLoop();
+      } else {
+        // 切到实时画面时自动开启画面流
+        liveEnabled = true;
+        $('toggleLiveScreen').checked = true;
+        $('trackpadSurface').classList.add('live-on');
+        $('remoteControlsBar').classList.add('show');
+        viewZoom = 1;
+        viewPanX = 0;
+        viewPanY = 0;
+        $('liveBadge').textContent = '连接画面中...';
+        if (appState.activeTab === 'remote') {
+          startLiveLoop();
+        }
+      }
+    }
+
+    $('btnSegLive').addEventListener('click', () => setRemoteViewMode('live'));
+    $('btnSegBigPad').addEventListener('click', () => setRemoteViewMode('bigpad'));
 
     // Artemis 120Hz launcher
     $('btnArtemis').addEventListener('click', () => {
@@ -3338,10 +4581,7 @@
 
     window.__openRemoteView = () => {
       switchTab('remote');
-      if (!liveEnabled) {
-        $('toggleLiveScreen').checked = true;
-        $('toggleLiveScreen').dispatchEvent(new Event('change'));
-      }
+      setRemoteViewMode('live');
     };
 
     // Coalesce rapid move events to 1 packet per animation frame
@@ -3568,6 +4808,12 @@
     }
 
     window.__onExitLandscapeFullscreen = () => {
+      if (cinema.isFs) {
+        cinema.isFs = false;
+        $('cinemaModal').classList.remove('cinema-fs');
+        $('cinemaFsIcon').setAttribute('href', '#ic-fullscreen');
+        $('cinemaFsLabel').textContent = '横屏全屏';
+      }
       if (isLiveFs) {
         isLiveFs = false;
         fsPanelOpen = false;
@@ -3791,6 +5037,132 @@
 
     $('btnMouseLeft').addEventListener('click', () => sendRemoteHttp({ cmd: 'click' }));
     $('btnMouseRight').addEventListener('click', () => sendRemoteHttp({ cmd: 'rclick' }));
+
+    /* ---- V2.2 Big Trackpad Gesture Engine & Fast Keyboard Bar ---- */
+    const bigPadEl = $('bigTrackpadSurface');
+    const btp = {
+      maxFingers: 0,
+      startTime: 0,
+      lastX: 0,
+      lastY: 0,
+      movedDist: 0,
+      lastTapTime: 0,
+      lastScrollY: 0,
+      lastScrollDelta: 0
+    };
+
+    function showBigTapRipple(clientX, clientY) {
+      const rect = bigPadEl.getBoundingClientRect();
+      const rp = $('bigTapRipple');
+      rp.style.left = (clientX - rect.left) + 'px';
+      rp.style.top = (clientY - rect.top) + 'px';
+      rp.classList.remove('pop');
+      void rp.offsetWidth;
+      rp.classList.add('pop');
+      setTimeout(() => rp.classList.remove('pop'), 240);
+    }
+
+    bigPadEl.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      scrollVel = 0;
+      const touches = e.touches;
+      if (touches.length > btp.maxFingers) btp.maxFingers = touches.length;
+
+      if (touches.length === 1) {
+        btp.startTime = performance.now();
+        btp.lastX = touches[0].clientX;
+        btp.lastY = touches[0].clientY;
+        btp.movedDist = 0;
+      } else if (touches.length === 2) {
+        btp.lastScrollY = (touches[0].clientY + touches[1].clientY) / 2;
+        btp.lastScrollDelta = 0;
+      }
+    }, { passive: false });
+
+    bigPadEl.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      const touches = e.touches;
+
+      if (touches.length === 1 && btp.maxFingers === 1) {
+        const cx = touches[0].clientX;
+        const cy = touches[0].clientY;
+        const dx = cx - btp.lastX;
+        const dy = cy - btp.lastY;
+        btp.lastX = cx;
+        btp.lastY = cy;
+        btp.movedDist += Math.hypot(dx, dy);
+        queueMouseMove(dx * padSens, dy * padSens);
+      } else if (touches.length === 2) {
+        const midY = (touches[0].clientY + touches[1].clientY) / 2;
+        const scrollDy = midY - btp.lastScrollY;
+        btp.lastScrollY = midY;
+        btp.movedDist += Math.abs(scrollDy);
+        const wheelDelta = Math.round(scrollDy * 3.4);
+        if (wheelDelta !== 0) {
+          btp.lastScrollDelta = wheelDelta;
+          sendUdpFast({ cmd: 'scroll', delta: wheelDelta });
+        }
+      }
+    }, { passive: false });
+
+    bigPadEl.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      if (e.touches.length > 0) return;
+
+      const dt = performance.now() - btp.startTime;
+      if (btp.maxFingers === 1 && dt < 240 && btp.movedDist < 10) {
+        showBigTapRipple(btp.lastX, btp.lastY);
+        const now = performance.now();
+        if (now - btp.lastTapTime < 290) {
+          sendRemoteHttp({ cmd: 'dblclick' });
+          btp.lastTapTime = 0;
+        } else {
+          sendRemoteHttp({ cmd: 'click' });
+          btp.lastTapTime = now;
+        }
+      } else if (btp.maxFingers === 2 && dt < 280 && btp.movedDist < 16) {
+        sendRemoteHttp({ cmd: 'rclick' });
+      } else if (btp.maxFingers === 2 && Math.abs(btp.lastScrollDelta) > 10) {
+        scrollVel = btp.lastScrollDelta * 0.85;
+        startInertialScroll();
+      }
+
+      btp.maxFingers = 0;
+      btp.lastScrollDelta = 0;
+    }, { passive: false });
+
+    $('btnBigMouseLeft').addEventListener('click', () => sendRemoteHttp({ cmd: 'click' }));
+    $('btnBigMouseRight').addEventListener('click', () => sendRemoteHttp({ cmd: 'rclick' }));
+
+    function sendBigTypeInput() {
+      const txt = $('bigTypeInput').value;
+      if (!txt) return showToast('请先输入文字');
+      sendRemoteHttp({ cmd: 'type', text: txt });
+      $('bigTypeInput').value = '';
+      showToast('已发送到电脑光标处');
+    }
+
+    $('btnBigSendType').addEventListener('click', sendBigTypeInput);
+    $('bigTypeInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        sendBigTypeInput();
+      }
+    });
+
+    document.querySelectorAll('[data-big-key]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.bigKey;
+        if (k) sendRemoteHttp({ cmd: 'key', key: k });
+      });
+    });
+
+    document.querySelectorAll('[data-big-ctrl]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const act = btn.dataset.bigCtrl;
+        if (act) sendRemoteControl(act);
+      });
+    });
 
     // Keyboard input
     function sendTypeInput() {

@@ -20,7 +20,14 @@
 
 ---
 
-## What's New in v2.1.0
+## What's New in v2.2.0
+
+- **MacBook-Style Big Trackpad & Fast Wireless Keyboard (Phone Remote)**: Added a top Apple segmented switch (**Live Screen | Big Trackpad**) in the Android Remote tab. Big Trackpad mode pauses screen streaming for zero-latency, battery-saving control with 3-tier sensitivity (`Slow` / `Standard` / `Fast`), single-tap left click, two-finger tap right click, two-finger inertial scrolling, instant Chinese/IME text input, and quick action keys (`Backspace`, `Enter`, `Win+D`, `Play/Pause`, `Vol-`, `Vol+`).
+- **Cinema HTTP Range Video Streaming Player (Phone PC-Files)**: Added a **Videos Only** filter pill with live counts and a built-in Apple Cinema streaming player that plays PC `.mp4/.mkv/.webm/.mov` videos directly over LAN HTTP `Range` with zero phone storage used—featuring `0.75x–2.0x` playback speed, double-tap left/right `±10s` seek, landscape fullscreen toggle, and automatic resume memory.
+- **PC Web Console Tab 4 — Phone App Manager**: Added a 4th **Apps** tab to the Windows web console powered by wireless ADB: drag-and-drop `.apk` installation onto Android, view & search all installed third-party packages, 1-click APK extraction/backup download, and double-confirmed uninstall (safely blocking system apps).
+- **Custom Apple iOS-Style Floating Notification Banner (`PhoneStatusTray.exe`)**: Replaced native Windows 11 balloon tips (which are easily swallowed by Focus Assist) with a custom non-focus-stealing light iOS floating banner featuring smooth slide/fade animation, hover-to-hold, 5-second auto-dismiss, and a 1-click blue pill button to copy extracted verification codes.
+
+### Previous Highlights (v2.1.0)
 
 - **Real-Time Phone Notification Mirror & 1-Click OTP Copy**: Mirrors important Android notifications (WeChat, QQ, SMS, email, work apps) to your Windows desktop tray in real time, smartly filtering out ongoing media players, progress bars, and promo ads. Automatically extracts 4–8 digit SMS verification codes so clicking the Windows toast copies the code to your clipboard in one tap, with tray-level mute toggle and per-app blacklist management.
 - **Fullscreen Remote Quick Touch Bar & PC Media/Power Controls**: Centered Apple-glass floating toolbar in landscape fullscreen remote view with instant shortcuts (`Ctrl+C`, `Ctrl+V`, `Win+D`, `Alt+Tab`), 3-tier stream quality (`HD` / `Smooth` / `Eco`), expandable remote control panel (volume up/down/mute, previous/play-pause/next track, 1-tap Lock & Sleep), and `open_remote` direct-launch Intent support.
@@ -63,7 +70,7 @@ flowchart LR
 
 ## Comparison
 
-| Feature | LiteDrop v2.1 | Chat Apps (WeChat / Telegram) | LocalSend | AirDrop |
+| Feature | LiteDrop v2.2 | Chat Apps (WeChat / Telegram) | LocalSend | AirDrop |
 | :--- | :---: | :---: | :---: | :---: |
 | **Windows ↔ Android native workflow** | Yes | Yes | Yes | No (Apple only) |
 | **Zero cloud / 100% local LAN** | Yes | No | Yes | Yes |
@@ -85,9 +92,9 @@ flowchart LR
 
 Download the latest release assets from [GitHub Releases](https://github.com/bendanxiaogou520/lite-drop/releases/latest):
 
-1. **Android**: Install `LiteDrop-Android-v2.1.0.apk`, launch the app, and grant notification, notification listener (optional, for desktop notification mirror), and all-files storage permissions (`MANAGE_EXTERNAL_STORAGE`) so background transfers, gallery browsing, and full-storage access work seamlessly.
+1. **Android**: Install `LiteDrop-Android-v2.2.0.apk`, launch the app, and grant notification, notification listener (optional, for desktop notification mirror), and all-files storage permissions (`MANAGE_EXTERNAL_STORAGE`) so background transfers, gallery browsing, and full-storage access work seamlessly.
 2. **Windows** (requires [Node.js 18+](https://nodejs.org/)):
-   - Extract `LiteDrop-Windows-v2.1.0.zip` to any folder.
+   - Extract `LiteDrop-Windows-v2.2.0.zip` to any folder.
    - Double-click `PhoneStatusTray.exe` to start the floating pill and background server silently, **or** run `launch.vbs` / `launch.ps1` to open the web console at `http://127.0.0.1:19876`.
 3. Connect both devices to the same Wi-Fi, mobile hotspot, or Tailscale tailnet. Within seconds the pill turns green—or scan the **Pair QR** code from the PC console to connect instantly.
 

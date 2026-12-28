@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 const UI_HOST = '127.0.0.1';
 const UI_PORT = 19876;
 const DROP_PORT = 53318;
@@ -1770,7 +1770,8 @@ async function handleRemoteRoutes(req, res, reqUrl, withCors) {
   }
 
   if (req.method === 'POST' && pathname === '/api/remote/input') {
-    const body = await readJsonBody(req).catch(() => ({}));
+    const rawBody = await readJsonBody(req).catch(() => ({}));
+    const body = normalizeRemoteInputPayload(rawBody);
     const payload = Buffer.from(JSON.stringify(body), 'utf8');
     try {
       const result = await requestTrayBridge('/input', { method: 'POST', bodyBuf: payload, timeoutMs: 4000 });
@@ -1938,6 +1939,416 @@ async function handleNotifyRoutes(req, res, reqUrl, withCors) {
       sendJson(res, 200, { ok: true, forwarded: bridgeRes.status === 200, trayStatus: bridgeRes.status }, withCors);
     } catch (err) {
       sendJson(res, 200, { ok: true, forwarded: false, error: `托盘服务未就绪：${err.message}` }, withCors);
+    }
+    return true;
+  }
+
+  return false;
+}
+
+// ============================================================
+// Helper: Normalize Remote Trackpad / Keyboard Input Payload (v2.2)
+// ============================================================
+function normalizeRemoteInputPayload(raw) {
+  if (!raw || typeof raw !== 'object') return {};
+  const out = { ...raw };
+  let cmd = typeof out.cmd === 'string' ? out.cmd.trim().toLowerCase() : '';
+  if (!cmd && (typeof out.dx === 'number' || typeof out.dy === 'number')) {
+    cmd = 'move';
+  } else if (cmd === 'move_rel' || cmd === 'moverel' || cmd === 'rel_move') {
+    cmd = 'move';
+  } else if (cmd === 'text') {
+    cmd = 'type';
+  } else if (cmd === 'left_click' || cmd === 'lclick') {
+    cmd = 'click';
+  } else if (cmd === 'right_click') {
+    cmd = 'rclick';
+  }
+  if (cmd === 'scroll' && out.delta === undefined && typeof out.dy === 'number') {
+    out.delta = out.dy;
+  }
+  if (cmd) out.cmd = cmd;
+  return out;
+}
+
+// ============================================================
+// Helper: Phone App Manager via Wireless ADB (v2.2)
+// ============================================================
+const PKG_NAME_RE = /^[a-zA-Z0-9._]+$/;
+const MAX_APK_UPLOAD_BYTES = 600 * 1024 * 1024; // 600MB
+
+function isValidPkgName(pkg) {
+  const s = String(pkg || '').trim();
+  if (!s || s.length > 200) return false;
+  if (!PKG_NAME_RE.test(s)) return false;
+  if (s.startsWith('.') || s.endsWith('.') || s.includes('..')) return false;
+  return true;
+}
+
+async function ensureAdbSerial() {
+  let serial = await getConnectedAdbSerial();
+  if (serial) return { ok: true, serial };
+
+  const candidates = [];
+  const addCandidate = (rawIp) => {
+    const ip = String(rawIp || '').replace(/:\d+$/, '').trim();
+    if (/^(\d{1,3}\.){3}\d{1,3}$/.test(ip) && !candidates.includes(ip)) {
+      candidates.push(ip);
+    }
+  };
+  if (activePhone?.ip) addCandidate(activePhone.ip);
+  const last = loadLastPhone();
+  if (last?.ip) addCandidate(last.ip);
+  if (Array.isArray(last?.history)) last.history.forEach(addCandidate);
+  try {
+    if (fs.existsSync(ADB_STATE_FILE)) {
+      const adbState = JSON.parse(fs.readFileSync(ADB_STATE_FILE, 'utf8'));
+      if (adbState?.ip) addCandidate(adbState.ip);
+      if (adbState?.target) addCandidate(adbState.target);
+      if (Array.isArray(adbState?.history)) adbState.history.forEach(addCandidate);
+    }
+  } catch {}
+
+  const adb = getAdbPath();
+  for (const ip of candidates.slice(0, 4)) {
+    await ensureAdbConnected(ip);
+    serial = await getConnectedAdbSerial();
+    if (serial) return { ok: true, serial };
+    await execCmd(adb, ['connect', `${ip}:5555`], 3_500);
+    serial = await getConnectedAdbSerial();
+    if (serial) return { ok: true, serial };
+  }
+
+  return {
+    ok: false,
+    error: '无线 ADB 未连接，无法访问手机应用。请确保手机与电脑在同一局域网且已开启无线调试（5555 端口）。',
+  };
+}
+
+async function listThirdPartyApps(serial) {
+  const adb = getAdbPath();
+  const res = await execCmd(adb, ['-s', serial, 'shell', 'pm', 'list', 'packages', '-3', '-f'], 15_000);
+  if (res.code !== 0 && !res.stdout.trim()) {
+    return { ok: false, error: (res.stderr || '执行 pm list packages 失败').trim(), apps: [] };
+  }
+  const apps = [];
+  for (const rawLine of res.stdout.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line.startsWith('package:')) continue;
+    const body = line.slice('package:'.length);
+    const eqIdx = body.lastIndexOf('=');
+    if (eqIdx <= 0 || eqIdx >= body.length - 1) continue;
+    const apkPath = body.slice(0, eqIdx).trim();
+    const pkg = body.slice(eqIdx + 1).trim();
+    if (!apkPath || !isValidPkgName(pkg)) continue;
+    apps.push({ pkg, apkPath });
+  }
+  apps.sort((a, b) => a.pkg.localeCompare(b.pkg));
+  return { ok: true, apps };
+}
+
+function saveRequestToTempFile(req, destPath, maxBytes = MAX_APK_UPLOAD_BYTES) {
+  return new Promise((resolve, reject) => {
+    let total = 0;
+    let settled = false;
+    const ws = fs.createWriteStream(destPath);
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      try { ws.destroy(); } catch {}
+      try { if (fs.existsSync(destPath)) fs.unlinkSync(destPath); } catch {}
+      reject(err);
+    };
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        req.destroy();
+        fail(new Error('APK 文件超过 600MB 限制'));
+        return;
+      }
+      if (!ws.write(chunk)) {
+        req.pause();
+        ws.once('drain', () => req.resume());
+      }
+    });
+    req.on('error', fail);
+    req.on('aborted', () => fail(new Error('上传已中断')));
+    ws.on('error', fail);
+    req.on('end', () => {
+      ws.end(() => {
+        if (!settled) {
+          settled = true;
+          resolve(total);
+        }
+      });
+    });
+  });
+}
+
+function extractMultipartFile(rawPath, contentType, outPath) {
+  const m = /boundary=(?:"([^"]+)"|([^\s;]+))/i.exec(String(contentType || ''));
+  if (!m) throw new Error('无效的 multipart/form-data 请求头');
+  const boundary = m[1] || m[2];
+  const rawBuf = fs.readFileSync(rawPath);
+  const startBoundary = Buffer.from(`--${boundary}`);
+  const headerSep = Buffer.from('\r\n\r\n');
+  const endMarker = Buffer.from(`\r\n--${boundary}`);
+
+  let pos = rawBuf.indexOf(startBoundary);
+  while (pos !== -1) {
+    const headerStart = pos + startBoundary.length;
+    if (rawBuf[headerStart] === 0x2d && rawBuf[headerStart + 1] === 0x2d) break; // --
+    const bodySepIdx = rawBuf.indexOf(headerSep, headerStart);
+    if (bodySepIdx === -1) break;
+    const headerStr = rawBuf.subarray(headerStart, bodySepIdx).toString('utf8');
+    const bodyStart = bodySepIdx + headerSep.length;
+    const nextBoundaryIdx = rawBuf.indexOf(endMarker, bodyStart);
+    if (nextBoundaryIdx === -1) break;
+
+    const fnMatch = /filename="([^"]*)"/i.exec(headerStr) || /filename\*=UTF-8''([^\r\n;]+)/i.exec(headerStr);
+    if (fnMatch) {
+      let filename = fnMatch[1] || '';
+      try { filename = decodeURIComponent(filename); } catch {}
+      const fileBuf = rawBuf.subarray(bodyStart, nextBoundaryIdx);
+      fs.writeFileSync(outPath, fileBuf);
+      return { filename: sanitizeFilename(filename), size: fileBuf.length };
+    }
+    pos = nextBoundaryIdx + 2;
+  }
+  throw new Error('未在表单中找到上传的 APK 文件');
+}
+
+function hasZipMagic(filePath) {
+  try {
+    const fd = fs.openSync(filePath, 'r');
+    try {
+      const buf = Buffer.alloc(2);
+      const n = fs.readSync(fd, buf, 0, 2, 0);
+      return n === 2 && buf[0] === 0x50 && buf[1] === 0x4b; // 'PK'
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return false;
+  }
+}
+
+async function handlePhoneAppsRoutes(req, res, reqUrl, withCors) {
+  const pathname = reqUrl.pathname;
+
+  // 1. GET /api/phone/apps?q=
+  if (req.method === 'GET' && pathname === '/api/phone/apps') {
+    const adbConn = await ensureAdbSerial();
+    if (!adbConn.ok) {
+      sendJson(res, 503, { ok: false, error: adbConn.error, count: 0, apps: [] }, withCors);
+      return true;
+    }
+    const listRes = await listThirdPartyApps(adbConn.serial);
+    if (!listRes.ok) {
+      sendJson(res, 502, { ok: false, error: listRes.error, count: 0, apps: [] }, withCors);
+      return true;
+    }
+    const q = (reqUrl.searchParams.get('q') || '').trim().toLowerCase();
+    const apps = q
+      ? listRes.apps.filter((a) => a.pkg.toLowerCase().includes(q) || a.apkPath.toLowerCase().includes(q))
+      : listRes.apps;
+    sendJson(res, 200, {
+      ok: true,
+      serial: adbConn.serial,
+      count: apps.length,
+      total: listRes.apps.length,
+      apps,
+    }, withCors);
+    return true;
+  }
+
+  // 2. POST /api/phone/apps/install
+  if (req.method === 'POST' && pathname === '/api/phone/apps/install') {
+    const tmpId = crypto.randomUUID();
+    const tmpRaw = path.join(os.tmpdir(), `litedrop-apk-raw-${tmpId}.tmp`);
+    const tmpApk = path.join(os.tmpdir(), `litedrop-apk-install-${tmpId}.apk`);
+    const cleanup = () => {
+      try { if (fs.existsSync(tmpRaw)) fs.unlinkSync(tmpRaw); } catch {}
+      try { if (fs.existsSync(tmpApk)) fs.unlinkSync(tmpApk); } catch {}
+    };
+
+    try {
+      const contentType = String(req.headers['content-type'] || '');
+      let filename = '';
+      let fileSize = 0;
+
+      if (/multipart\/form-data/i.test(contentType)) {
+        await saveRequestToTempFile(req, tmpRaw);
+        const extracted = extractMultipartFile(tmpRaw, contentType, tmpApk);
+        filename = extracted.filename;
+        fileSize = extracted.size;
+        try { if (fs.existsSync(tmpRaw)) fs.unlinkSync(tmpRaw); } catch {}
+      } else {
+        const rawName = req.headers['x-file-name'] || reqUrl.searchParams.get('name') || '';
+        try { filename = sanitizeFilename(decodeURIComponent(String(rawName))); } catch { filename = sanitizeFilename(String(rawName)); }
+        fileSize = await saveRequestToTempFile(req, tmpApk);
+      }
+
+      if (!filename || !/\.apk$/i.test(filename)) {
+        sendJson(res, 400, { ok: false, message: '仅支持上传 .apk 安装包文件', output: '' }, withCors);
+        return true;
+      }
+      if (fileSize <= 0 || !fs.existsSync(tmpApk)) {
+        sendJson(res, 400, { ok: false, message: 'APK 文件为空，请重新选择', output: '' }, withCors);
+        return true;
+      }
+      if (!hasZipMagic(tmpApk)) {
+        sendJson(res, 400, { ok: false, message: '文件内容不是有效的 APK 安装包', output: '' }, withCors);
+        return true;
+      }
+
+      const adbConn = await ensureAdbSerial();
+      if (!adbConn.ok) {
+        sendJson(res, 503, { ok: false, message: adbConn.error, output: '' }, withCors);
+        return true;
+      }
+
+      const adb = getAdbPath();
+      const installRes = await execCmd(adb, ['-s', adbConn.serial, 'install', '-r', tmpApk], 180_000);
+      const output = `${installRes.stdout || ''}\n${installRes.stderr || ''}`.trim();
+      const succeeded = installRes.code === 0 && /Success/i.test(output);
+      if (succeeded) {
+        sendJson(res, 200, {
+          ok: true,
+          message: `已成功安装 ${filename}`,
+          output,
+        }, withCors);
+      } else {
+        const reason = installRes.timedOut
+          ? '安装超时（请在手机端确认是否弹出安装确认框）'
+          : (output.split(/\r?\n/).filter(Boolean).pop() || '安装失败');
+        sendJson(res, 400, {
+          ok: false,
+          message: `安装失败：${reason}`,
+          output,
+        }, withCors);
+      }
+      return true;
+    } catch (err) {
+      sendJson(res, 400, { ok: false, message: err?.message || '上传安装失败', output: '' }, withCors);
+      return true;
+    } finally {
+      cleanup();
+    }
+  }
+
+  // 3. GET /api/phone/apps/backup?pkg=<packageName>
+  if (req.method === 'GET' && pathname === '/api/phone/apps/backup') {
+    const pkg = (reqUrl.searchParams.get('pkg') || '').trim();
+    if (!isValidPkgName(pkg)) {
+      sendJson(res, 400, { ok: false, error: '无效的应用包名' }, withCors);
+      return true;
+    }
+
+    const adbConn = await ensureAdbSerial();
+    if (!adbConn.ok) {
+      sendJson(res, 503, { ok: false, error: adbConn.error }, withCors);
+      return true;
+    }
+
+    const listRes = await listThirdPartyApps(adbConn.serial);
+    if (!listRes.ok) {
+      sendJson(res, 502, { ok: false, error: listRes.error }, withCors);
+      return true;
+    }
+    const target = listRes.apps.find((a) => a.pkg === pkg);
+    if (!target) {
+      sendJson(res, 404, { ok: false, error: `未找到第三方应用：${pkg}` }, withCors);
+      return true;
+    }
+
+    const tmpApk = path.join(os.tmpdir(), `litedrop-backup-${crypto.randomUUID()}.apk`);
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      try { if (fs.existsSync(tmpApk)) fs.unlinkSync(tmpApk); } catch {}
+    };
+
+    try {
+      const adb = getAdbPath();
+      const pullRes = await execCmd(adb, ['-s', adbConn.serial, 'pull', target.apkPath, tmpApk], 120_000);
+      if (pullRes.code !== 0 || !fs.existsSync(tmpApk)) {
+        cleanup();
+        sendJson(res, 502, {
+          ok: false,
+          error: `提取 APK 失败：${(pullRes.stderr || pullRes.stdout || 'adb pull 失败').trim()}`,
+        }, withCors);
+        return true;
+      }
+      const stat = fs.statSync(tmpApk);
+      if (stat.size <= 0) {
+        cleanup();
+        sendJson(res, 502, { ok: false, error: '提取的 APK 文件为空' }, withCors);
+        return true;
+      }
+
+      if (withCors) setCorsHeaders(res);
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.android.package-archive',
+        'Content-Disposition': `attachment; filename="${pkg}.apk"`,
+        'Content-Length': stat.size,
+        'Cache-Control': 'no-store',
+      });
+      const rs = fs.createReadStream(tmpApk);
+      rs.on('error', () => {
+        cleanup();
+        try { res.destroy(); } catch {}
+      });
+      res.on('finish', cleanup);
+      res.on('close', cleanup);
+      rs.pipe(res);
+      return true;
+    } catch (err) {
+      cleanup();
+      sendJson(res, 500, { ok: false, error: err?.message || '备份 APK 失败' }, withCors);
+      return true;
+    }
+  }
+
+  // 4. POST /api/phone/apps/uninstall
+  if (req.method === 'POST' && pathname === '/api/phone/apps/uninstall') {
+    const body = await readJsonBody(req).catch(() => ({}));
+    const pkg = String(body.pkg || '').trim();
+    if (!isValidPkgName(pkg)) {
+      sendJson(res, 400, { ok: false, message: '无效的应用包名' }, withCors);
+      return true;
+    }
+
+    const adbConn = await ensureAdbSerial();
+    if (!adbConn.ok) {
+      sendJson(res, 503, { ok: false, message: adbConn.error }, withCors);
+      return true;
+    }
+
+    const listRes = await listThirdPartyApps(adbConn.serial);
+    if (!listRes.ok) {
+      sendJson(res, 502, { ok: false, message: listRes.error }, withCors);
+      return true;
+    }
+    const target = listRes.apps.find((a) => a.pkg === pkg);
+    if (!target) {
+      sendJson(res, 403, { ok: false, message: '仅允许卸载已安装的第三方应用，禁止卸载系统应用' }, withCors);
+      return true;
+    }
+
+    const adb = getAdbPath();
+    const unRes = await execCmd(adb, ['-s', adbConn.serial, 'uninstall', pkg], 60_000);
+    const output = `${unRes.stdout || ''}\n${unRes.stderr || ''}`.trim();
+    const succeeded = unRes.code === 0 && /Success/i.test(output);
+    if (succeeded) {
+      sendJson(res, 200, { ok: true, message: `已成功卸载 ${pkg}`, output }, withCors);
+    } else {
+      sendJson(res, 400, {
+        ok: false,
+        message: `卸载失败：${output || '未知错误'}`,
+        output,
+      }, withCors);
     }
     return true;
   }
@@ -3167,8 +3578,9 @@ const dropServer = http.createServer(async (req, res) => {
     // Remote Desktop & Win32 Bridge Proxy (exposed on :53318 for phone)
     if (await handleRemoteRoutes(req, res, reqUrl, true)) return;
 
-    // Phone Notification Mirror (exposed on :53318 for phone)
+    // Phone Notification Mirror & Phone App Manager (exposed on :53318 for phone)
     if (await handleNotifyRoutes(req, res, reqUrl, true)) return;
+    if (await handlePhoneAppsRoutes(req, res, reqUrl, true)) return;
 
     // Pair Info & Speedtest & OCR on :53318
     if (req.method === 'GET' && pathname === '/api/pair/info') {
@@ -3696,8 +4108,9 @@ const uiServer = http.createServer(async (req, res) => {
     // Remote Desktop & Win32 Bridge Proxy on :19876
     if (await handleRemoteRoutes(req, res, reqUrl, false)) return;
 
-    // Phone Notification Mirror Config on :19876
+    // Phone Notification Mirror Config & Phone App Manager on :19876
     if (await handleNotifyRoutes(req, res, reqUrl, false)) return;
+    if (await handlePhoneAppsRoutes(req, res, reqUrl, false)) return;
 
     // Local history thumbnail (v1.1)
     if (req.method === 'GET' && pathname === '/api/local-thumb') {
@@ -3834,8 +4247,10 @@ const udpInput = dgram.createSocket({ type: 'udp4', reuseAddr: true });
 udpInput.on('message', (buf) => {
   try {
     const msg = JSON.parse(buf.toString('utf8'));
-    if (!msg || msg.t !== LITEDROP_TOKEN || !msg.cmd) return;
-    const { t: _ignored, ...forwardPayload } = msg;
+    if (!msg || msg.t !== LITEDROP_TOKEN) return;
+    const { t: _ignored, ...rawForward } = msg;
+    const forwardPayload = normalizeRemoteInputPayload(rawForward);
+    if (!forwardPayload.cmd) return;
     const payloadBuf = Buffer.from(JSON.stringify(forwardPayload), 'utf8');
     const outReq = http.request({
       host: TRAY_BRIDGE_HOST,
@@ -3894,11 +4309,11 @@ dropServer.on('error', (err) => {
 });
 
 uiServer.listen(UI_PORT, UI_HOST, () => {
-  console.log(`LiteDrop 2.0 UI listening on http://${UI_HOST}:${UI_PORT}`);
+  console.log(`LiteDrop ${APP_VERSION} UI listening on http://${UI_HOST}:${UI_PORT}`);
 });
 
 dropServer.listen(DROP_PORT, '0.0.0.0', () => {
-  console.log(`LiteDrop 2.0 Receiver listening on 0.0.0.0:${DROP_PORT}`);
+  console.log(`LiteDrop ${APP_VERSION} Receiver listening on 0.0.0.0:${DROP_PORT}`);
   probeKnownPhones({ includeDeep: true }).catch(() => {});
   syncBeaconIfNeeded().catch(() => {});
 });

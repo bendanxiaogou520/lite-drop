@@ -125,6 +125,387 @@ namespace PhoneStatusTrayApp
         Error = 2
     }
 
+    public class IosNotifyBannerForm : Form
+    {
+        private readonly float _scale;
+        private readonly System.Windows.Forms.Timer _animTimer;
+        private readonly System.Windows.Forms.Timer _holdTimer;
+        private readonly Action<string> _onCodeCopied;
+
+        private string _appName = "";
+        private string _title = "";
+        private string _body = "";
+        private string _code = "";
+        private bool _copied = false;
+        private bool _hovering = false;
+        private bool _hoverClose = false;
+        private bool _hoverCopy = false;
+
+        private int _animPhase = 0; // 1 = fadeIn, 0 = hold, 2 = fadeOut
+        private int _targetY = 0;
+        private int _startY = 0;
+        private double _animStep = 0.0;
+
+        private Rectangle _closeRect = Rectangle.Empty;
+        private Rectangle _copyBtnRect = Rectangle.Empty;
+
+        protected override bool ShowWithoutActivation
+        {
+            get { return true; }
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ExStyle |= 0x00000080 | 0x08000000; // WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
+                return cp;
+            }
+        }
+
+        public IosNotifyBannerForm(Action<string> onCodeCopied)
+        {
+            _onCodeCopied = onCodeCopied;
+
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition = FormStartPosition.Manual;
+            ShowInTaskbar = false;
+            TopMost = true;
+            DoubleBuffered = true;
+            BackColor = Color.FromArgb(255, 255, 255);
+            Opacity = 0.0;
+
+            using (Graphics g = CreateGraphics())
+            {
+                _scale = Math.Max(1.0f, g.DpiX / 96f);
+            }
+
+            _animTimer = new System.Windows.Forms.Timer { Interval = 16 };
+            _animTimer.Tick += OnAnimTick;
+
+            _holdTimer = new System.Windows.Forms.Timer { Interval = 5000 };
+            _holdTimer.Tick += delegate
+            {
+                _holdTimer.Stop();
+                if (!_hovering)
+                {
+                    StartFadeOut();
+                }
+            };
+        }
+
+        public void ShowNotification(string appName, string title, string body, string code)
+        {
+            _appName = string.IsNullOrEmpty(appName) ? "手机通知" : appName;
+            _title = title ?? "";
+            _body = string.IsNullOrEmpty(body) ? "收到一条新通知" : body;
+            _code = (code ?? "").Trim();
+            _copied = false;
+            _hovering = false;
+            _hoverClose = false;
+            _hoverCopy = false;
+
+            int w = (int)(352 * _scale);
+            bool hasTitle = !string.IsNullOrEmpty(_title) && !string.Equals(_title, _appName, StringComparison.OrdinalIgnoreCase);
+            bool hasCode = !string.IsNullOrEmpty(_code);
+            int h = (int)((hasCode ? 124 : (hasTitle ? 98 : 84)) * _scale);
+
+            Size = new Size(w, h);
+            UpdateBannerRegion();
+
+            Rectangle wa = Screen.PrimaryScreen.WorkingArea;
+            int x = wa.Right - Width - (int)(16 * _scale);
+            _targetY = wa.Bottom - Height - (int)(14 * _scale);
+            _startY = _targetY + (int)(16 * _scale);
+
+            _holdTimer.Stop();
+            _holdTimer.Interval = 5000;
+            _animTimer.Stop();
+
+            Location = new Point(x, _startY);
+            Opacity = 0.0;
+            _animPhase = 1;
+            _animStep = 0.0;
+
+            if (!Visible)
+            {
+                Show();
+            }
+            Invalidate();
+            _animTimer.Start();
+        }
+
+        private void StartFadeOut()
+        {
+            if (!Visible) return;
+            _holdTimer.Stop();
+            _animPhase = 2;
+            _animStep = 0.0;
+            if (!_animTimer.Enabled)
+            {
+                _animTimer.Start();
+            }
+        }
+
+        private void OnAnimTick(object sender, EventArgs e)
+        {
+            if (_animPhase == 1)
+            {
+                _animStep += 0.11;
+                if (_animStep >= 1.0)
+                {
+                    _animStep = 1.0;
+                    Opacity = 0.98;
+                    Top = _targetY;
+                    _animPhase = 0;
+                    _animTimer.Stop();
+                    if (!_hovering)
+                    {
+                        _holdTimer.Start();
+                    }
+                    return;
+                }
+                double ease = 1.0 - Math.Pow(1.0 - _animStep, 3.0);
+                Opacity = 0.98 * ease;
+                Top = _startY + (int)Math.Round((_targetY - _startY) * ease);
+            }
+            else if (_animPhase == 2)
+            {
+                if (_hovering)
+                {
+                    Opacity = 0.98;
+                    Top = _targetY;
+                    _animPhase = 0;
+                    _animTimer.Stop();
+                    return;
+                }
+                _animStep += 0.09;
+                if (_animStep >= 1.0)
+                {
+                    _animTimer.Stop();
+                    _animPhase = 0;
+                    Opacity = 0.0;
+                    Hide();
+                    return;
+                }
+                Opacity = 0.98 * (1.0 - _animStep);
+            }
+            else
+            {
+                _animTimer.Stop();
+            }
+        }
+
+        private void UpdateBannerRegion()
+        {
+            int radius = (int)(16 * _scale);
+            using (GraphicsPath path = CreateRoundRect(new Rectangle(0, 0, Width, Height), radius))
+            {
+                Region oldRegion = Region;
+                Region = new Region(path);
+                if (oldRegion != null) oldRegion.Dispose();
+            }
+        }
+
+        private static GraphicsPath CreateRoundRect(Rectangle r, int radius)
+        {
+            int d = Math.Max(2, radius * 2);
+            GraphicsPath gp = new GraphicsPath();
+            gp.AddArc(r.X, r.Y, d, d, 180, 90);
+            gp.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            gp.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            gp.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            gp.CloseFigure();
+            return gp;
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            _hovering = true;
+            _holdTimer.Stop();
+            if (_animPhase == 2)
+            {
+                _animPhase = 0;
+                _animTimer.Stop();
+                Opacity = 0.98;
+                Top = _targetY;
+            }
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            _hovering = false;
+            _hoverClose = false;
+            _hoverCopy = false;
+            Cursor = Cursors.Default;
+            Invalidate();
+            if (Visible && _animPhase == 0)
+            {
+                _holdTimer.Stop();
+                _holdTimer.Interval = _copied ? 1200 : 2500;
+                _holdTimer.Start();
+            }
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            bool hc = _closeRect.Contains(e.Location);
+            bool hb = !_copyBtnRect.IsEmpty && _copyBtnRect.Contains(e.Location);
+            if (hc != _hoverClose || hb != _hoverCopy)
+            {
+                _hoverClose = hc;
+                _hoverCopy = hb;
+                Cursor = (hc || hb) ? Cursors.Hand : Cursors.Default;
+                Invalidate();
+            }
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left) return;
+
+            if (_closeRect.Contains(e.Location))
+            {
+                StartFadeOut();
+                return;
+            }
+
+            if (!_copyBtnRect.IsEmpty && _copyBtnRect.Contains(e.Location) && !string.IsNullOrEmpty(_code))
+            {
+                try
+                {
+                    Clipboard.SetText(_code);
+                    _copied = true;
+                    Invalidate();
+                    if (_onCodeCopied != null) _onCodeCopied(_code);
+                    _holdTimer.Stop();
+                    _holdTimer.Interval = 1200;
+                    _holdTimer.Start();
+                }
+                catch { }
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            int radius = (int)(16 * _scale);
+            int padX = (int)(15 * _scale);
+            int padY = (int)(12 * _scale);
+
+            using (GraphicsPath bgPath = CreateRoundRect(new Rectangle(0, 0, Width - 1, Height - 1), radius))
+            using (SolidBrush bgBrush = new SolidBrush(Color.FromArgb(255, 255, 255)))
+            using (Pen borderPen = new Pen(Color.FromArgb(224, 224, 230), 1f))
+            {
+                g.FillPath(bgBrush, bgPath);
+                g.DrawPath(borderPen, bgPath);
+            }
+
+            // Top row: blue accent dot + App Name + Close button
+            int dotSize = (int)(8 * _scale);
+            int dotY = padY + (int)(5 * _scale);
+            using (SolidBrush dotBrush = new SolidBrush(Color.FromArgb(0, 122, 255)))
+            {
+                g.FillEllipse(dotBrush, padX, dotY, dotSize, dotSize);
+            }
+
+            int closeSize = (int)(22 * _scale);
+            _closeRect = new Rectangle(Width - padX - closeSize, padY - (int)(2 * _scale), closeSize, closeSize);
+            if (_hoverClose)
+            {
+                using (SolidBrush hb = new SolidBrush(Color.FromArgb(242, 242, 247)))
+                {
+                    g.FillEllipse(hb, _closeRect);
+                }
+            }
+            using (Pen xPen = new Pen(_hoverClose ? Color.FromArgb(60, 60, 67) : Color.FromArgb(142, 142, 147), 1.5f * _scale))
+            {
+                xPen.StartCap = LineCap.Round;
+                xPen.EndCap = LineCap.Round;
+                int m = (int)(6 * _scale);
+                g.DrawLine(xPen, _closeRect.Left + m, _closeRect.Top + m, _closeRect.Right - m, _closeRect.Bottom - m);
+                g.DrawLine(xPen, _closeRect.Right - m, _closeRect.Top + m, _closeRect.Left + m, _closeRect.Bottom - m);
+            }
+
+            int curY = padY;
+            Rectangle appRect = new Rectangle(padX + dotSize + (int)(7 * _scale), curY, Width - padX * 2 - dotSize - closeSize - (int)(12 * _scale), (int)(18 * _scale));
+            using (Font appFont = new Font("Microsoft YaHei UI", 8.5f, FontStyle.Bold))
+            {
+                TextRenderer.DrawText(g, _appName, appFont, appRect, Color.FromArgb(99, 99, 102),
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+            }
+            curY += (int)(21 * _scale);
+
+            bool hasTitle = !string.IsNullOrEmpty(_title) && !string.Equals(_title, _appName, StringComparison.OrdinalIgnoreCase);
+            if (hasTitle)
+            {
+                Rectangle titleRect = new Rectangle(padX, curY, Width - padX * 2, (int)(20 * _scale));
+                using (Font titleFont = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Bold))
+                {
+                    TextRenderer.DrawText(g, _title, titleFont, titleRect, Color.FromArgb(0, 0, 0),
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+                }
+                curY += (int)(22 * _scale);
+            }
+
+            int bodyHeight = (int)((!string.IsNullOrEmpty(_code) ? 34 : 38) * _scale);
+            Rectangle bodyRect = new Rectangle(padX, curY, Width - padX * 2, bodyHeight);
+            using (Font bodyFont = new Font("Microsoft YaHei UI", 9.0f, FontStyle.Regular))
+            {
+                TextRenderer.DrawText(g, _body, bodyFont, bodyRect, Color.FromArgb(58, 58, 60),
+                    TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+            }
+
+            if (!string.IsNullOrEmpty(_code))
+            {
+                int btnH = (int)(28 * _scale);
+                int btnY = Height - padY - btnH;
+                string btnText = _copied ? ("已复制 " + _code) : ("复制 " + _code);
+                using (Font btnFont = new Font("Microsoft YaHei UI", 8.5f, FontStyle.Bold))
+                {
+                    Size measured = TextRenderer.MeasureText(btnText, btnFont);
+                    int btnW = Math.Min(Width - padX * 2, measured.Width + (int)(22 * _scale));
+                    _copyBtnRect = new Rectangle(padX, btnY, btnW, btnH);
+                    Color btnBg = _copied
+                        ? Color.FromArgb(52, 199, 89)
+                        : (_hoverCopy ? Color.FromArgb(0, 108, 232) : Color.FromArgb(0, 122, 255));
+                    using (GraphicsPath bp = CreateRoundRect(_copyBtnRect, btnH / 2))
+                    using (SolidBrush bb = new SolidBrush(btnBg))
+                    {
+                        g.FillPath(bb, bp);
+                    }
+                    TextRenderer.DrawText(g, btnText, btnFont, _copyBtnRect, Color.White,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                }
+            }
+            else
+            {
+                _copyBtnRect = Rectangle.Empty;
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _animTimer.Stop();
+                _animTimer.Dispose();
+                _holdTimer.Stop();
+                _holdTimer.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
+
     public class CapsuleForm : Form
     {
         private ConnState _adbState = ConnState.Disconnected;
@@ -685,6 +1066,7 @@ namespace PhoneStatusTrayApp
         private bool _notifyMuted = false;
         private string _lastNotifCode = "";
         private DateTime _lastNotifCodeAt = DateTime.MinValue;
+        private IosNotifyBannerForm _notifyBanner = null;
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool DestroyIcon(IntPtr hIcon);
@@ -2168,43 +2550,36 @@ namespace PhoneStatusTrayApp
                 string text = (payload.text ?? "").Trim();
                 string code = (payload.code ?? "").Trim();
 
-                string balloonTitle;
                 if (!string.IsNullOrEmpty(code))
                 {
                     _lastNotifCode = code;
                     _lastNotifCodeAt = DateTime.UtcNow;
-                    balloonTitle = string.Format("点此复制验证码 {0}", code);
-                    if (!string.IsNullOrEmpty(appName))
-                    {
-                        balloonTitle = string.Format("点此复制验证码 {0} · {1}", code, appName);
-                    }
                 }
                 else
                 {
                     _lastNotifCode = "";
                     _lastNotifCodeAt = DateTime.MinValue;
-                    if (!string.IsNullOrEmpty(appName) && !string.IsNullOrEmpty(title) && !string.Equals(appName, title, StringComparison.OrdinalIgnoreCase))
-                    {
-                        balloonTitle = appName + " · " + title;
-                    }
-                    else if (!string.IsNullOrEmpty(appName))
-                    {
-                        balloonTitle = appName;
-                    }
-                    else
-                    {
-                        balloonTitle = string.IsNullOrEmpty(title) ? "手机通知" : title;
-                    }
                 }
 
                 string balloonBody = !string.IsNullOrEmpty(text) ? text : title;
                 if (string.IsNullOrEmpty(balloonBody)) balloonBody = "收到一条新通知";
-                if (balloonTitle.Length > 63) balloonTitle = balloonTitle.Substring(0, 63);
                 if (balloonBody.Length > 240) balloonBody = balloonBody.Substring(0, 240) + "...";
 
                 try
                 {
-                    _trayIcon.ShowBalloonTip(5000, balloonTitle, balloonBody, ToolTipIcon.Info);
+                    if (_notifyBanner == null || _notifyBanner.IsDisposed)
+                    {
+                        _notifyBanner = new IosNotifyBannerForm(delegate(string copiedCode)
+                        {
+                            SafeUi(delegate
+                            {
+                                _capsule.ShowFlash(CapsuleFlashMode.Success, "已复制验证码 " + copiedCode, 2400);
+                            });
+                        });
+                    }
+                    string bannerApp = !string.IsNullOrEmpty(appName) ? appName : "手机通知";
+                    string bannerTitle = !string.IsNullOrEmpty(title) ? title : "";
+                    _notifyBanner.ShowNotification(bannerApp, bannerTitle, balloonBody, code);
                 }
                 catch { }
             });
@@ -2227,6 +2602,11 @@ namespace PhoneStatusTrayApp
         {
             try
             {
+                if (_notifyBanner != null && !_notifyBanner.IsDisposed)
+                {
+                    _notifyBanner.Close();
+                    _notifyBanner.Dispose();
+                }
                 if (_localEngine != null)
                 {
                     _localEngine.Dispose();
@@ -2753,6 +3133,7 @@ namespace PhoneStatusTrayApp
             switch (op)
             {
                 case "move":
+                case "move_rel":
                     SendMouse((int)Math.Round(cmd.dx ?? 0), (int)Math.Round(cmd.dy ?? 0), 0, MOUSEEVENTF_MOVE);
                     break;
 
@@ -2797,6 +3178,7 @@ namespace PhoneStatusTrayApp
                     break;
 
                 case "type":
+                case "text":
                     SendUnicodeText(cmd.text ?? "");
                     break;
 
