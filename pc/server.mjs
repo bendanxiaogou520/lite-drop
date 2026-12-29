@@ -768,6 +768,69 @@ function setPhoneSeen(info) {
   if (changed) {
     broadcastSse('state', buildStatePayload());
   }
+  maybeAutoHealNotifListener(next);
+}
+
+const LITEDROP_NOTIF_LISTENER_COMPONENT = 'com.litedrop.app/com.litedrop.app.LiteDropNotifService';
+let notifHealInFlight = false;
+let lastNotifHealAt = 0;
+let notifDisconnectedSince = 0;
+
+async function rebindPhoneNotifListenerViaAdb({ force = false } = {}) {
+  if (notifHealInFlight) {
+    return { ok: false, skipped: 'in_flight' };
+  }
+  const now = Date.now();
+  if (!force && now - lastNotifHealAt < 60_000) {
+    return { ok: false, skipped: 'cooldown' };
+  }
+  notifHealInFlight = true;
+  lastNotifHealAt = now;
+  try {
+    const adbConn = await ensureAdbSerial();
+    if (!adbConn.ok || !adbConn.serial) {
+      return { ok: false, error: adbConn.error || 'adb_unavailable' };
+    }
+    const adb = getAdbPath();
+    await execCmd(adb, ['-s', adbConn.serial, 'shell', 'cmd', 'notification', 'disallow_listener', LITEDROP_NOTIF_LISTENER_COMPONENT], 5_000);
+    await new Promise((r) => setTimeout(r, 450));
+    await execCmd(adb, ['-s', adbConn.serial, 'shell', 'cmd', 'notification', 'allow_listener', LITEDROP_NOTIF_LISTENER_COMPONENT], 5_000);
+    await new Promise((r) => setTimeout(r, 1200));
+
+    let connected = undefined;
+    if (activePhone?.ip) {
+      const hit = await pingPhone(activePhone.ip, activePhone.port || DROP_PORT, 2000).catch(() => null);
+      if (hit && typeof hit.notifListenerConnected === 'boolean') {
+        connected = hit.notifListenerConnected;
+        setPhoneSeen(hit);
+      }
+    }
+    return { ok: true, adbRebound: true, serial: adbConn.serial, notifListenerConnected: connected };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'adb_rebind_failed' };
+  } finally {
+    notifHealInFlight = false;
+  }
+}
+
+function maybeAutoHealNotifListener(phone) {
+  if (!phone) return;
+  if (phone.notifListenerConnected === true) {
+    notifDisconnectedSince = 0;
+    return;
+  }
+  if (phone.notifAccessGranted === true && phone.notifMirrorEnabled === true && phone.notifListenerConnected === false) {
+    const now = Date.now();
+    if (!notifDisconnectedSince) {
+      notifDisconnectedSince = now;
+      return;
+    }
+    if (!notifHealInFlight && (now - notifDisconnectedSince) >= 8_000 && (now - lastNotifHealAt) >= 60_000) {
+      rebindPhoneNotifListenerViaAdb({ force: false }).catch(() => {});
+    }
+  } else {
+    notifDisconnectedSince = 0;
+  }
 }
 
 function checkLanIpChanges() {
@@ -2241,6 +2304,8 @@ function destroyStreamSession(session) {
   }
 }
 
+let activeStreamGen = 0;
+
 function preemptActiveStreamSession() {
   if (activeStreamSession) {
     destroyStreamSession(activeStreamSession);
@@ -2459,7 +2524,8 @@ async function handleRemoteStream(req, res, reqUrl, withCors) {
   const audioPath = wantAudio && caps.audioLoopback ? findAudioLoopbackPath() : '';
   const withAudio = Boolean(wantAudio && audioPath);
 
-  // Preempt any previous stream immediately so GPU/CPU never overlap
+  // Preempt any previous stream immediately and bump generation lock so concurrent requests never leak orphan encoders
+  const myGen = ++activeStreamGen;
   preemptActiveStreamSession();
 
   let clientClosed = false;
@@ -2467,7 +2533,7 @@ async function handleRemoteStream(req, res, reqUrl, withCors) {
   req.on('close', onEarlyClose);
 
   const displayGeom = await fetchDisplayGeometry(displayIndex);
-  if (clientClosed || res.destroyed) return;
+  if (clientClosed || res.destroyed || myGen !== activeStreamGen) return;
 
   const modesToTry = [];
   if (caps.nvenc && caps.ddagrab) modesToTry.push('nvenc_dda');
@@ -2476,7 +2542,7 @@ async function handleRemoteStream(req, res, reqUrl, withCors) {
   let pipeline = null;
   let lastErr = null;
   for (const mode of modesToTry) {
-    if (clientClosed || res.destroyed) break;
+    if (clientClosed || res.destroyed || myGen !== activeStreamGen) break;
     try {
       pipeline = await startFfmpegPipeline({
         ffmpegPath,
@@ -2488,6 +2554,11 @@ async function handleRemoteStream(req, res, reqUrl, withCors) {
         withAudio,
         startupTimeoutMs: mode === 'nvenc_dda' ? 3_500 : 4_500,
       });
+      if (clientClosed || res.destroyed || myGen !== activeStreamGen) {
+        forceKillProcessTree(pipeline.audioProc);
+        forceKillProcessTree(pipeline.ffmpegProc);
+        pipeline = null;
+      }
       break;
     } catch (err) {
       lastErr = err;
@@ -2496,7 +2567,7 @@ async function handleRemoteStream(req, res, reqUrl, withCors) {
 
   req.removeListener('close', onEarlyClose);
 
-  if (clientClosed || res.destroyed) {
+  if (clientClosed || res.destroyed || myGen !== activeStreamGen) {
     if (pipeline) {
       forceKillProcessTree(pipeline.audioProc);
       forceKillProcessTree(pipeline.ffmpegProc);
@@ -2521,12 +2592,14 @@ async function handleRemoteStream(req, res, reqUrl, withCors) {
 
   const session = {
     id: crypto.randomUUID(),
+    gen: myGen,
     ffmpegProc: pipeline.ffmpegProc,
     audioProc: pipeline.audioProc,
     hasAudio: withAudio,
     res,
     destroyed: false,
     idleTimer: null,
+    backpressureSince: 0,
   };
   activeStreamSession = session;
 
@@ -2553,9 +2626,30 @@ async function handleRemoteStream(req, res, reqUrl, withCors) {
     return;
   }
 
+  const MAX_SOCKET_BACKLOG_BYTES = 2 * 1024 * 1024;
+  const HIGH_BACKLOG_BYTES = 512 * 1024;
+  const LOW_BACKLOG_BYTES = 256 * 1024;
+
   const onStdoutData = (chunk) => {
     if (session.destroyed) return;
     if (res.destroyed || res.writableEnded) return;
+    const backlog = (typeof res.writableLength === 'number' ? res.writableLength : 0)
+      + (res.socket && typeof res.socket.writableLength === 'number' ? res.socket.writableLength : 0);
+    if (backlog >= MAX_SOCKET_BACKLOG_BYTES) {
+      destroyStreamSession(session);
+      return;
+    }
+    const now = Date.now();
+    if (backlog >= HIGH_BACKLOG_BYTES) {
+      if (!session.backpressureSince) {
+        session.backpressureSince = now;
+      } else if (now - session.backpressureSince >= 3_000) {
+        destroyStreamSession(session);
+        return;
+      }
+    } else if (backlog <= LOW_BACKLOG_BYTES) {
+      session.backpressureSince = 0;
+    }
     try {
       res.write(chunk);
     } catch {
@@ -2873,8 +2967,30 @@ async function handleNotifyRoutes(req, res, reqUrl, withCors) {
           notifListenerConnected: typeof data.notifListenerConnected === 'boolean' ? data.notifListenerConnected : undefined,
         });
       }
+      if (!data?.notifListenerConnected && data?.notifAccessGranted !== false) {
+        await new Promise((r) => setTimeout(r, 700));
+        const adbRes = await rebindPhoneNotifListenerViaAdb({ force: true });
+        if (adbRes && adbRes.ok) {
+          const merged = {
+            ...(data && typeof data === 'object' ? data : {}),
+            ok: true,
+            triggered: true,
+            adbRebound: true,
+            notifListenerConnected: typeof adbRes.notifListenerConnected === 'boolean'
+              ? adbRes.notifListenerConnected
+              : Boolean(activePhone?.notifListenerConnected),
+          };
+          sendJson(res, 200, merged, withCors);
+          return true;
+        }
+      }
       sendJson(res, 200, data || { ok: false, error: '手机未返回结果' }, withCors);
     } catch (err) {
+      const adbRes = await rebindPhoneNotifListenerViaAdb({ force: true }).catch(() => null);
+      if (adbRes && adbRes.ok) {
+        sendJson(res, 200, { ok: true, triggered: true, adbRebound: true, notifListenerConnected: Boolean(adbRes.notifListenerConnected) }, withCors);
+        return true;
+      }
       sendJson(res, 200, { ok: false, error: `重连请求失败：${err.message}` }, withCors);
     }
     return true;

@@ -3018,6 +3018,69 @@ namespace PhoneStatusTrayApp
             return null;
         }
 
+        private readonly object _mouseHoldLock = new object();
+        private bool _leftButtonHeld = false;
+        private bool _rightButtonHeld = false;
+        private bool _middleButtonHeld = false;
+        private long _mouseHoldLastTickMs = 0;
+        private System.Threading.Timer _mouseHoldWatchdog = null;
+        private const long MOUSE_HOLD_TIMEOUT_MS = 15000;
+
+        private static long NowUtcMs()
+        {
+            return (long)(DateTime.UtcNow - UnixEpoch).TotalMilliseconds;
+        }
+
+        private void TouchMouseHoldActivity()
+        {
+            lock (_mouseHoldLock)
+            {
+                if (_leftButtonHeld || _rightButtonHeld || _middleButtonHeld)
+                {
+                    _mouseHoldLastTickMs = NowUtcMs();
+                }
+            }
+        }
+
+        private void ReleaseAllHeldMouseButtons()
+        {
+            bool relLeft = false;
+            bool relRight = false;
+            bool relMiddle = false;
+            lock (_mouseHoldLock)
+            {
+                relLeft = _leftButtonHeld;
+                relRight = _rightButtonHeld;
+                relMiddle = _middleButtonHeld;
+                _leftButtonHeld = false;
+                _rightButtonHeld = false;
+                _middleButtonHeld = false;
+                _mouseHoldLastTickMs = 0;
+            }
+            if (relLeft) SendMouse(0, 0, 0, MOUSEEVENTF_LEFTUP);
+            if (relRight) SendMouse(0, 0, 0, MOUSEEVENTF_RIGHTUP);
+            if (relMiddle) SendMouse(0, 0, 0, MOUSEEVENTF_MIDDLEUP);
+        }
+
+        private void CheckMouseHoldTimeout(object state)
+        {
+            bool expired = false;
+            lock (_mouseHoldLock)
+            {
+                if ((_leftButtonHeld || _rightButtonHeld || _middleButtonHeld) && _mouseHoldLastTickMs > 0)
+                {
+                    if (NowUtcMs() - _mouseHoldLastTickMs >= MOUSE_HOLD_TIMEOUT_MS)
+                    {
+                        expired = true;
+                    }
+                }
+            }
+            if (expired)
+            {
+                try { ReleaseAllHeldMouseButtons(); } catch { }
+            }
+        }
+
         public void Start()
         {
             if (_running) return;
@@ -3027,6 +3090,7 @@ namespace PhoneStatusTrayApp
                 _listener.Prefixes.Add(LISTEN_PREFIX);
                 _listener.Start();
                 _running = true;
+                _mouseHoldWatchdog = new System.Threading.Timer(CheckMouseHoldTimeout, null, 3000, 3000);
                 ThreadPool.QueueUserWorkItem(delegate { AcceptLoop(); });
             }
             catch
@@ -3038,6 +3102,16 @@ namespace PhoneStatusTrayApp
         public void Dispose()
         {
             _running = false;
+            try
+            {
+                if (_mouseHoldWatchdog != null)
+                {
+                    _mouseHoldWatchdog.Dispose();
+                    _mouseHoldWatchdog = null;
+                }
+            }
+            catch { }
+            try { ReleaseAllHeldMouseButtons(); } catch { }
             try
             {
                 if (_listener != null)
@@ -3495,10 +3569,12 @@ namespace PhoneStatusTrayApp
                 case "move":
                 case "move_rel":
                     SendMouse((int)Math.Round(cmd.dx ?? 0), (int)Math.Round(cmd.dy ?? 0), 0, MOUSEEVENTF_MOVE);
+                    TouchMouseHoldActivity();
                     break;
 
                 case "moveabs":
                     MoveAbs(cmd.x ?? 0.5, cmd.y ?? 0.5, cmd.display);
+                    TouchMouseHoldActivity();
                     break;
 
                 case "click":
@@ -3525,6 +3601,13 @@ namespace PhoneStatusTrayApp
                         || string.Equals(cmd.button, "right", StringComparison.OrdinalIgnoreCase);
                     bool middleDown = string.Equals(cmd.action, "middle", StringComparison.OrdinalIgnoreCase)
                         || string.Equals(cmd.button, "middle", StringComparison.OrdinalIgnoreCase);
+                    lock (_mouseHoldLock)
+                    {
+                        if (rightDown) _rightButtonHeld = true;
+                        else if (middleDown) _middleButtonHeld = true;
+                        else _leftButtonHeld = true;
+                        _mouseHoldLastTickMs = NowUtcMs();
+                    }
                     SendMouse(0, 0, 0, rightDown ? MOUSEEVENTF_RIGHTDOWN : (middleDown ? MOUSEEVENTF_MIDDLEDOWN : MOUSEEVENTF_LEFTDOWN));
                     break;
 
@@ -3535,6 +3618,13 @@ namespace PhoneStatusTrayApp
                         || string.Equals(cmd.button, "right", StringComparison.OrdinalIgnoreCase);
                     bool middleUp = string.Equals(cmd.action, "middle", StringComparison.OrdinalIgnoreCase)
                         || string.Equals(cmd.button, "middle", StringComparison.OrdinalIgnoreCase);
+                    lock (_mouseHoldLock)
+                    {
+                        if (rightUp) _rightButtonHeld = false;
+                        else if (middleUp) _middleButtonHeld = false;
+                        else _leftButtonHeld = false;
+                        if (!_leftButtonHeld && !_rightButtonHeld && !_middleButtonHeld) _mouseHoldLastTickMs = 0;
+                    }
                     SendMouse(0, 0, 0, rightUp ? MOUSEEVENTF_RIGHTUP : (middleUp ? MOUSEEVENTF_MIDDLEUP : MOUSEEVENTF_LEFTUP));
                     break;
 

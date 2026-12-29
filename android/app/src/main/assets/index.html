@@ -3119,6 +3119,9 @@
             <button id="btnModePad" class="seg-btn" type="button">触控板</button>
           </div>
           <div class="remote-controls-right">
+            <button id="btnLiveRefresh" class="ctrl-icon-pill" type="button" aria-label="刷新实时画面" title="刷新画面">
+              <svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>
+            </button>
             <button id="btnLiveAudio" class="ctrl-icon-pill" type="button" aria-label="电脑声音开关">
               <svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use id="liveAudioIconUse" href="#ic-mute"/></svg>
             </button>
@@ -3160,6 +3163,7 @@
             <div class="fs-panel-head">
               <span id="fsPanelMeta" class="fs-panel-meta">均衡 30fps · 静音</span>
               <div class="fs-head-btns">
+                <button id="btnFsRefresh" class="fs-mini-btn" type="button">重连</button>
                 <button id="btnFsCollapse" class="fs-mini-btn" type="button">收纳</button>
                 <button id="btnExitFs" class="fs-mini-btn exit" type="button">退出全屏</button>
               </div>
@@ -5326,6 +5330,8 @@
       }
     }
 
+    let fallbackRecoverTimer = null;
+
     function stopLiveLoop() {
       liveRunning = false;
       streamSessionId++;
@@ -5333,6 +5339,8 @@
       reconnectTimer = null;
       clearTimeout(fallbackTimer);
       fallbackTimer = null;
+      clearTimeout(fallbackRecoverTimer);
+      fallbackRecoverTimer = null;
       clearInterval(statsTimer);
       statsTimer = null;
 
@@ -5518,11 +5526,11 @@
       cleanupMseResources();
 
       const pcOnlineNow = !!getPcBaseUrl() && appState.pcOnline;
-      if (reason === 'stall' || reason === 'unsupported' || (mseFailCount >= 2 && pcOnlineNow)) {
+      if (reason === 'unsupported' || (reason === 'stall' && !gotFirstFrame) || (mseFailCount >= 3 && pcOnlineNow)) {
         showToast('已自动切换高 DPI 兼容画面');
         startFallbackScreenLoop(sessionId);
       } else {
-        scheduleStreamReconnect('重连视频流...');
+        scheduleStreamReconnect(reason === 'freeze' || reason === 'overflow' ? '画面卡顿，自动重连...' : '重连视频流...');
       }
     }
 
@@ -5692,17 +5700,17 @@
         } catch {}
       }, 250);
 
-      // 4-second anti-blackscreen watchdog
+      // 4-second anti-blackscreen & anti-freeze watchdog
       clearInterval(mseWatchdogTimer);
       mseWatchdogTimer = setInterval(() => {
         if (sessionId !== streamSessionId || !liveRunning) return;
         const now = performance.now();
-        if (!gotFirstFrame && now - streamStartAt > 4000) {
+        if (!gotFirstFrame && now - streamStartAt > 4200) {
           handleMseFailure(sessionId, 'stall');
           return;
         }
-        if (gotFirstFrame && now - lastChunkAt > 4000 && now - lastFrameAt > 4000) {
-          handleMseFailure(sessionId, 'stall');
+        if (gotFirstFrame && (now - lastFrameAt > 4200 || now - lastChunkAt > 4500)) {
+          handleMseFailure(sessionId, 'freeze');
         }
       }, 500);
 
@@ -5721,9 +5729,9 @@
             lastChunkAt = performance.now();
             streamBytesInWindow += value.byteLength;
             msePendingChunks.push(value);
-            // Guard against unbounded queue growth
-            if (msePendingChunks.length > 64) {
-              msePendingChunks.splice(0, msePendingChunks.length - 8);
+            if (msePendingChunks.length > 96) {
+              handleMseFailure(sessionId, 'overflow');
+              break;
             }
             pumpSourceBuffer(sessionId);
           }
@@ -5810,6 +5818,37 @@
       };
 
       pullFrame();
+
+      if (isMseSupported()) {
+        const scheduleRecover = () => {
+          clearTimeout(fallbackRecoverTimer);
+          fallbackRecoverTimer = setTimeout(async () => {
+            if (sessionId !== streamSessionId || !liveRunning || streamEngine !== 'fallback' || appPaused || !liveEnabled) return;
+            const base = getPcBaseUrl();
+            if (!base) {
+              scheduleRecover();
+              return;
+            }
+            try {
+              const r = await fetch(`${base}/api/remote/capabilities?token=${encodeURIComponent(getToken())}`, {
+                cache: 'no-store'
+              });
+              if (sessionId !== streamSessionId || !liveRunning || streamEngine !== 'fallback') return;
+              if (r.ok) {
+                const c = await r.json();
+                if (c && c.ok && c.ffmpeg) {
+                  remoteCaps = { ...remoteCaps, ...c };
+                  showToast('网络已恢复，自动切回高清视频流');
+                  reconnectLiveStreamNow();
+                  return;
+                }
+              }
+            } catch {}
+            scheduleRecover();
+          }, 25000);
+        };
+        scheduleRecover();
+      }
     }
 
     function startLiveLoop() {
@@ -6070,6 +6109,17 @@
       });
     });
 
+    $('btnLiveRefresh').addEventListener('click', () => {
+      if (!liveEnabled) return;
+      showToast('正在刷新实时画面...');
+      reconnectLiveStreamNow();
+    });
+    $('btnFsRefresh').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!liveEnabled) return;
+      showToast('正在重连实时画面...');
+      reconnectLiveStreamNow();
+    });
     $('btnLiveAudio').addEventListener('click', () => toggleLiveAudio());
     $('btnFsAudio').addEventListener('click', (e) => { e.stopPropagation(); toggleLiveAudio(); });
 
