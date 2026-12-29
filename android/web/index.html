@@ -5369,9 +5369,19 @@
 
     function registerVideoFrameCounter(sessionId) {
       if (typeof liveVideo.requestVideoFrameCallback === 'function') {
-        const onFrame = () => {
+        let lastPresentedFrames = -1;
+        const onFrame = (now, metadata) => {
           if (sessionId !== streamSessionId || !liveRunning) return;
-          decodedFrameCount++;
+          if (metadata && typeof metadata.presentedFrames === 'number') {
+            if (lastPresentedFrames >= 0 && metadata.presentedFrames >= lastPresentedFrames) {
+              decodedFrameCount += (metadata.presentedFrames - lastPresentedFrames);
+            } else {
+              decodedFrameCount += 1;
+            }
+            lastPresentedFrames = metadata.presentedFrames;
+          } else {
+            decodedFrameCount++;
+          }
           lastFrameAt = performance.now();
           if (!gotFirstFrame) {
             gotFirstFrame = true;
@@ -5398,14 +5408,16 @@
         const sec = Math.max(0.25, (now - lastTick) / 1000);
         lastTick = now;
 
-        if (streamEngine === 'mse' && typeof liveVideo.requestVideoFrameCallback !== 'function') {
+        let framesInWindow = decodedFrameCount;
+        if (streamEngine === 'mse') {
           try {
             const q = liveVideo.getVideoPlaybackQuality && liveVideo.getVideoPlaybackQuality();
             if (q && typeof q.totalVideoFrames === 'number') {
-              const delta = Math.max(0, q.totalVideoFrames - lastTotalVideoFrames);
-              lastTotalVideoFrames = q.totalVideoFrames;
-              decodedFrameCount = delta;
-              if (delta > 0) {
+              const renderedNow = Math.max(0, q.totalVideoFrames - (q.droppedVideoFrames || 0));
+              if (renderedNow < lastTotalVideoFrames) lastTotalVideoFrames = 0;
+              const qDelta = Math.max(0, renderedNow - lastTotalVideoFrames);
+              lastTotalVideoFrames = renderedNow;
+              if (qDelta > 0) {
                 lastFrameAt = now;
                 if (!gotFirstFrame) {
                   gotFirstFrame = true;
@@ -5414,11 +5426,12 @@
                   applyViewportTransform();
                 }
               }
+              framesInWindow = Math.max(framesInWindow, qDelta);
             }
           } catch {}
         }
 
-        currentFps = Math.round(decodedFrameCount / sec);
+        currentFps = Math.round(framesInWindow / sec);
         currentKbps = (streamBytesInWindow / 1024) / sec;
         decodedFrameCount = 0;
         streamBytesInWindow = 0;
