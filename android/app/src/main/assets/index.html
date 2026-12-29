@@ -5310,6 +5310,7 @@
       }
       try {
         liveVideo.pause();
+        liveVideo.playbackRate = 1.0;
         liveVideo.removeAttribute('src');
         liveVideo.load();
       } catch {}
@@ -5560,9 +5561,11 @@
       const candidateMimes = [];
       if (hdrCodec) candidateMimes.push(hdrCodec);
       if (liveAudio) {
+        candidateMimes.push('video/mp4; codecs="avc1.42C028, mp4a.40.2"');
         candidateMimes.push('video/mp4; codecs="avc1.42E01E, mp4a.40.2"');
         candidateMimes.push('video/mp4; codecs="avc1.640028, mp4a.40.2"');
       }
+      candidateMimes.push('video/mp4; codecs="avc1.42C028"');
       candidateMimes.push('video/mp4; codecs="avc1.42E01E"');
       candidateMimes.push('video/mp4; codecs="avc1.4D401F"');
       candidateMimes.push('video/mp4; codecs="avc1.640028"');
@@ -5625,7 +5628,8 @@
       registerVideoFrameCounter(sessionId);
       startStatsLoop(sessionId);
 
-      // Low-latency chase & old buffer cleanup every 250ms
+      // Smooth playbackRate low-latency chase & old buffer cleanup every 250ms (avoids MediaCodec hard-seek stalls)
+      liveVideo.playbackRate = 1.0;
       clearInterval(mseChaseTimer);
       mseChaseTimer = setInterval(() => {
         if (sessionId !== streamSessionId || !liveRunning) return;
@@ -5634,8 +5638,17 @@
             const bStart = liveVideo.buffered.start(0);
             const bEnd = liveVideo.buffered.end(liveVideo.buffered.length - 1);
             const lag = bEnd - liveVideo.currentTime;
-            if (lag > 0.35) {
-              liveVideo.currentTime = Math.max(bStart, bEnd - 0.06);
+            if (lag > 0.90) {
+              liveVideo.currentTime = Math.max(bStart, bEnd - 0.12);
+              if (liveVideo.playbackRate !== 1.0) liveVideo.playbackRate = 1.0;
+            } else if (lag > 0.18) {
+              const clamped = Math.min(0.85, lag);
+              const targetRate = Number((1.06 + ((clamped - 0.18) / (0.85 - 0.18)) * 0.18).toFixed(2));
+              if (Math.abs(liveVideo.playbackRate - targetRate) >= 0.02) {
+                liveVideo.playbackRate = targetRate;
+              }
+            } else if (lag <= 0.16 && liveVideo.playbackRate !== 1.0) {
+              liveVideo.playbackRate = 1.0;
             }
             if (liveVideo.currentTime - bStart > 6.0) {
               msePendingRemoveEnd = liveVideo.currentTime - 2.5;

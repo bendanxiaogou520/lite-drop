@@ -24,8 +24,10 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -109,6 +111,7 @@ public class LiteDropNotifService extends NotificationListenerService {
     private final Object dedupLock = new Object();
     private String lastDedupKey = "";
     private long lastDedupTs = 0L;
+    private final Map<String, Long> lastNonSummaryTsByPkg = new HashMap<>();
 
     public static boolean isListenerConnected() {
         return listenerConnected && activeInstance != null;
@@ -240,12 +243,13 @@ public class LiteDropNotifService extends NotificationListenerService {
         Notification n = sbn.getNotification();
         if (n == null) return;
 
-        // Skip ongoing / foreground services / group summaries
+        // Skip ongoing / foreground services; allow group summaries for all non-skipped apps
+        // when no non-summary child notification was just pushed for the same package.
         if (sbn.isOngoing()) return;
         int flags = n.flags;
         if ((flags & Notification.FLAG_ONGOING_EVENT) != 0) return;
         if ((flags & Notification.FLAG_FOREGROUND_SERVICE) != 0) return;
-        if ((flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
+        boolean isGroupSummary = (flags & Notification.FLAG_GROUP_SUMMARY) != 0;
 
         // Skip media playback & progress bar notifications
         String category = n.category;
@@ -262,9 +266,27 @@ public class LiteDropNotifService extends NotificationListenerService {
         if (progMax > 0 || progIndet) return;
 
         CharSequence titleCs = extras.getCharSequence(Notification.EXTRA_TITLE);
+        if (TextUtils.isEmpty(titleCs)) {
+            titleCs = extras.getCharSequence(Notification.EXTRA_TITLE_BIG);
+        }
         CharSequence textCs = extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
         if (TextUtils.isEmpty(textCs)) {
             textCs = extras.getCharSequence(Notification.EXTRA_TEXT);
+        }
+        if (TextUtils.isEmpty(textCs)) {
+            CharSequence[] lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+            if (lines != null) {
+                for (int i = lines.length - 1; i >= 0; i--) {
+                    CharSequence line = lines[i];
+                    if (line != null && !line.toString().trim().isEmpty()) {
+                        textCs = line;
+                        break;
+                    }
+                }
+            }
+        }
+        if (TextUtils.isEmpty(textCs) && !TextUtils.isEmpty(n.tickerText)) {
+            textCs = n.tickerText;
         }
         String title = titleCs != null ? titleCs.toString().trim() : "";
         String text = textCs != null ? textCs.toString().trim() : "";
@@ -273,15 +295,25 @@ public class LiteDropNotifService extends NotificationListenerService {
         String code = extractVerificationCode(title, text);
         // 放宽推送：保留音乐/下载/常驻过滤，其余所有 App 的普通通知全部推送给电脑，由托盘右键黑名单按需屏蔽
 
-        // Deduplicate rapid identical notifications within 3 seconds
+        // Deduplicate rapid identical notifications within 3 seconds, and suppress
+        // priority-app group summary if a non-summary child notification was just pushed (< 1500ms).
         long now = System.currentTimeMillis();
         String dedupKey = pkg + "|" + title + "|" + text;
         synchronized (dedupLock) {
+            if (isGroupSummary) {
+                Long lastNonSum = lastNonSummaryTsByPkg.get(pkg);
+                if (lastNonSum != null && (now - lastNonSum) < 1500L) {
+                    return;
+                }
+            }
             if (dedupKey.equals(lastDedupKey) && (now - lastDedupTs) < 3000L) {
                 return;
             }
             lastDedupKey = dedupKey;
             lastDedupTs = now;
+            if (!isGroupSummary) {
+                lastNonSummaryTsByPkg.put(pkg, now);
+            }
         }
 
         String appName = resolveAppName(pkg);

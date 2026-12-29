@@ -23,6 +23,7 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.Display;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -133,6 +134,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
             applyLandscapeFullscreen(true);
         } else {
             applySystemBarsAppearance(isDarkMode);
+            applyPreferredHighRefreshRate();
         }
         ensureBackgroundService();
         if (LiteDropNotifService.isNotificationAccessEnabled(this)
@@ -199,6 +201,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         } else {
             w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
+        applyPreferredHighRefreshRate();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             WindowInsetsController ctrl = w.getInsetsController();
             if (ctrl != null) {
@@ -296,6 +299,57 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         window.setStatusBarColor(Color.TRANSPARENT);
         window.setNavigationBarColor(Color.TRANSPARENT);
         applySystemBarsAppearance(isDarkMode);
+        applyPreferredHighRefreshRate();
+    }
+
+    private void applyPreferredHighRefreshRate() {
+        Window window = getWindow();
+        if (window == null) return;
+        try {
+            Display display = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display = getDisplay();
+            }
+            if (display == null && getWindowManager() != null) {
+                display = getWindowManager().getDefaultDisplay();
+            }
+            if (display == null) return;
+
+            Display.Mode current = display.getMode();
+            Display.Mode[] modes = display.getSupportedModes();
+            float bestRate = Math.max(60f, display.getRefreshRate());
+            int bestModeId = current != null ? current.getModeId() : 0;
+
+            if (modes != null && modes.length > 0 && current != null) {
+                int curW = current.getPhysicalWidth();
+                int curH = current.getPhysicalHeight();
+                for (Display.Mode m : modes) {
+                    if (m.getPhysicalWidth() == curW && m.getPhysicalHeight() == curH) {
+                        float r = m.getRefreshRate();
+                        if (r >= 60f && r > bestRate) {
+                            bestRate = r;
+                            bestModeId = m.getModeId();
+                        }
+                    }
+                }
+            }
+
+            WindowManager.LayoutParams lp = window.getAttributes();
+            boolean changed = false;
+            if (lp.preferredRefreshRate != bestRate) {
+                lp.preferredRefreshRate = bestRate;
+                changed = true;
+            }
+            if (bestModeId > 0 && lp.preferredDisplayModeId != bestModeId) {
+                lp.preferredDisplayModeId = bestModeId;
+                changed = true;
+            }
+            if (changed) {
+                window.setAttributes(lp);
+            }
+        } catch (Exception e) {
+            Log.d(TAG, "applyPreferredHighRefreshRate skipped: " + e.getMessage());
+        }
     }
 
     private void applySystemBarsAppearance(boolean dark) {

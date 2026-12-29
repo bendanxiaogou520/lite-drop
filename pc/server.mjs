@@ -2273,7 +2273,7 @@ async function fetchDisplayGeometry(displayIndex) {
 function buildFfmpegStreamArgs({ mode, preset, displayIndex, displayGeom, withAudio }) {
   const fps = preset.fps;
   const maxW = preset.maxWidth;
-  const gop = Math.max(15, fps);
+  const gop = preset.name === 'hd' ? 30 : Math.max(15, fps);
   const scaleExpr = `scale='trunc(min(${maxW},iw)/2)*2':-2:flags=fast_bilinear`;
 
   const args = [
