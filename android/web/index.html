@@ -1243,7 +1243,7 @@
 
     .drag-indicator {
       position: absolute;
-      bottom: 10px;
+      top: 10px;
       left: 50%;
       transform: translateX(-50%);
       background: rgba(10, 132, 255, 0.90);
@@ -1255,7 +1255,7 @@
       border-radius: 999px;
       pointer-events: none;
       display: none;
-      z-index: 8;
+      z-index: 12;
     }
 
     .drag-indicator.show { display: inline-flex; align-items: center; gap: 5px; }
@@ -3115,8 +3115,8 @@
       <section class="card">
         <div id="remoteControlsBar" class="remote-controls-bar">
           <div class="seg-control" role="tablist">
-            <button id="btnModePad" class="seg-btn active" type="button">虚拟触控板</button>
-            <button id="btnModeDirect" class="seg-btn" type="button">指哪点哪</button>
+            <button id="btnModeDirect" class="seg-btn active" type="button">跟手指针</button>
+            <button id="btnModePad" class="seg-btn" type="button">触控板</button>
           </div>
           <div class="remote-controls-right">
             <button id="btnLiveAudio" class="ctrl-icon-pill" type="button" aria-label="电脑声音开关">
@@ -3178,8 +3178,8 @@
 
             <div class="fs-sec-label">操作模式</div>
             <div class="fs-seg" role="tablist">
-              <button id="btnFsModePad" class="fs-seg-btn active" type="button" data-fs-mode="pad">虚拟触控板</button>
-              <button id="btnFsModeDirect" class="fs-seg-btn" type="button" data-fs-mode="direct">指哪点哪</button>
+              <button id="btnFsModeDirect" class="fs-seg-btn active" type="button" data-fs-mode="direct">跟手指针</button>
+              <button id="btnFsModePad" class="fs-seg-btn" type="button" data-fs-mode="pad">触控板</button>
             </div>
 
             <div class="fs-sec-label">画质帧率</div>
@@ -4769,7 +4769,7 @@
     /* ==================== TAB 3: REMOTE CONTROL (V2.3 MSE + DUAL GESTURE + GLASS CAPSULE) ==================== */
     let remoteViewMode = 'bigpad'; // 'bigpad' | 'live'
     let liveEnabled = false;
-    let liveMode = 'pad'; // 'pad' | 'direct' (persisted, default 'pad')
+    let liveMode = 'direct'; // 'direct' (跟手指针, default) | 'pad' (触控板)
     let liveQuality = 'smooth'; // 'hd' | 'smooth' | 'eco' (persisted, default 'smooth')
     let liveAudio = false; // default muted (audio=0) to prevent accidental sound
     let liveDisplay = 0; // active display index
@@ -4829,10 +4829,17 @@
     const liveVideo = $('liveVideo');
     const liveFallbackImg = $('liveFallbackImg');
 
-    // Load persisted preferences (quality & mode); audio always defaults to muted (false)
+    // Load persisted preferences (quality & mode); one-time migrate v234 default to 'direct' (跟手指针)
     try {
-      const savedMode = localStorage.getItem('litedrop-live-mode');
-      if (savedMode === 'pad' || savedMode === 'direct') liveMode = savedMode;
+      const migrated234 = localStorage.getItem('litedrop-live-mode-migrated-234');
+      if (!migrated234) {
+        liveMode = 'direct';
+        localStorage.setItem('litedrop-live-mode', 'direct');
+        localStorage.setItem('litedrop-live-mode-migrated-234', '1');
+      } else {
+        const savedMode = localStorage.getItem('litedrop-live-mode');
+        if (savedMode === 'pad' || savedMode === 'direct') liveMode = savedMode;
+      }
       const savedQ = localStorage.getItem('litedrop-live-quality');
       if (QUALITY_META[savedQ]) liveQuality = savedQ;
     } catch {}
@@ -5872,10 +5879,13 @@
       if (liveMode === next && !silent) return;
       releaseActiveDrag();
       liveMode = next;
-      try { localStorage.setItem('litedrop-live-mode', liveMode); } catch {}
+      try {
+        localStorage.setItem('litedrop-live-mode', liveMode);
+        localStorage.setItem('litedrop-live-mode-migrated-234', '1');
+      } catch {}
       syncLiveControlUi();
       if (!silent) {
-        showToast(liveMode === 'direct' ? '已切换：指哪点哪模式' : '已切换：虚拟触控板模式');
+        showToast(liveMode === 'direct' ? '已切换：跟手指针模式' : '已切换：触控板模式');
       }
     }
 
@@ -6302,19 +6312,23 @@
           tp.lastTapTime = 0;
         }
 
-        // Direct mode: 380ms long-press triggers right-click with haptic feedback
-        if (liveEnabled && liveMode === 'direct' && !tp.potentialDragOrDbl) {
-          tp.longPressTimer = setTimeout(() => {
-            tp.longPressTimer = null;
-            if (tp.maxFingers === 1 && tp.movedDist < 10 && !tp.isLeftDragging) {
-              tp.longPressTriggered = true;
-              const pos = clientToNormalizedScreen(tp.lastX, tp.lastY);
-              triggerHaptic(26);
-              showTapRipple(tp.lastX, tp.lastY, true);
-              sendRemoteHttp({ cmd: 'moveAbs', x: pos.x, y: pos.y, display: liveDisplay });
-              setTimeout(() => sendRemoteHttp({ cmd: 'rclick' }), 24);
-            }
-          }, 380);
+        // Direct fingertip-follow mode: snap PC cursor immediately to fingertip on touchstart
+        if (liveEnabled && liveMode === 'direct') {
+          const snapPos = clientToNormalizedScreen(tx, ty);
+          sendUdpFast({ cmd: 'moveAbs', x: snapPos.x, y: snapPos.y, display: liveDisplay });
+          if (!tp.potentialDragOrDbl) {
+            tp.longPressTimer = setTimeout(() => {
+              tp.longPressTimer = null;
+              if (tp.maxFingers === 1 && tp.movedDist < 10 && !tp.isLeftDragging) {
+                tp.longPressTriggered = true;
+                const pos = clientToNormalizedScreen(tp.lastX, tp.lastY);
+                triggerHaptic(26);
+                showTapRipple(tp.lastX, tp.lastY, true);
+                sendRemoteHttp({ cmd: 'moveAbs', x: pos.x, y: pos.y, display: liveDisplay });
+                setTimeout(() => sendRemoteHttp({ cmd: 'rclick' }), 24);
+              }
+            }, 380);
+          }
         }
       } else if (touches.length === 2) {
         clearPadTimers();
@@ -6369,26 +6383,11 @@
         }
 
         if (liveEnabled && liveMode === 'direct') {
-          if (tp.isLeftDragging) {
-            const pos = clientToNormalizedScreen(cx, cy);
-            queueAbsMove(pos.x, pos.y);
-          } else if (viewZoom > 1.05) {
-            // Zoomed in: single-finger drag pans the zoomed screen smoothly
-            viewPanX += dx;
-            viewPanY += dy;
-            applyViewportTransform();
-          } else if (tp.movedDist >= 9) {
-            // Unzoomed direct mode: single-finger drag = left mouse button hold-and-drag
-            tp.isLeftDragging = true;
-            tp.dragMode = 'direct';
-            $('dragIndicator').classList.add('show');
-            const startPos = clientToNormalizedScreen(tp.startX, tp.startY);
-            sendRemoteHttp({ cmd: 'mouseDown', button: 'left', x: startPos.x, y: startPos.y, display: liveDisplay });
-            const curPos = clientToNormalizedScreen(cx, cy);
-            queueAbsMove(curPos.x, curPos.y);
-          }
+          // Direct fingertip-follow mode: cursor always sticks right under fingertip (zero accidental drag; double-tap-and-hold drags with mouseDown)
+          const pos = clientToNormalizedScreen(cx, cy);
+          queueAbsMove(pos.x, pos.y);
         } else {
-          // Virtual trackpad (default): dynamic acceleration curve relative mouse move
+          // Virtual trackpad: dynamic acceleration curve relative mouse move
           const accel = applyAccelCurve(dx, dy, dt);
           queueMouseMove(accel.dx, accel.dy);
         }
@@ -6403,15 +6402,15 @@
         const totalMidDy = Math.abs(midY - tp.initMidY);
         tp.movedDist += Math.hypot(dMidX, dMidY) + Math.abs(dist - tp.pinchDist) * 0.25;
 
-        // Lock 2-finger intent so vertical scroll and pinch-zoom never fight each other
+        // Lock 2-finger intent so vertical scroll and pinch-zoom/pan never fight each other
         if (tp.twoFingerIntent === 'undecided') {
           if (!liveEnabled) {
             if (totalMidDy > 8) tp.twoFingerIntent = 'scroll';
           } else {
             const pinchRatio = tp.initPinchDist > 12 ? (dist / tp.initPinchDist) : 1;
             const isPinching = totalDistDelta >= 18 || pinchRatio > 1.12 || pinchRatio < 0.88;
-            const isZoomPan = viewZoom > 1.05 && totalMidDx > 14 && totalMidDx > totalMidDy * 1.15;
-            const isVerticalScroll = totalMidDy > 12 && totalMidDy > totalMidDx * 1.35 && totalDistDelta < 18;
+            const isZoomPan = viewZoom > 1.05 && totalMidDx > 12 && totalMidDx > totalMidDy * 0.9;
+            const isVerticalScroll = totalMidDy > 14 && totalMidDy > totalMidDx * 1.45 && totalDistDelta < 16;
             if (isPinching || isZoomPan) {
               tp.twoFingerIntent = 'pinch';
               tp.pinchDist = dist;
@@ -6496,7 +6495,14 @@
             }
           } else if (tp.maxFingers === 2 && dt < 280 && tp.movedDist < 18 && tp.twoFingerIntent === 'undecided') {
             triggerHaptic(16);
-            sendRemoteHttp({ cmd: 'rclick' });
+            if (liveEnabled && liveMode === 'direct') {
+              const rPos = clientToNormalizedScreen(tp.midX, tp.midY);
+              showTapRipple(tp.midX, tp.midY, true);
+              sendRemoteHttp({ cmd: 'moveAbs', x: rPos.x, y: rPos.y, display: liveDisplay });
+              setTimeout(() => sendRemoteHttp({ cmd: 'rclick' }), 20);
+            } else {
+              sendRemoteHttp({ cmd: 'rclick' });
+            }
           } else if (tp.maxFingers === 2 && tp.twoFingerIntent === 'scroll' && Math.abs(tp.lastScrollDelta) > 8) {
             scrollVel = tp.lastScrollDelta * 0.85;
             startInertialScroll();
