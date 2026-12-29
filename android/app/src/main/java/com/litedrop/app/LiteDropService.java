@@ -211,6 +211,11 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
         uiCallback = cb;
     }
 
+    public static void notifyStateChangedFromNotifService() {
+        UiCallback cb = uiCallback;
+        if (cb != null) cb.onStateChanged();
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -221,6 +226,7 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
 
         server = new LiteDropServer(this, this);
         server.start();
+        LiteDropNotifService.ensureListenerBound(this, false);
 
         UiCallback cb = uiCallback;
         if (cb != null) cb.onStateChanged();
@@ -1550,6 +1556,7 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
             obj.put("hasAllFilesPerm", LiteDropMediaFs.hasAllFilesPermission());
             obj.put("notifAccessGranted", LiteDropNotifService.isNotificationAccessEnabled(this));
             obj.put("notifMirrorEnabled", LiteDropNotifService.isMirrorEnabled(this));
+            obj.put("notifListenerConnected", LiteDropNotifService.isListenerConnected());
             obj.put("version", LiteDropServer.VERSION);
             JSONArray arr = new JSONArray();
             synchronized (historyList) {
@@ -1567,6 +1574,11 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
     public void onPcStateChanged(boolean online, String pcIp, String pcName) {
         refreshNotifLine();
         if (online) {
+            if (LiteDropNotifService.isNotificationAccessEnabled(this)
+                    && LiteDropNotifService.isMirrorEnabled(this)
+                    && !LiteDropNotifService.isListenerConnected()) {
+                LiteDropNotifService.ensureListenerBound(this, false);
+            }
             boolean hasFreshPending;
             synchronized (pendingQueue) {
                 pruneExpiredPendingLocked();

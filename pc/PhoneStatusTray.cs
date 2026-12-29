@@ -2644,6 +2644,20 @@ namespace PhoneStatusTrayApp
         public double? value = null;
         public double? minutes = null;
         public string button = "";
+        public int? display = null;
+        public string[] keys = null;
+    }
+
+    public class DisplayInfoItem
+    {
+        public int index = 0;
+        public string name = "";
+        public bool primary = false;
+        public int x = 0;
+        public int y = 0;
+        public int width = 0;
+        public int height = 0;
+        public double scale = 1.0;
     }
 
     public class OcrRequest
@@ -2780,11 +2794,22 @@ namespace PhoneStatusTrayApp
         private const uint MOUSEEVENTF_LEFTUP = 0x0004;
         private const uint MOUSEEVENTF_RIGHTDOWN = 0x0008;
         private const uint MOUSEEVENTF_RIGHTUP = 0x0010;
+        private const uint MOUSEEVENTF_MIDDLEDOWN = 0x0020;
+        private const uint MOUSEEVENTF_MIDDLEUP = 0x0040;
         private const uint MOUSEEVENTF_WHEEL = 0x0800;
+        private const uint MOUSEEVENTF_VIRTUALDESK = 0x4000;
         private const uint MOUSEEVENTF_ABSOLUTE = 0x8000;
         private const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
         private const uint KEYEVENTF_KEYUP = 0x0002;
         private const uint KEYEVENTF_UNICODE = 0x0004;
+        private const int SM_XVIRTUALSCREEN = 76;
+        private const int SM_YVIRTUALSCREEN = 77;
+        private const int SM_CXVIRTUALSCREEN = 78;
+        private const int SM_CYVIRTUALSCREEN = 79;
+        private const int CURSOR_SHOWING = 0x00000001;
+        private const uint DI_NORMAL = 0x0003;
+        private const int ENUM_CURRENT_SETTINGS = -1;
+        private const uint MONITORINFOF_PRIMARY = 0x00000001;
 
         private static readonly DateTime UnixEpoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         private static readonly ImageCodecInfo JpegCodec = FindJpegCodec();
@@ -2860,6 +2885,126 @@ namespace PhoneStatusTrayApp
         private static extern IntPtr SendMessageTimeout(
             IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam,
             uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct MONITORINFOEX
+        {
+            public int cbSize;
+            public RECT rcMonitor;
+            public RECT rcWork;
+            public uint dwFlags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+            public string szDevice;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct DEVMODEW
+        {
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+            public string dmDeviceName;
+            public ushort dmSpecVersion;
+            public ushort dmDriverVersion;
+            public ushort dmSize;
+            public ushort dmDriverExtra;
+            public uint dmFields;
+            public int dmPositionX;
+            public int dmPositionY;
+            public uint dmDisplayOrientation;
+            public uint dmDisplayFixedOutput;
+            public short dmColor;
+            public short dmDuplex;
+            public short dmYResolution;
+            public short dmTTOption;
+            public short dmCollate;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+            public string dmFormName;
+            public ushort dmLogPixels;
+            public uint dmBitsPerPel;
+            public uint dmPelsWidth;
+            public uint dmPelsHeight;
+            public uint dmDisplayFlags;
+            public uint dmDisplayFrequency;
+            public uint dmICMMethod;
+            public uint dmICMIntent;
+            public uint dmMediaType;
+            public uint dmDitherType;
+            public uint dmReserved1;
+            public uint dmReserved2;
+            public uint dmPanningWidth;
+            public uint dmPanningHeight;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct POINT
+        {
+            public int x;
+            public int y;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct CURSORINFO
+        {
+            public int cbSize;
+            public int flags;
+            public IntPtr hCursor;
+            public POINT ptScreenPos;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct ICONINFO
+        {
+            public bool fIcon;
+            public int xHotspot;
+            public int yHotspot;
+            public IntPtr hbmMask;
+            public IntPtr hbmColor;
+        }
+
+        private delegate bool MonitorEnumProc(IntPtr hMonitor, IntPtr hdcMonitor, ref RECT lprcMonitor, IntPtr dwData);
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr lprcClip, MonitorEnumProc lpfnEnum, IntPtr dwData);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFOEX lpmi);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern bool EnumDisplaySettings(string lpszDeviceName, int iModeNum, ref DEVMODEW lpDevMode);
+
+        [DllImport("shcore.dll")]
+        private static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
+
+        [DllImport("user32.dll")]
+        private static extern int GetSystemMetrics(int nIndex);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetCursorInfo(ref CURSORINFO pci);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr CopyIcon(IntPtr hIcon);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetIconInfo(IntPtr hIcon, out ICONINFO piconinfo);
+
+        [DllImport("user32.dll")]
+        private static extern bool DrawIconEx(
+            IntPtr hdc, int xLeft, int yTop, IntPtr hIcon,
+            int cxWidth, int cyWidth, int istepIfAniCur, IntPtr hbrFlickerFreeDraw, uint diFlags);
+
+        [DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr hIcon);
+
+        [DllImport("gdi32.dll")]
+        private static extern bool DeleteObject(IntPtr hObject);
 
         private static ImageCodecInfo FindJpegCodec()
         {
@@ -2942,6 +3087,11 @@ namespace PhoneStatusTrayApp
                     return;
                 }
 
+                if (req.HttpMethod == "GET" && path == "/displays")
+                {
+                    HandleDisplays(resp);
+                    return;
+                }
                 if (req.HttpMethod == "GET" && path == "/screen")
                 {
                     HandleScreen(req, resp);
@@ -2981,10 +3131,139 @@ namespace PhoneStatusTrayApp
             }
         }
 
+        private static List<DisplayInfoItem> GetPhysicalDisplays()
+        {
+            List<DisplayInfoItem> list = new List<DisplayInfoItem>();
+            try
+            {
+                EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate(IntPtr hMon, IntPtr hdcMon, ref RECT lprcMon, IntPtr data)
+                {
+                    MONITORINFOEX mi = new MONITORINFOEX();
+                    mi.cbSize = Marshal.SizeOf(typeof(MONITORINFOEX));
+                    if (GetMonitorInfo(hMon, ref mi))
+                    {
+                        bool isPrimary = (mi.dwFlags & MONITORINFOF_PRIMARY) != 0;
+                        int x = mi.rcMonitor.Left;
+                        int y = mi.rcMonitor.Top;
+                        int w = mi.rcMonitor.Right - mi.rcMonitor.Left;
+                        int h = mi.rcMonitor.Bottom - mi.rcMonitor.Top;
+
+                        DEVMODEW dm = new DEVMODEW();
+                        dm.dmSize = (ushort)Marshal.SizeOf(typeof(DEVMODEW));
+                        if (!string.IsNullOrEmpty(mi.szDevice) && EnumDisplaySettings(mi.szDevice, ENUM_CURRENT_SETTINGS, ref dm))
+                        {
+                            if (dm.dmPelsWidth > 0 && dm.dmPelsHeight > 0)
+                            {
+                                x = dm.dmPositionX;
+                                y = dm.dmPositionY;
+                                w = (int)dm.dmPelsWidth;
+                                h = (int)dm.dmPelsHeight;
+                            }
+                        }
+
+                        double scale = 1.0;
+                        try
+                        {
+                            uint dpiX;
+                            uint dpiY;
+                            if (GetDpiForMonitor(hMon, 0, out dpiX, out dpiY) == 0 && dpiX > 0)
+                            {
+                                scale = Math.Round(dpiX / 96.0, 2);
+                            }
+                        }
+                        catch
+                        {
+                            int logicalW = mi.rcMonitor.Right - mi.rcMonitor.Left;
+                            if (logicalW > 0 && w > 0)
+                            {
+                                scale = Math.Round((double)w / logicalW, 2);
+                            }
+                        }
+
+                        string rawName = mi.szDevice ?? "";
+                        if (rawName.StartsWith("\\\\.\\", StringComparison.Ordinal))
+                        {
+                            rawName = rawName.Substring(4);
+                        }
+                        if (string.IsNullOrEmpty(rawName))
+                        {
+                            rawName = "DISPLAY" + (list.Count + 1);
+                        }
+
+                        list.Add(new DisplayInfoItem
+                        {
+                            index = 0,
+                            name = rawName,
+                            primary = isPrimary,
+                            x = x,
+                            y = y,
+                            width = Math.Max(1, w),
+                            height = Math.Max(1, h),
+                            scale = scale > 0.1 ? scale : 1.0
+                        });
+                    }
+                    return true;
+                }, IntPtr.Zero);
+            }
+            catch { }
+
+            if (list.Count == 0)
+            {
+                Rectangle b = Screen.PrimaryScreen.Bounds;
+                list.Add(new DisplayInfoItem
+                {
+                    index = 0,
+                    name = "DISPLAY1",
+                    primary = true,
+                    x = b.X,
+                    y = b.Y,
+                    width = Math.Max(1, b.Width),
+                    height = Math.Max(1, b.Height),
+                    scale = 1.0
+                });
+            }
+            else
+            {
+                list.Sort(delegate(DisplayInfoItem a, DisplayInfoItem b)
+                {
+                    if (a.primary != b.primary) return a.primary ? -1 : 1;
+                    int cmpX = a.x.CompareTo(b.x);
+                    if (cmpX != 0) return cmpX;
+                    return a.y.CompareTo(b.y);
+                });
+                for (int i = 0; i < list.Count; i++)
+                {
+                    list[i].index = i;
+                }
+            }
+
+            return list;
+        }
+
+        private static DisplayInfoItem ResolveDisplay(int? displayIndex)
+        {
+            List<DisplayInfoItem> displays = GetPhysicalDisplays();
+            int idx = displayIndex ?? 0;
+            if (idx < 0 || idx >= displays.Count) idx = 0;
+            return displays[idx];
+        }
+
+        private void HandleDisplays(HttpListenerResponse resp)
+        {
+            List<DisplayInfoItem> displays = GetPhysicalDisplays();
+            WriteJson(resp, 200, new
+            {
+                ok = true,
+                displays = displays
+            });
+        }
+
         private void HandleScreen(HttpListenerRequest req, HttpListenerResponse resp)
         {
             int quality = 60;
             float scale = 0.6f;
+            int displayIdx = 0;
+            bool drawCursor = true;
 
             string qStr = req.QueryString["q"];
             int parsedQ;
@@ -3000,7 +3279,24 @@ namespace PhoneStatusTrayApp
                 scale = Math.Max(0.1f, Math.Min(1.0f, parsedS));
             }
 
-            byte[] jpegBytes = CaptureScreenJpeg(quality, scale);
+            string dStr = req.QueryString["display"];
+            int parsedD;
+            if (!string.IsNullOrEmpty(dStr) && int.TryParse(dStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsedD))
+            {
+                displayIdx = Math.Max(0, parsedD);
+            }
+
+            string cStr = req.QueryString["cursor"];
+            if (!string.IsNullOrEmpty(cStr))
+            {
+                string lc = cStr.Trim().ToLowerInvariant();
+                if (lc == "0" || lc == "false" || lc == "no")
+                {
+                    drawCursor = false;
+                }
+            }
+
+            byte[] jpegBytes = CaptureScreenJpeg(quality, scale, displayIdx, drawCursor);
             if (jpegBytes == null || jpegBytes.Length == 0)
             {
                 WriteJson(resp, 500, new { ok = false, error = "capture_failed" });
@@ -3016,18 +3312,81 @@ namespace PhoneStatusTrayApp
             }
         }
 
-        private static byte[] CaptureScreenJpeg(int quality, float scale)
+        private static void DrawCursorOnGraphics(Graphics g, int displayX, int displayY, int displayW, int displayH, float scaleX, float scaleY)
         {
-            Rectangle bounds = Screen.PrimaryScreen.Bounds;
-            int sw = bounds.Width;
-            int sh = bounds.Height;
+            CURSORINFO ci = new CURSORINFO();
+            ci.cbSize = Marshal.SizeOf(typeof(CURSORINFO));
+            if (!GetCursorInfo(ref ci)) return;
+            if ((ci.flags & CURSOR_SHOWING) == 0 || ci.hCursor == IntPtr.Zero) return;
+
+            IntPtr hIcon = CopyIcon(ci.hCursor);
+            if (hIcon == IntPtr.Zero) return;
+
+            ICONINFO ii = new ICONINFO();
+            bool hasInfo = false;
+            try
+            {
+                hasInfo = GetIconInfo(hIcon, out ii);
+                int hotX = hasInfo ? ii.xHotspot : 0;
+                int hotY = hasInfo ? ii.yHotspot : 0;
+                int rawX = ci.ptScreenPos.x - displayX - hotX;
+                int rawY = ci.ptScreenPos.y - displayY - hotY;
+
+                if (rawX < -128 || rawY < -128 || rawX > displayW + 128 || rawY > displayH + 128)
+                {
+                    return;
+                }
+
+                int drawX = (int)Math.Round(rawX * scaleX);
+                int drawY = (int)Math.Round(rawY * scaleY);
+                int drawW = 0;
+                int drawH = 0;
+                if (scaleX < 0.999f || scaleY < 0.999f)
+                {
+                    // Draw at native size when drawing onto fullBmp (scaleX == 1.0),
+                    // or explicitly scaled if ever drawn onto a pre-scaled bitmap.
+                    drawW = Math.Max(12, (int)Math.Round(32 * scaleX));
+                    drawH = Math.Max(12, (int)Math.Round(32 * scaleY));
+                }
+
+                IntPtr hdc = g.GetHdc();
+                try
+                {
+                    DrawIconEx(hdc, drawX, drawY, hIcon, drawW, drawH, 0, IntPtr.Zero, DI_NORMAL);
+                }
+                finally
+                {
+                    g.ReleaseHdc(hdc);
+                }
+            }
+            catch { }
+            finally
+            {
+                if (hasInfo)
+                {
+                    if (ii.hbmMask != IntPtr.Zero) DeleteObject(ii.hbmMask);
+                    if (ii.hbmColor != IntPtr.Zero) DeleteObject(ii.hbmColor);
+                }
+                DestroyIcon(hIcon);
+            }
+        }
+
+        private static byte[] CaptureScreenJpeg(int quality, float scale, int displayIdx, bool drawCursor)
+        {
+            DisplayInfoItem disp = ResolveDisplay(displayIdx);
+            int sw = disp.width;
+            int sh = disp.height;
             if (sw <= 0 || sh <= 0) return null;
 
             using (Bitmap fullBmp = new Bitmap(sw, sh, PixelFormat.Format24bppRgb))
             {
                 using (Graphics g = Graphics.FromImage(fullBmp))
                 {
-                    g.CopyFromScreen(bounds.X, bounds.Y, 0, 0, bounds.Size, CopyPixelOperation.SourceCopy);
+                    g.CopyFromScreen(disp.x, disp.y, 0, 0, new Size(sw, sh), CopyPixelOperation.SourceCopy);
+                    if (drawCursor)
+                    {
+                        DrawCursorOnGraphics(g, disp.x, disp.y, sw, sh, 1.0f, 1.0f);
+                    }
                 }
 
                 if (scale < 0.999f)
@@ -3074,7 +3433,7 @@ namespace PhoneStatusTrayApp
 
         private void HandleStatus(HttpListenerResponse resp)
         {
-            Rectangle bounds = Screen.PrimaryScreen.Bounds;
+            DisplayInfoItem primaryDisp = ResolveDisplay(0);
             int vol;
             bool muted;
             if (!CoreAudioVolume.GetVolume(out vol, out muted))
@@ -3100,8 +3459,9 @@ namespace PhoneStatusTrayApp
             WriteJson(resp, 200, new
             {
                 ok = true,
-                screenW = bounds.Width,
-                screenH = bounds.Height,
+                screenW = primaryDisp.width,
+                screenH = primaryDisp.height,
+                scale = primaryDisp.scale,
                 shutdownAt = shutdownAtObj,
                 volume = vol,
                 muted = muted
@@ -3138,38 +3498,44 @@ namespace PhoneStatusTrayApp
                     break;
 
                 case "moveabs":
-                    MoveAbs(cmd.x ?? 0.5, cmd.y ?? 0.5);
+                    MoveAbs(cmd.x ?? 0.5, cmd.y ?? 0.5, cmd.display);
                     break;
 
                 case "click":
-                    if (cmd.x.HasValue && cmd.y.HasValue) MoveAbs(cmd.x.Value, cmd.y.Value);
+                    if (cmd.x.HasValue && cmd.y.HasValue) MoveAbs(cmd.x.Value, cmd.y.Value, cmd.display);
                     SendMouseClick(false);
                     break;
 
                 case "rclick":
-                    if (cmd.x.HasValue && cmd.y.HasValue) MoveAbs(cmd.x.Value, cmd.y.Value);
+                    if (cmd.x.HasValue && cmd.y.HasValue) MoveAbs(cmd.x.Value, cmd.y.Value, cmd.display);
                     SendMouseClick(true);
                     break;
 
                 case "dblclick":
-                    if (cmd.x.HasValue && cmd.y.HasValue) MoveAbs(cmd.x.Value, cmd.y.Value);
+                    if (cmd.x.HasValue && cmd.y.HasValue) MoveAbs(cmd.x.Value, cmd.y.Value, cmd.display);
                     SendMouseClick(false);
                     Thread.Sleep(35);
                     SendMouseClick(false);
                     break;
 
                 case "down":
-                    if (cmd.x.HasValue && cmd.y.HasValue) MoveAbs(cmd.x.Value, cmd.y.Value);
+                case "mousedown":
+                    if (cmd.x.HasValue && cmd.y.HasValue) MoveAbs(cmd.x.Value, cmd.y.Value, cmd.display);
                     bool rightDown = string.Equals(cmd.action, "right", StringComparison.OrdinalIgnoreCase)
                         || string.Equals(cmd.button, "right", StringComparison.OrdinalIgnoreCase);
-                    SendMouse(0, 0, 0, rightDown ? MOUSEEVENTF_RIGHTDOWN : MOUSEEVENTF_LEFTDOWN);
+                    bool middleDown = string.Equals(cmd.action, "middle", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(cmd.button, "middle", StringComparison.OrdinalIgnoreCase);
+                    SendMouse(0, 0, 0, rightDown ? MOUSEEVENTF_RIGHTDOWN : (middleDown ? MOUSEEVENTF_MIDDLEDOWN : MOUSEEVENTF_LEFTDOWN));
                     break;
 
                 case "up":
-                    if (cmd.x.HasValue && cmd.y.HasValue) MoveAbs(cmd.x.Value, cmd.y.Value);
+                case "mouseup":
+                    if (cmd.x.HasValue && cmd.y.HasValue) MoveAbs(cmd.x.Value, cmd.y.Value, cmd.display);
                     bool rightUp = string.Equals(cmd.action, "right", StringComparison.OrdinalIgnoreCase)
                         || string.Equals(cmd.button, "right", StringComparison.OrdinalIgnoreCase);
-                    SendMouse(0, 0, 0, rightUp ? MOUSEEVENTF_RIGHTUP : MOUSEEVENTF_LEFTUP);
+                    bool middleUp = string.Equals(cmd.action, "middle", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(cmd.button, "middle", StringComparison.OrdinalIgnoreCase);
+                    SendMouse(0, 0, 0, rightUp ? MOUSEEVENTF_RIGHTUP : (middleUp ? MOUSEEVENTF_MIDDLEUP : MOUSEEVENTF_LEFTUP));
                     break;
 
                 case "scroll":
@@ -3184,6 +3550,10 @@ namespace PhoneStatusTrayApp
 
                 case "key":
                     SendSpecialKey(cmd.key ?? "");
+                    break;
+
+                case "hotkey":
+                    SendHotkey(cmd.keys, cmd.key);
                     break;
 
                 case "media":
@@ -3436,13 +3806,28 @@ namespace PhoneStatusTrayApp
             }
         }
 
-        private static void MoveAbs(double normX, double normY)
+        private static void MoveAbs(double normX, double normY, int? displayIndex)
         {
+            DisplayInfoItem disp = ResolveDisplay(displayIndex);
             double cx = Math.Max(0.0, Math.Min(1.0, normX));
             double cy = Math.Max(0.0, Math.Min(1.0, normY));
-            int absX = (int)Math.Round(cx * 65535.0);
-            int absY = (int)Math.Round(cy * 65535.0);
-            SendMouse(absX, absY, 0, MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE);
+
+            double px = disp.x + cx * Math.Max(1, disp.width - 1);
+            double py = disp.y + cy * Math.Max(1, disp.height - 1);
+
+            int vx = GetSystemMetrics(SM_XVIRTUALSCREEN);
+            int vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
+            int vw = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+            int vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+            if (vw <= 1) vw = Math.Max(2, disp.width);
+            if (vh <= 1) vh = Math.Max(2, disp.height);
+
+            int absX = (int)Math.Round(((px - vx) * 65535.0) / Math.Max(1, vw - 1));
+            int absY = (int)Math.Round(((py - vy) * 65535.0) / Math.Max(1, vh - 1));
+            absX = Math.Max(0, Math.Min(65535, absX));
+            absY = Math.Max(0, Math.Min(65535, absY));
+
+            SendMouse(absX, absY, 0, MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK);
         }
 
         private static void SendMouse(int dx, int dy, uint mouseData, uint flags)
@@ -3557,7 +3942,175 @@ namespace PhoneStatusTrayApp
                 case "alt_f4": SendKeyCombo(0x12, 0x73); break;
                 case "alt_tab": SendKeyCombo(0x12, 0x09); break;
                 case "win_d": SendKeyCombo(0x5B, 0x44); break;
+                case "win_tab": SendKeyCombo(0x5B, 0x09); break;
+                case "win_l": LockWorkStation(); break;
             }
+        }
+
+        private static bool TryMapVirtualKey(string rawKey, out ushort vk, out bool extended)
+        {
+            vk = 0;
+            extended = false;
+            string k = (rawKey ?? "").Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(k)) return false;
+
+            if (k.Length == 1)
+            {
+                char ch = k[0];
+                if (ch >= 'a' && ch <= 'z')
+                {
+                    vk = (ushort)('A' + (ch - 'a'));
+                    return true;
+                }
+                if (ch >= '0' && ch <= '9')
+                {
+                    vk = (ushort)ch;
+                    return true;
+                }
+            }
+
+            switch (k)
+            {
+                case "ctrl":
+                case "control":
+                case "lctrl":
+                    vk = 0x11; return true;
+                case "alt":
+                case "menu":
+                case "lalt":
+                    vk = 0x12; return true;
+                case "shift":
+                case "lshift":
+                    vk = 0x10; return true;
+                case "win":
+                case "lwin":
+                case "meta":
+                case "cmd":
+                case "super":
+                    vk = 0x5B; extended = true; return true;
+                case "esc":
+                case "escape":
+                    vk = 0x1B; return true;
+                case "enter":
+                case "return":
+                    vk = 0x0D; return true;
+                case "backspace":
+                case "bs":
+                    vk = 0x08; return true;
+                case "tab":
+                    vk = 0x09; return true;
+                case "space":
+                    vk = 0x20; return true;
+                case "left":
+                case "arrowleft":
+                    vk = 0x25; extended = true; return true;
+                case "up":
+                case "arrowup":
+                    vk = 0x26; extended = true; return true;
+                case "right":
+                case "arrowright":
+                    vk = 0x27; extended = true; return true;
+                case "down":
+                case "arrowdown":
+                    vk = 0x28; extended = true; return true;
+                case "del":
+                case "delete":
+                    vk = 0x2E; extended = true; return true;
+                case "ins":
+                case "insert":
+                    vk = 0x2D; extended = true; return true;
+                case "home":
+                    vk = 0x24; extended = true; return true;
+                case "end":
+                    vk = 0x23; extended = true; return true;
+                case "pgup":
+                case "pageup":
+                    vk = 0x21; extended = true; return true;
+                case "pgdn":
+                case "pagedown":
+                    vk = 0x22; extended = true; return true;
+                case "printscreen":
+                case "prtsc":
+                    vk = 0x2C; extended = true; return true;
+                case "f1": vk = 0x70; return true;
+                case "f2": vk = 0x71; return true;
+                case "f3": vk = 0x72; return true;
+                case "f4": vk = 0x73; return true;
+                case "f5": vk = 0x74; return true;
+                case "f6": vk = 0x75; return true;
+                case "f7": vk = 0x76; return true;
+                case "f8": vk = 0x77; return true;
+                case "f9": vk = 0x78; return true;
+                case "f10": vk = 0x79; return true;
+                case "f11": vk = 0x7A; return true;
+                case "f12": vk = 0x7B; return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static void SendHotkey(string[] keys, string fallbackKey)
+        {
+            List<string> normalized = new List<string>();
+            if (keys != null && keys.Length > 0)
+            {
+                foreach (string k in keys)
+                {
+                    if (!string.IsNullOrWhiteSpace(k)) normalized.Add(k.Trim().ToLowerInvariant());
+                }
+            }
+            else if (!string.IsNullOrWhiteSpace(fallbackKey))
+            {
+                string[] parts = fallbackKey.Split(new char[] { '+', '_', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                foreach (string p in parts)
+                {
+                    normalized.Add(p.Trim().ToLowerInvariant());
+                }
+            }
+
+            if (normalized.Count == 0) return;
+
+            // Windows blocks synthetic Win+L via SendInput for security; invoke LockWorkStation directly
+            if (normalized.Count == 2 &&
+                ((normalized[0] == "win" || normalized[0] == "lwin" || normalized[0] == "meta") && normalized[1] == "l"))
+            {
+                LockWorkStation();
+                return;
+            }
+
+            List<ushort> vks = new List<ushort>(normalized.Count);
+            List<bool> exts = new List<bool>(normalized.Count);
+            for (int i = 0; i < normalized.Count; i++)
+            {
+                ushort vk;
+                bool ext;
+                if (TryMapVirtualKey(normalized[i], out vk, out ext))
+                {
+                    vks.Add(vk);
+                    exts.Add(ext);
+                }
+            }
+
+            if (vks.Count == 0) return;
+
+            INPUT[] arr = new INPUT[vks.Count * 2];
+            int idx = 0;
+            for (int i = 0; i < vks.Count; i++)
+            {
+                arr[idx].type = INPUT_KEYBOARD;
+                arr[idx].U.ki.wVk = vks[i];
+                arr[idx].U.ki.dwFlags = exts[i] ? KEYEVENTF_EXTENDEDKEY : 0u;
+                idx++;
+            }
+            for (int i = vks.Count - 1; i >= 0; i--)
+            {
+                arr[idx].type = INPUT_KEYBOARD;
+                arr[idx].U.ki.wVk = vks[i];
+                arr[idx].U.ki.dwFlags = (exts[i] ? KEYEVENTF_EXTENDEDKEY : 0u) | KEYEVENTF_KEYUP;
+                idx++;
+            }
+
+            SendInput((uint)arr.Length, arr, Marshal.SizeOf(typeof(INPUT)));
         }
 
         private static void SendMediaKey(string action)
@@ -3678,7 +4231,42 @@ namespace PhoneStatusTrayApp
     internal static class Program
     {
         [DllImport("user32.dll")]
+        private static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+
+        [DllImport("shcore.dll")]
+        private static extern int SetProcessDpiAwareness(int awareness);
+
+        [DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();
+
+        private static void EnablePerMonitorV2DpiAwareness()
+        {
+            try
+            {
+                // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = (IntPtr)(-4)
+                if (SetProcessDpiAwarenessContext(new IntPtr(-4)))
+                {
+                    return;
+                }
+            }
+            catch { }
+
+            try
+            {
+                // PROCESS_PER_MONITOR_DPI_AWARE = 2
+                if (SetProcessDpiAwareness(2) == 0)
+                {
+                    return;
+                }
+            }
+            catch { }
+
+            try
+            {
+                SetProcessDPIAware();
+            }
+            catch { }
+        }
 
         [STAThread]
         private static void Main()
@@ -3693,10 +4281,10 @@ namespace PhoneStatusTrayApp
             };
 
             bool createdNew;
-            using (Mutex mutex = new Mutex(true, "Global\\AntigravityPhoneStatusTray", out createdNew))
+            using (Mutex mutex = new Mutex(true, "Global\\LiteDropPhoneStatusTray", out createdNew))
             {
                 if (!createdNew) return;
-                try { SetProcessDPIAware(); } catch { }
+                EnablePerMonitorV2DpiAwareness();
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.Run(new TrayContext());

@@ -48,7 +48,7 @@ jobs:
             console.log('SHA-256 parity OK:', h1);
           "
 
-      - name: Compile Windows floating tray (zero warnings)
+      - name: Compile Windows floating tray & WASAPI audio helper (zero warnings)
         shell: pwsh
         run: |
           $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
@@ -60,7 +60,13 @@ jobs:
             /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll `
             /out:$outExe pc\PhoneStatusTray.cs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Write-Host "Compiled successfully:" (Get-Item $outExe).Length "bytes"
+          Write-Host "PhoneStatusTray.exe compiled successfully:" (Get-Item $outExe).Length "bytes"
+
+          $audioExe = Join-Path $env:RUNNER_TEMP "AudioLoopbackHelper.exe"
+          & $csc /nologo /warnaserror+ /target:exe /optimize+ `
+            /out:$audioExe pc\AudioLoopbackHelper.cs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "AudioLoopbackHelper.exe compiled successfully:" (Get-Item $audioExe).Length "bytes"
 
       - name: Privacy and tracked-artifact guard
         shell: pwsh
@@ -68,7 +74,7 @@ jobs:
           $forbiddenFiles = Get-ChildItem -Recurse -File -Force | Where-Object {
             $_.FullName -notmatch '\\\.git(\\|$)' -and (
               $_.Name -match '\.(jks|apk|exe)$' -or
-              $_.Name -in @('keystore.properties', 'beacon-config.json', 'history.json', 'last-phone.json', 'last-litedrop-phone.json', 'tray-settings.json', 'notify-config.json')
+              $_.Name -in @('keystore.properties', 'beacon-config.json', 'history.json', 'last-phone.json', 'last-litedrop-phone.json', 'tray-settings.json', 'notify-config.json', 'scrcpy-config.json')
             )
           }
           if ($forbiddenFiles.Count -gt 0) {

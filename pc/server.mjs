@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.3.0';
 const UI_HOST = '127.0.0.1';
 const UI_PORT = 19876;
 const DROP_PORT = 53318;
@@ -20,6 +20,8 @@ const ENV_BEACON_GIST_ID = (process.env.LITEDROP_BEACON_GIST_ID || '').trim();
 
 const PICTURES_DIR = path.join(os.homedir(), 'Pictures', 'phone');
 const DOWNLOADS_DIR = path.join(os.homedir(), 'Downloads');
+const VIDEOS_DIR = path.join(os.homedir(), 'Videos');
+const SCRCPY_RECORD_DIR = path.join(fs.existsSync(VIDEOS_DIR) ? VIDEOS_DIR : DOWNLOADS_DIR, 'LiteDrop-Recordings');
 const BACKUP_ROOT_DIR = path.join(DOWNLOADS_DIR, 'LiteDrop-Backup');
 const GUEST_INBOX_DIR = path.join(DOWNLOADS_DIR, 'LiteDrop-Guest');
 const CHUNKS_ROOT_DIR = path.join(os.tmpdir(), 'litedrop_chunks');
@@ -29,6 +31,9 @@ const ADB_STATE_FILE = path.join(__dirname, 'last-phone.json');
 const BEACON_CFG_FILE = path.join(__dirname, 'beacon-config.json');
 const HISTORY_FILE = path.join(__dirname, 'history.json');
 const NOTIFY_CFG_FILE = path.join(__dirname, 'notify-config.json');
+const SCRCPY_CFG_FILE = path.join(__dirname, 'scrcpy-config.json');
+const FFMPEG_LOCAL_EXE = path.join(__dirname, 'bin', 'ffmpeg.exe');
+const AUDIO_LOOPBACK_EXE = path.join(__dirname, 'AudioLoopbackHelper.exe');
 function getGhPath() {
   const candidates = [
     'C:\\Program Files\\GitHub CLI\\gh.exe',
@@ -684,6 +689,9 @@ function pingPhonePath(ip, port, reqPath, timeoutMs) {
                 battery: typeof data.battery === 'number' ? data.battery : null,
                 charging: Boolean(data.charging),
                 hasAllFilesPerm: Boolean(data.hasAllFilesPerm),
+                notifAccessGranted: typeof data.notifAccessGranted === 'boolean' ? data.notifAccessGranted : undefined,
+                notifMirrorEnabled: typeof data.notifMirrorEnabled === 'boolean' ? data.notifMirrorEnabled : undefined,
+                notifListenerConnected: typeof data.notifListenerConnected === 'boolean' ? data.notifListenerConnected : undefined,
               });
               return;
             }
@@ -730,6 +738,15 @@ function setPhoneSeen(info) {
     hasAllFilesPerm: typeof info.hasAllFilesPerm === 'boolean'
       ? info.hasAllFilesPerm
       : (prev?.ip === info.ip ? Boolean(prev?.hasAllFilesPerm) : false),
+    notifAccessGranted: typeof info.notifAccessGranted === 'boolean'
+      ? info.notifAccessGranted
+      : (prev?.ip === info.ip ? prev?.notifAccessGranted : undefined),
+    notifMirrorEnabled: typeof info.notifMirrorEnabled === 'boolean'
+      ? info.notifMirrorEnabled
+      : (prev?.ip === info.ip ? prev?.notifMirrorEnabled : undefined),
+    notifListenerConnected: typeof info.notifListenerConnected === 'boolean'
+      ? info.notifListenerConnected
+      : (prev?.ip === info.ip ? prev?.notifListenerConnected : undefined),
     lastSeen: Date.now(),
   };
   activePhone = next;
@@ -744,7 +761,10 @@ function setPhoneSeen(info) {
     prev.model !== next.model ||
     prev.battery !== next.battery ||
     prev.charging !== next.charging ||
-    prev.hasAllFilesPerm !== next.hasAllFilesPerm;
+    prev.hasAllFilesPerm !== next.hasAllFilesPerm ||
+    prev.notifAccessGranted !== next.notifAccessGranted ||
+    prev.notifMirrorEnabled !== next.notifMirrorEnabled ||
+    prev.notifListenerConnected !== next.notifListenerConnected;
   if (changed) {
     broadcastSse('state', buildStatePayload());
   }
@@ -887,6 +907,9 @@ function buildStatePayload() {
     battery: online ? activePhone.battery : null,
     charging: online ? Boolean(activePhone.charging) : false,
     hasAllFilesPerm: online ? Boolean(activePhone.hasAllFilesPerm) : false,
+    notifAccessGranted: online ? activePhone.notifAccessGranted : undefined,
+    notifMirrorEnabled: online ? activePhone.notifMirrorEnabled : undefined,
+    notifListenerConnected: online ? activePhone.notifListenerConnected : undefined,
   };
   return {
     ok: true,
@@ -923,6 +946,7 @@ function buildStatePayload() {
     picturesDir: PICTURES_DIR,
     downloadsDir: DOWNLOADS_DIR,
     scrcpyAvailable: Boolean(scrcpyPath && fs.existsSync(scrcpyPath)),
+    scrcpy: getScrcpyStatusSnapshot(),
     artemisHint: {
       host: tailscaleIp || lanIps[0] || '',
       tailscaleIp,
@@ -948,7 +972,10 @@ function setCorsHeaders(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, HEAD, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-LiteDrop-Token, X-File-Name, X-File-Size, Range');
-  res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Content-Length, Accept-Ranges, Content-Disposition');
+  res.setHeader(
+    'Access-Control-Expose-Headers',
+    'Content-Range, Content-Length, Accept-Ranges, Content-Disposition, X-LiteDrop-Codec, X-LiteDrop-Encoder, X-LiteDrop-Fps, X-LiteDrop-Audio',
+  );
 }
 
 function sendJson(res, status, data, withCors = false) {
@@ -979,29 +1006,359 @@ function isTokenValid(req, reqUrl) {
   return false;
 }
 
-async function launchScrcpy() {
-  const psRes = await execCmd('tasklist', ['/FI', 'IMAGENAME eq scrcpy.exe', '/NH'], 4_000);
-  if (/scrcpy\.exe/i.test(psRes.stdout)) {
-    return { ok: true, alreadyRunning: true, message: '手机投屏窗口已经在运行了' };
+// ============================================================
+// Helper: scrcpy 5.0.1 Full-Featured Wireless Mirroring Engine (v2.3)
+// ============================================================
+const DEFAULT_SCRCPY_OPTIONS = {
+  audio: true,
+  turnScreenOff: false,
+  alwaysOnTop: false,
+  preset: 'hd', // 'smooth' | 'hd' | 'ultra'
+  record: false,
+};
+
+function normalizeScrcpyOptions(raw, fallback = DEFAULT_SCRCPY_OPTIONS) {
+  const base = fallback && typeof fallback === 'object' ? fallback : DEFAULT_SCRCPY_OPTIONS;
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const presetRaw = typeof src.preset === 'string' ? src.preset.trim().toLowerCase() : base.preset;
+  const preset = ['smooth', 'hd', 'ultra'].includes(presetRaw) ? presetRaw : 'hd';
+  return {
+    audio: typeof src.audio === 'boolean' ? src.audio : Boolean(base.audio),
+    turnScreenOff: typeof src.turnScreenOff === 'boolean' ? src.turnScreenOff : Boolean(base.turnScreenOff),
+    alwaysOnTop: typeof src.alwaysOnTop === 'boolean' ? src.alwaysOnTop : Boolean(base.alwaysOnTop),
+    preset,
+    record: typeof src.record === 'boolean' ? src.record : Boolean(base.record),
+  };
+}
+
+function loadScrcpyConfig() {
+  try {
+    if (fs.existsSync(SCRCPY_CFG_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(SCRCPY_CFG_FILE, 'utf8'));
+      return normalizeScrcpyOptions(parsed, DEFAULT_SCRCPY_OPTIONS);
+    }
+  } catch {}
+  return { ...DEFAULT_SCRCPY_OPTIONS };
+}
+
+function saveScrcpyConfig(opts) {
+  try {
+    const clean = normalizeScrcpyOptions(opts, DEFAULT_SCRCPY_OPTIONS);
+    fs.writeFileSync(SCRCPY_CFG_FILE, JSON.stringify(clean, null, 2), 'utf8');
+    return clean;
+  } catch {
+    return normalizeScrcpyOptions(opts, DEFAULT_SCRCPY_OPTIONS);
   }
+}
+
+const scrcpyState = {
+  child: null,
+  pid: null,
+  running: false,
+  options: loadScrcpyConfig(),
+  recordPath: '',
+  lastRecordPath: '',
+  startedAt: 0,
+  serial: '',
+};
+
+function formatScrcpyTimestamp(d = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+}
+
+function getScrcpyStatusSnapshot() {
+  const scrcpyPath = getScrcpyPath();
+  return {
+    running: Boolean(scrcpyState.running && scrcpyState.pid),
+    pid: scrcpyState.running ? scrcpyState.pid : null,
+    options: { ...scrcpyState.options },
+    recordPath: scrcpyState.running ? (scrcpyState.recordPath || '') : (scrcpyState.lastRecordPath || ''),
+    recordDir: SCRCPY_RECORD_DIR,
+    startedAt: scrcpyState.running ? scrcpyState.startedAt : 0,
+    scrcpyAvailable: Boolean(scrcpyPath && fs.existsSync(scrcpyPath)),
+  };
+}
+
+async function findRunningScrcpyPid() {
+  try {
+    const res = await execCmd('tasklist', ['/FI', 'IMAGENAME eq scrcpy.exe', '/FO', 'CSV', '/NH'], 3_500);
+    for (const line of res.stdout.split(/\r?\n/)) {
+      const m = line.trim().match(/^"scrcpy\.exe","(\d+)"/i);
+      if (m) return Number(m[1]);
+    }
+  } catch {}
+  return null;
+}
+
+async function getScrcpyStatus() {
+  const externalPid = await findRunningScrcpyPid();
+  if (externalPid) {
+    if (!scrcpyState.running || scrcpyState.pid !== externalPid) {
+      scrcpyState.running = true;
+      scrcpyState.pid = externalPid;
+    }
+  } else if (scrcpyState.running) {
+    scrcpyState.running = false;
+    scrcpyState.pid = null;
+    scrcpyState.child = null;
+    if (scrcpyState.recordPath) {
+      scrcpyState.lastRecordPath = scrcpyState.recordPath;
+      scrcpyState.recordPath = '';
+    }
+    broadcastSse('state', buildStatePayload());
+  }
+  return { ok: true, ...getScrcpyStatusSnapshot() };
+}
+
+function buildScrcpyArgs(serial, opts, recordPath) {
+  const args = ['-s', serial];
+  if (opts.audio) {
+    args.push('--audio-codec=opus');
+  } else {
+    args.push('--no-audio');
+  }
+  if (opts.turnScreenOff) {
+    args.push('--turn-screen-off', '--stay-awake');
+  }
+  if (opts.alwaysOnTop) {
+    args.push('--always-on-top');
+  }
+  if (opts.preset === 'smooth') {
+    args.push('-m', '1024', '--max-fps', '60', '-b', '4M');
+  } else if (opts.preset === 'ultra') {
+    args.push('-m', '0', '--max-fps', '120', '-b', '16M');
+  } else {
+    args.push('-m', '1600', '--max-fps', '60', '-b', '8M');
+  }
+  if (opts.record && recordPath) {
+    args.push('--record', recordPath);
+  }
+  return args;
+}
+
+async function launchScrcpy(rawOptions = null) {
+  const hasIncomingOpts = rawOptions && typeof rawOptions === 'object' && Object.keys(rawOptions).length > 0;
+  const opts = hasIncomingOpts
+    ? saveScrcpyConfig(normalizeScrcpyOptions(rawOptions, scrcpyState.options))
+    : loadScrcpyConfig();
+  scrcpyState.options = opts;
+
+  const existingPid = await findRunningScrcpyPid();
+  if (existingPid) {
+    scrcpyState.running = true;
+    scrcpyState.pid = existingPid;
+    broadcastSse('state', buildStatePayload());
+    return {
+      ok: true,
+      alreadyRunning: true,
+      ...getScrcpyStatusSnapshot(),
+      message: '手机投屏窗口已经在运行了',
+    };
+  }
+
   const scrcpyExe = getScrcpyPath();
   if (!scrcpyExe || !fs.existsSync(scrcpyExe)) {
-    return { ok: false, error: '未找到投屏程序 scrcpy.exe（请确认已通过 WinGet 安装或已加入 PATH）' };
+    return {
+      ok: false,
+      scrcpyAvailable: false,
+      error: '未找到投屏程序 scrcpy.exe（请确认已通过 WinGet 安装或已加入 PATH）',
+    };
   }
+
   const adb = getAdbPath();
-  const targetSerial = await getConnectedAdbSerial();
+  const serialRes = await ensureAdbSerial();
+  const targetSerial = serialRes?.ok ? serialRes.serial : await getConnectedAdbSerial();
   if (!targetSerial) {
-    return { ok: false, error: '当前没有连上无线调试（投屏依赖无线调试），可以先点右上角小胶囊重连。' };
+    return {
+      ok: false,
+      ...getScrcpyStatusSnapshot(),
+      error: '当前没有连上无线调试（投屏依赖无线调试），可以先点右上角小胶囊重连。',
+    };
   }
-  const child = spawn(scrcpyExe, ['--no-audio', '-s', targetSerial], {
+
+  let recordPath = '';
+  if (opts.record) {
+    try {
+      fs.mkdirSync(SCRCPY_RECORD_DIR, { recursive: true });
+      recordPath = path.join(SCRCPY_RECORD_DIR, `scrcpy_${formatScrcpyTimestamp()}.mp4`);
+    } catch {
+      fs.mkdirSync(DOWNLOADS_DIR, { recursive: true });
+      recordPath = path.join(DOWNLOADS_DIR, `scrcpy_${formatScrcpyTimestamp()}.mp4`);
+    }
+  }
+
+  const args = buildScrcpyArgs(targetSerial, opts, recordPath);
+  const child = spawn(scrcpyExe, args, {
     cwd: path.dirname(scrcpyExe),
     env: { ...process.env, ADB: adb },
-    detached: true,
-    stdio: 'ignore',
+    detached: false,
+    stdio: ['ignore', 'ignore', 'pipe'],
     windowsHide: true,
   });
-  child.unref();
-  return { ok: true, alreadyRunning: false, message: '正在打开手机投屏窗口...' };
+
+  let stderrBuf = '';
+  let earlyExited = false;
+  let earlyCode = null;
+  let earlyErr = '';
+
+  if (child.stderr) {
+    child.stderr.on('data', (chunk) => {
+      stderrBuf = (stderrBuf + chunk.toString('utf8')).slice(-2048);
+    });
+  }
+
+  scrcpyState.child = child;
+  scrcpyState.pid = child.pid || null;
+  scrcpyState.running = true;
+  scrcpyState.recordPath = recordPath;
+  scrcpyState.startedAt = Date.now();
+  scrcpyState.serial = targetSerial;
+
+  child.on('error', (err) => {
+    earlyExited = true;
+    earlyErr = err?.message || String(err);
+    if (scrcpyState.child === child) {
+      scrcpyState.child = null;
+      scrcpyState.pid = null;
+      scrcpyState.running = false;
+      scrcpyState.recordPath = '';
+      broadcastSse('state', buildStatePayload());
+    }
+  });
+
+  child.on('exit', (code) => {
+    earlyExited = true;
+    earlyCode = code;
+    if (scrcpyState.child === child) {
+      scrcpyState.child = null;
+      scrcpyState.pid = null;
+      scrcpyState.running = false;
+      if (scrcpyState.recordPath) {
+        scrcpyState.lastRecordPath = scrcpyState.recordPath;
+        scrcpyState.recordPath = '';
+      }
+      broadcastSse('state', buildStatePayload());
+    }
+  });
+
+  // Brief wait to surface immediate launch failures (e.g. bad ADB auth or audio flag error)
+  await new Promise((r) => setTimeout(r, 400));
+
+  if (earlyExited && earlyCode !== 0) {
+    const detail = (earlyErr || stderrBuf.trim().split(/\r?\n/).slice(-2).join(' | ')).trim();
+    return {
+      ok: false,
+      ...getScrcpyStatusSnapshot(),
+      error: detail ? `投屏启动失败：${detail}` : '投屏启动失败，请确认手机已解锁并保持无线调试在线',
+    };
+  }
+
+  broadcastSse('state', buildStatePayload());
+  return {
+    ok: true,
+    alreadyRunning: false,
+    ...getScrcpyStatusSnapshot(),
+    message: recordPath ? '已开启无线投屏并同步录屏' : '正在打开手机无线投屏窗口...',
+  };
+}
+
+async function stopScrcpy() {
+  const savedRecordPath = scrcpyState.recordPath || scrcpyState.lastRecordPath || '';
+  const pid = scrcpyState.pid || await findRunningScrcpyPid();
+
+  if (!pid) {
+    scrcpyState.running = false;
+    scrcpyState.pid = null;
+    scrcpyState.child = null;
+    if (scrcpyState.recordPath) {
+      scrcpyState.lastRecordPath = scrcpyState.recordPath;
+      scrcpyState.recordPath = '';
+    }
+    broadcastSse('state', buildStatePayload());
+    return {
+      ok: true,
+      running: false,
+      recordPath: savedRecordPath,
+      recordExists: Boolean(savedRecordPath && fs.existsSync(savedRecordPath)),
+      message: '投屏当前未运行',
+    };
+  }
+
+  // Step 1: Gentle WM_CLOSE (taskkill without /F) so scrcpy flushes MP4 moov trailer cleanly
+  await execCmd('taskkill', ['/PID', String(pid)], 3_000).catch(() => {});
+
+  // Wait up to 4.2s for clean exit (especially important when recording MP4)
+  const deadline = Date.now() + 4_200;
+  let stillAlive = true;
+  while (Date.now() < deadline) {
+    const checkPid = await findRunningScrcpyPid();
+    if (!checkPid) {
+      stillAlive = false;
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+
+  // Step 2: Fallback forceful termination only if gentle close timed out
+  if (stillAlive) {
+    await execCmd('taskkill', ['/PID', String(pid), '/T', '/F'], 3_000).catch(() => {});
+    await new Promise((r) => setTimeout(r, 250));
+  }
+
+  scrcpyState.child = null;
+  scrcpyState.pid = null;
+  scrcpyState.running = false;
+  if (scrcpyState.recordPath) {
+    scrcpyState.lastRecordPath = scrcpyState.recordPath;
+    scrcpyState.recordPath = '';
+  }
+  broadcastSse('state', buildStatePayload());
+
+  const finalPath = savedRecordPath || scrcpyState.lastRecordPath || '';
+  const recordExists = Boolean(finalPath && fs.existsSync(finalPath));
+  return {
+    ok: true,
+    running: false,
+    pid: null,
+    options: { ...scrcpyState.options },
+    recordPath: finalPath,
+    recordExists,
+    message: recordExists ? '已停止投屏，录屏文件已完整保存' : '已停止无线投屏',
+  };
+}
+
+async function handleScrcpyRoutes(req, res, reqUrl, withCors) {
+  const pathname = reqUrl.pathname;
+
+  if (req.method === 'GET' && pathname === '/api/scrcpy/status') {
+    const result = await getScrcpyStatus();
+    sendJson(res, 200, result, withCors);
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/scrcpy') {
+    const body = await readJsonBody(req).catch(() => ({}));
+    const result = await launchScrcpy(body);
+    sendJson(res, 200, result, withCors);
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/scrcpy/config') {
+    const body = await readJsonBody(req).catch(() => ({}));
+    scrcpyState.options = saveScrcpyConfig(normalizeScrcpyOptions(body, scrcpyState.options));
+    broadcastSse('state', buildStatePayload());
+    sendJson(res, 200, { ok: true, ...getScrcpyStatusSnapshot() }, withCors);
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/scrcpy/stop') {
+    const result = await stopScrcpy();
+    sendJson(res, 200, result, withCors);
+    return true;
+  }
+
+  return false;
 }
 
 // ============================================================
@@ -1702,14 +2059,566 @@ function requestTrayBridge(reqPath, { method = 'GET', bodyBuf = null, timeoutMs 
   });
 }
 
+// ============================================================
+// Helper: Remote Desktop Low-Latency fMP4 Video + WASAPI Audio Engine (v2.3)
+// ============================================================
+const REMOTE_STREAM_PRESETS = {
+  hd: { name: 'hd', fps: 60, maxWidth: 1920, bitrate: '5M', maxrate: '6M', bufsize: '2M' },
+  smooth: { name: 'smooth', fps: 30, maxWidth: 1440, bitrate: '2.2M', maxrate: '2.8M', bufsize: '1M' },
+  eco: { name: 'eco', fps: 20, maxWidth: 960, bitrate: '900k', maxrate: '1200k', bufsize: '500k' },
+};
+
+let remoteCapsCache = null;
+let remoteCapsCheckedAt = 0;
+let remoteCapsPromise = null;
+let activeStreamSession = null;
+
+function findExecutableInPath(exeNames) {
+  const pathEnv = process.env.PATH || '';
+  for (const entry of pathEnv.split(path.delimiter)) {
+    const trimmed = entry.trim().replace(/^"|"$/g, '');
+    if (!trimmed) continue;
+    for (const exeName of exeNames) {
+      const candidate = path.join(trimmed, exeName);
+      try {
+        if (fs.existsSync(candidate)) return candidate;
+      } catch {}
+    }
+  }
+  return '';
+}
+
+function findFfmpegPath() {
+  if (fs.existsSync(FFMPEG_LOCAL_EXE)) return FFMPEG_LOCAL_EXE;
+  const sibling = path.join(__dirname, 'ffmpeg.exe');
+  if (fs.existsSync(sibling)) return sibling;
+  return findExecutableInPath(['ffmpeg.exe', 'ffmpeg']);
+}
+
+function findAudioLoopbackPath() {
+  if (fs.existsSync(AUDIO_LOOPBACK_EXE)) return AUDIO_LOOPBACK_EXE;
+  const inBin = path.join(__dirname, 'bin', 'AudioLoopbackHelper.exe');
+  if (fs.existsSync(inBin)) return inBin;
+  return '';
+}
+
+async function probeRemoteCapabilities(force = false) {
+  const now = Date.now();
+  if (!force && remoteCapsCache) {
+    // Re-probe if tools were missing earlier and >30s elapsed
+    if (remoteCapsCache.ffmpeg || now - remoteCapsCheckedAt < 30_000) {
+      return remoteCapsCache;
+    }
+  }
+  if (remoteCapsPromise) return remoteCapsPromise;
+
+  remoteCapsPromise = (async () => {
+    try {
+      const ffmpegPath = findFfmpegPath();
+      const audioPath = findAudioLoopbackPath();
+      let hasNvenc = false;
+      let hasLibx264 = false;
+      let hasDdagrab = false;
+      let hasAac = false;
+      let audioOk = false;
+
+      if (ffmpegPath) {
+        const [encRes, fltRes] = await Promise.all([
+          execCmd(ffmpegPath, ['-hide_banner', '-encoders'], 5_000),
+          execCmd(ffmpegPath, ['-hide_banner', '-filters'], 5_000),
+        ]);
+        const encText = `${encRes.stdout}\n${encRes.stderr}`;
+        const fltText = `${fltRes.stdout}\n${fltRes.stderr}`;
+        const listedNvenc = /\bh264_nvenc\b/.test(encText);
+        hasLibx264 = /\blibx264\b/.test(encText);
+        hasAac = /\baac\b/.test(encText);
+        hasDdagrab = /\bddagrab\b/.test(fltText);
+
+        if (listedNvenc) {
+          // Verify GPU hardware encoder actually initializes (avoids false positives on non-NVIDIA PCs)
+          const testRes = await execCmd(
+            ffmpegPath,
+            [
+              '-hide_banner', '-loglevel', 'error',
+              '-f', 'lavfi', '-i', 'color=c=black:s=256x256:r=30:d=0.1',
+              '-frames:v', '1',
+              '-c:v', 'h264_nvenc', '-preset', 'p1', '-tune', 'ull',
+              '-f', 'null', '-',
+            ],
+            4_500,
+          );
+          hasNvenc = testRes.code === 0;
+        }
+      }
+
+      if (audioPath) {
+        const probeRes = await execCmd(audioPath, ['--probe'], 4_000);
+        if (probeRes.code === 0) {
+          try {
+            const parsed = JSON.parse(probeRes.stdout.trim());
+            audioOk = parsed?.ok !== false && parsed?.deviceReady !== false;
+          } catch {
+            audioOk = true;
+          }
+        }
+      }
+
+      const codecs = [];
+      if (hasNvenc) codecs.push('h264_nvenc');
+      if (hasLibx264) codecs.push('libx264');
+      if (audioOk && hasAac) codecs.push('aac');
+
+      remoteCapsCache = {
+        ok: true,
+        ffmpeg: Boolean(ffmpegPath),
+        nvenc: hasNvenc,
+        ddagrab: hasDdagrab,
+        libx264: hasLibx264,
+        audioLoopback: Boolean(audioOk && hasAac),
+        codecs,
+      };
+      remoteCapsCheckedAt = Date.now();
+      return remoteCapsCache;
+    } finally {
+      remoteCapsPromise = null;
+    }
+  })();
+
+  return remoteCapsPromise;
+}
+
+function forceKillProcessTree(proc) {
+  if (!proc) return;
+  const pid = proc.pid;
+  try {
+    if (proc.stdin && !proc.stdin.destroyed) proc.stdin.end();
+  } catch {}
+  try { proc.kill('SIGTERM'); } catch {}
+  if (pid) {
+    setTimeout(() => {
+      try {
+        process.kill(pid, 0); // throws if already exited
+        const killer = spawn('taskkill', ['/PID', String(pid), '/T', '/F'], {
+          stdio: 'ignore',
+          windowsHide: true,
+        });
+        killer.unref();
+      } catch {}
+    }, 280);
+  }
+}
+
+function destroyStreamSession(session) {
+  if (!session || session.destroyed) return;
+  session.destroyed = true;
+  if (session.idleTimer) {
+    clearTimeout(session.idleTimer);
+    session.idleTimer = null;
+  }
+  if (activeStreamSession === session) {
+    activeStreamSession = null;
+  }
+  try {
+    if (session.audioProc && session.audioProc.stdout) {
+      session.audioProc.stdout.unpipe();
+    }
+  } catch {}
+  if (session.audioProc) {
+    forceKillProcessTree(session.audioProc);
+    session.audioProc = null;
+  }
+  if (session.ffmpegProc) {
+    try {
+      if (!session.hasAudio && session.ffmpegProc.stdin && !session.ffmpegProc.stdin.destroyed) {
+        session.ffmpegProc.stdin.write('q');
+      }
+    } catch {}
+    forceKillProcessTree(session.ffmpegProc);
+    session.ffmpegProc = null;
+  }
+  if (session.res && !session.res.writableEnded && !session.res.destroyed) {
+    try { session.res.end(); } catch {}
+  }
+}
+
+function preemptActiveStreamSession() {
+  if (activeStreamSession) {
+    destroyStreamSession(activeStreamSession);
+  }
+}
+
+async function fetchDisplayGeometry(displayIndex) {
+  try {
+    const res = await requestTrayBridge('/displays', { timeoutMs: 2_000 });
+    if (res.status === 200) {
+      const parsed = JSON.parse(res.body.toString('utf8'));
+      const list = Array.isArray(parsed?.displays) ? parsed.displays : [];
+      if (list.length > 0) {
+        const hit = list.find((d) => Number(d.index) === displayIndex) || list[displayIndex] || list[0];
+        if (hit && Number(hit.width) > 0 && Number(hit.height) > 0) {
+          return {
+            index: Number(hit.index) || 0,
+            x: Number(hit.x) || 0,
+            y: Number(hit.y) || 0,
+            width: Math.max(2, Math.floor(Number(hit.width) / 2) * 2),
+            height: Math.max(2, Math.floor(Number(hit.height) / 2) * 2),
+          };
+        }
+      }
+    }
+  } catch {}
+  return null;
+}
+
+function buildFfmpegStreamArgs({ mode, preset, displayIndex, displayGeom, withAudio }) {
+  const fps = preset.fps;
+  const maxW = preset.maxWidth;
+  const gop = Math.max(15, fps);
+  const scaleExpr = `scale='trunc(min(${maxW},iw)/2)*2':-2:flags=fast_bilinear`;
+
+  const args = [
+    '-hide_banner',
+    '-loglevel', 'warning',
+  ];
+
+  if (mode === 'nvenc_dda') {
+    const ddaChain = `ddagrab=output_idx=${displayIndex}:framerate=${fps}:draw_mouse=1,hwdownload,format=bgra,${scaleExpr},format=nv12`;
+    if (withAudio) {
+      // Input 0: WASAPI loopback raw PCM on stdin (pipe:0), no -thread_queue_size per hardware verification
+      args.push(
+        '-f', 's16le',
+        '-ar', '48000',
+        '-ac', '2',
+        '-i', 'pipe:0',
+        '-filter_complex', `${ddaChain}[v]`,
+        '-map', '[v]',
+        '-map', '0:a',
+      );
+    } else {
+      args.push(
+        '-filter_complex', ddaChain,
+      );
+    }
+
+    args.push(
+      '-c:v', 'h264_nvenc',
+      '-preset', 'p1',
+      '-tune', 'ull',
+      '-rc', 'cbr',
+      '-b:v', preset.bitrate,
+      '-maxrate', preset.maxrate,
+      '-bufsize', preset.bufsize,
+      '-g', String(gop),
+      '-bf', '0',
+      '-profile:v', 'baseline',
+    );
+  } else {
+    // Fallback: gdigrab + libx264
+    args.push(
+      '-f', 'gdigrab',
+      '-framerate', String(fps),
+      '-draw_mouse', '1',
+    );
+    if (displayGeom) {
+      args.push(
+        '-offset_x', String(displayGeom.x),
+        '-offset_y', String(displayGeom.y),
+        '-video_size', `${displayGeom.width}x${displayGeom.height}`,
+      );
+    }
+    args.push('-i', 'desktop');
+
+    if (withAudio) {
+      args.push(
+        '-f', 's16le',
+        '-ar', '48000',
+        '-ac', '2',
+        '-i', 'pipe:0',
+        '-map', '0:v',
+        '-map', '1:a',
+      );
+    }
+
+    args.push(
+      '-vf', `${scaleExpr},format=yuv420p`,
+      '-c:v', 'libx264',
+      '-preset', 'ultrafast',
+      '-tune', 'zerolatency',
+      '-b:v', preset.bitrate,
+      '-maxrate', preset.maxrate,
+      '-bufsize', preset.bufsize,
+      '-g', String(gop),
+      '-bf', '0',
+      '-profile:v', 'baseline',
+    );
+  }
+
+  if (withAudio) {
+    args.push(
+      '-c:a', 'aac',
+      '-b:a', '128k',
+      '-ar', '48000',
+      '-ac', '2',
+    );
+  }
+
+  // Low-latency fragmented MP4 to stdout (50ms fragments, -flush_packets 1 as separate option)
+  args.push(
+    '-movflags', 'empty_moov+default_base_moof',
+    '-frag_duration', '50000',
+    '-flush_packets', '1',
+    '-f', 'mp4',
+    'pipe:1',
+  );
+
+  return args;
+}
+
+function startFfmpegPipeline({ ffmpegPath, audioPath, mode, preset, displayIndex, displayGeom, withAudio, startupTimeoutMs = 4_000 }) {
+  return new Promise((resolve, reject) => {
+    const args = buildFfmpegStreamArgs({ mode, preset, displayIndex, displayGeom, withAudio });
+    const ffmpegProc = spawn(ffmpegPath, args, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+
+    let audioProc = null;
+    if (withAudio && audioPath) {
+      audioProc = spawn(audioPath, [], {
+        stdio: ['ignore', 'pipe', 'ignore'],
+        windowsHide: true,
+      });
+      audioProc.on('error', () => {});
+      if (ffmpegProc.stdin) {
+        ffmpegProc.stdin.on('error', () => {});
+        audioProc.stdout.pipe(ffmpegProc.stdin);
+      }
+    }
+
+    let settled = false;
+    let stderrTail = '';
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      forceKillProcessTree(audioProc);
+      forceKillProcessTree(ffmpegProc);
+      reject(new Error(`编码器启动超时 (${mode}): ${stderrTail.trim().slice(-200)}`));
+    }, startupTimeoutMs);
+
+    ffmpegProc.stderr.on('data', (c) => {
+      stderrTail = (stderrTail + c.toString('utf8')).slice(-2048);
+    });
+
+    const onFirstChunk = (firstChunk) => {
+      if (settled) return;
+      if (!firstChunk || firstChunk.length === 0) return;
+      settled = true;
+      clearTimeout(timer);
+      ffmpegProc.stdout.removeListener('data', onFirstChunk);
+      resolve({ ffmpegProc, audioProc, firstChunk, mode });
+    };
+
+    ffmpegProc.stdout.on('data', onFirstChunk);
+
+    ffmpegProc.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      forceKillProcessTree(audioProc);
+      reject(err);
+    });
+
+    ffmpegProc.on('exit', (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      forceKillProcessTree(audioProc);
+      reject(new Error(`编码器退出 (${mode}, code=${code}): ${stderrTail.trim().slice(-240)}`));
+    });
+  });
+}
+
+async function handleRemoteStream(req, res, reqUrl, withCors) {
+  const ffmpegPath = findFfmpegPath();
+  if (!ffmpegPath) {
+    sendJson(res, 503, {
+      ok: false,
+      error: '未检测到 ffmpeg.exe，请改用极速抓屏兜底流',
+      fallback: '/api/remote/screen',
+    }, withCors);
+    return;
+  }
+
+  const caps = await probeRemoteCapabilities(false);
+  const qualityRaw = String(reqUrl.searchParams.get('quality') || 'smooth').trim().toLowerCase();
+  const preset = REMOTE_STREAM_PRESETS[qualityRaw] || REMOTE_STREAM_PRESETS.smooth;
+  const displayIndex = Math.max(0, Math.min(8, parseInt(reqUrl.searchParams.get('display') || '0', 10) || 0));
+  const wantAudio = reqUrl.searchParams.get('audio') === '1' || reqUrl.searchParams.get('audio') === 'true';
+  const audioPath = wantAudio && caps.audioLoopback ? findAudioLoopbackPath() : '';
+  const withAudio = Boolean(wantAudio && audioPath);
+
+  // Preempt any previous stream immediately so GPU/CPU never overlap
+  preemptActiveStreamSession();
+
+  let clientClosed = false;
+  const onEarlyClose = () => { clientClosed = true; };
+  req.on('close', onEarlyClose);
+
+  const displayGeom = await fetchDisplayGeometry(displayIndex);
+  if (clientClosed || res.destroyed) return;
+
+  const modesToTry = [];
+  if (caps.nvenc && caps.ddagrab) modesToTry.push('nvenc_dda');
+  if (caps.libx264 || modesToTry.length === 0) modesToTry.push('x264_gdi');
+
+  let pipeline = null;
+  let lastErr = null;
+  for (const mode of modesToTry) {
+    if (clientClosed || res.destroyed) break;
+    try {
+      pipeline = await startFfmpegPipeline({
+        ffmpegPath,
+        audioPath,
+        mode,
+        preset,
+        displayIndex,
+        displayGeom,
+        withAudio,
+        startupTimeoutMs: mode === 'nvenc_dda' ? 3_500 : 4_500,
+      });
+      break;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  req.removeListener('close', onEarlyClose);
+
+  if (clientClosed || res.destroyed) {
+    if (pipeline) {
+      forceKillProcessTree(pipeline.audioProc);
+      forceKillProcessTree(pipeline.ffmpegProc);
+    }
+    return;
+  }
+
+  if (!pipeline) {
+    sendJson(res, 503, {
+      ok: false,
+      error: `视频流启动失败：${lastErr?.message || '未知错误'}`,
+      fallback: '/api/remote/screen',
+    }, withCors);
+    return;
+  }
+
+  const encoderName = pipeline.mode === 'nvenc_dda' ? 'h264_nvenc' : 'libx264';
+  const codecHeader = withAudio
+    ? 'video/mp4; codecs="avc1.42C028, mp4a.40.2"'
+    : 'video/mp4; codecs="avc1.42C028"';
+
+  const session = {
+    id: crypto.randomUUID(),
+    ffmpegProc: pipeline.ffmpegProc,
+    audioProc: pipeline.audioProc,
+    hasAudio: withAudio,
+    res,
+    destroyed: false,
+    idleTimer: null,
+  };
+  activeStreamSession = session;
+
+  if (withCors) setCorsHeaders(res);
+  res.writeHead(200, {
+    'Content-Type': 'video/mp4',
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
+    'X-LiteDrop-Codec': codecHeader,
+    'X-LiteDrop-Encoder': encoderName,
+    'X-LiteDrop-Fps': String(preset.fps),
+    'X-LiteDrop-Audio': withAudio ? '1' : '0',
+    Connection: 'keep-alive',
+  });
+
+  if (res.socket && typeof res.socket.setNoDelay === 'function') {
+    res.socket.setNoDelay(true);
+  }
+
+  // Flush the initial ftyp+moov chunk immediately
+  try {
+    res.write(pipeline.firstChunk);
+  } catch {
+    destroyStreamSession(session);
+    return;
+  }
+
+  const onStdoutData = (chunk) => {
+    if (session.destroyed) return;
+    if (res.destroyed || res.writableEnded) return;
+    try {
+      res.write(chunk);
+    } catch {
+      scheduleSessionSleep();
+    }
+  };
+
+  function scheduleSessionSleep() {
+    if (session.destroyed || session.idleTimer) return;
+    // Drain output silently during grace window and tear down completely within ~2s (0% idle overhead)
+    session.idleTimer = setTimeout(() => {
+      destroyStreamSession(session);
+    }, 1_800);
+  }
+
+  pipeline.ffmpegProc.stdout.on('data', onStdoutData);
+  pipeline.ffmpegProc.on('exit', () => {
+    if (!session.destroyed) destroyStreamSession(session);
+  });
+  pipeline.ffmpegProc.on('error', () => {
+    if (!session.destroyed) destroyStreamSession(session);
+  });
+
+  req.on('close', scheduleSessionSleep);
+  res.on('close', scheduleSessionSleep);
+  res.on('error', scheduleSessionSleep);
+}
+
 async function handleRemoteRoutes(req, res, reqUrl, withCors) {
   const pathname = reqUrl.pathname;
+
+  if (req.method === 'GET' && pathname === '/api/remote/capabilities') {
+    const force = reqUrl.searchParams.get('refresh') === '1';
+    const caps = await probeRemoteCapabilities(force);
+    sendJson(res, 200, caps, withCors);
+    return true;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/remote/displays') {
+    try {
+      const result = await requestTrayBridge('/displays', { timeoutMs: 3000 });
+      if (withCors) setCorsHeaders(res);
+      res.writeHead(result.status, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Length': result.body.length,
+        'Cache-Control': 'no-store',
+      });
+      res.end(result.body);
+    } catch (err) {
+      sendJson(res, 502, { ok: false, displays: [], error: `显示器列表服务未就绪：${err.message}` }, withCors);
+    }
+    return true;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/remote/stream') {
+    await handleRemoteStream(req, res, reqUrl, withCors);
+    return true;
+  }
 
   if (req.method === 'GET' && pathname === '/api/remote/screen') {
     const q = Math.max(15, Math.min(95, Number(reqUrl.searchParams.get('q')) || 60));
     const scale = Math.max(0.2, Math.min(1.0, Number(reqUrl.searchParams.get('scale')) || 0.6));
+    const display = Math.max(0, Math.min(8, parseInt(reqUrl.searchParams.get('display') || '0', 10) || 0));
+    const cursor = reqUrl.searchParams.get('cursor') === '0' ? '0' : '1';
     try {
-      const result = await requestTrayBridge(`/screen?q=${q}&scale=${scale}`, { timeoutMs: 4000 });
+      const result = await requestTrayBridge(`/screen?q=${q}&scale=${scale}&display=${display}&cursor=${cursor}`, { timeoutMs: 4000 });
       if (withCors) setCorsHeaders(res);
       res.writeHead(result.status, {
         'Content-Type': result.contentType || 'image/jpeg',
@@ -1727,6 +2636,8 @@ async function handleRemoteRoutes(req, res, reqUrl, withCors) {
     const fps = Math.max(1, Math.min(30, Number(reqUrl.searchParams.get('fps')) || 18));
     const q = Math.max(15, Math.min(95, Number(reqUrl.searchParams.get('q')) || 55));
     const scale = Math.max(0.2, Math.min(1.0, Number(reqUrl.searchParams.get('scale')) || 0.6));
+    const display = Math.max(0, Math.min(8, parseInt(reqUrl.searchParams.get('display') || '0', 10) || 0));
+    const cursor = reqUrl.searchParams.get('cursor') === '0' ? '0' : '1';
     const intervalMs = Math.max(25, Math.round(1000 / fps));
 
     if (withCors) setCorsHeaders(res);
@@ -1745,7 +2656,7 @@ async function handleRemoteRoutes(req, res, reqUrl, withCors) {
       while (!stopped && !res.destroyed && !res.writableEnded) {
         const t0 = Date.now();
         try {
-          const result = await requestTrayBridge(`/screen?q=${q}&scale=${scale}`, { timeoutMs: 2500 });
+          const result = await requestTrayBridge(`/screen?q=${q}&scale=${scale}&display=${display}&cursor=${cursor}`, { timeoutMs: 2500 });
           if (stopped || res.destroyed || res.writableEnded) break;
           if (result.status === 200 && result.body.length > 0) {
             const header = `--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ${result.body.length}\r\n\r\n`;
@@ -1943,11 +2854,49 @@ async function handleNotifyRoutes(req, res, reqUrl, withCors) {
     return true;
   }
 
+  if (req.method === 'POST' && pathname === '/api/notify/rebind') {
+    if (!isPhoneOnline()) {
+      sendJson(res, 200, { ok: false, error: '手机当前离线' }, withCors);
+      return true;
+    }
+    try {
+      const fwd = await phoneJsonRequest('/litedrop/notify/rebind', { method: 'POST', bodyObj: {}, timeoutMs: 5000 });
+      const data = (fwd && fwd.body && typeof fwd.body === 'object') ? fwd.body : fwd;
+      if (data && data.ok) {
+        setPhoneSeen({
+          ip: activePhone.ip,
+          notifAccessGranted: typeof data.notifAccessGranted === 'boolean' ? data.notifAccessGranted : undefined,
+          notifMirrorEnabled: typeof data.notifMirrorEnabled === 'boolean' ? data.notifMirrorEnabled : undefined,
+          notifListenerConnected: typeof data.notifListenerConnected === 'boolean' ? data.notifListenerConnected : undefined,
+        });
+      }
+      sendJson(res, 200, data || { ok: false, error: '手机未返回结果' }, withCors);
+    } catch (err) {
+      sendJson(res, 200, { ok: false, error: `重连请求失败：${err.message}` }, withCors);
+    }
+    return true;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/notify/test') {
+    if (!isPhoneOnline()) {
+      sendJson(res, 200, { ok: false, error: '手机当前离线，无法从手机发起测试通知' }, withCors);
+      return true;
+    }
+    try {
+      const fwd = await phoneJsonRequest('/litedrop/notify/test', { method: 'POST', bodyObj: {}, timeoutMs: 6000 });
+      const data = (fwd && fwd.body && typeof fwd.body === 'object') ? fwd.body : fwd;
+      sendJson(res, 200, data || { ok: false, error: '手机未返回测试结果' }, withCors);
+    } catch (err) {
+      sendJson(res, 200, { ok: false, error: `测试请求失败：${err.message}` }, withCors);
+    }
+    return true;
+  }
+
   return false;
 }
 
 // ============================================================
-// Helper: Normalize Remote Trackpad / Keyboard Input Payload (v2.2)
+// Helper: Normalize Remote Trackpad / Keyboard Input Payload (v2.3)
 // ============================================================
 function normalizeRemoteInputPayload(raw) {
   if (!raw || typeof raw !== 'object') return {};
@@ -1957,15 +2906,42 @@ function normalizeRemoteInputPayload(raw) {
     cmd = 'move';
   } else if (cmd === 'move_rel' || cmd === 'moverel' || cmd === 'rel_move') {
     cmd = 'move';
+  } else if (cmd === 'move_abs' || cmd === 'moveabs' || cmd === 'abs_move') {
+    cmd = 'moveAbs';
   } else if (cmd === 'text') {
     cmd = 'type';
   } else if (cmd === 'left_click' || cmd === 'lclick') {
     cmd = 'click';
   } else if (cmd === 'right_click') {
     cmd = 'rclick';
+  } else if (cmd === 'mousedown' || cmd === 'mouse_down') {
+    cmd = 'mouseDown';
+  } else if (cmd === 'mouseup' || cmd === 'mouse_up') {
+    cmd = 'mouseUp';
+  } else if (cmd === 'hotkey' || cmd === 'shortcut' || cmd === 'combo') {
+    cmd = 'hotkey';
   }
   if (cmd === 'scroll' && out.delta === undefined && typeof out.dy === 'number') {
     out.delta = out.dy;
+  }
+  if (out.display !== undefined && out.display !== null && out.display !== '') {
+    const dispNum = parseInt(out.display, 10);
+    if (!Number.isNaN(dispNum) && dispNum >= 0) {
+      out.display = dispNum;
+    }
+  }
+  if (typeof out.button === 'string') {
+    const b = out.button.trim().toLowerCase();
+    if (b === 'left' || b === 'right' || b === 'middle') out.button = b;
+  }
+  if (cmd === 'hotkey') {
+    if (Array.isArray(out.keys)) {
+      out.keys = out.keys.map((k) => String(k || '').trim().toLowerCase()).filter(Boolean);
+    } else if (typeof out.keys === 'string' && out.keys.trim()) {
+      out.keys = out.keys.split(/[+,\s]+/).map((k) => k.trim().toLowerCase()).filter(Boolean);
+    } else if (typeof out.key === 'string' && out.key.trim()) {
+      out.keys = out.key.split(/[+,\s]+/).map((k) => k.trim().toLowerCase()).filter(Boolean);
+    }
   }
   if (cmd) out.cmd = cmd;
   return out;
@@ -2355,9 +3331,6 @@ async function handlePhoneAppsRoutes(req, res, reqUrl, withCors) {
 
   return false;
 }
-
-// ============================================================
-// Helper: Stream Phone Photos by Month (YYYY-MM) as ZIP (v2.1)
 // ============================================================
 function formatYmFromTimestamp(ts) {
   const n = Number(ts) || 0;
@@ -3329,7 +4302,7 @@ const dropServer = http.createServer(async (req, res) => {
       return;
     }
 
-    // All remaining :53318 routes require LiteDrop token (header or ?token= for <img>/<video>)
+    // All remaining :53318 routes require LiteDrop token
     if (!isTokenValid(req, reqUrl)) {
       sendJson(res, 403, { ok: false, error: 'Forbidden' }, true);
       return;
@@ -3577,6 +4550,7 @@ const dropServer = http.createServer(async (req, res) => {
 
     // Remote Desktop & Win32 Bridge Proxy (exposed on :53318 for phone)
     if (await handleRemoteRoutes(req, res, reqUrl, true)) return;
+    if (await handleScrcpyRoutes(req, res, reqUrl, true)) return;
 
     // Phone Notification Mirror & Phone App Manager (exposed on :53318 for phone)
     if (await handleNotifyRoutes(req, res, reqUrl, true)) return;
@@ -3690,7 +4664,7 @@ const uiServer = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const rawIp = String(body.ip || '').trim().replace(/^https?:\/\//, '').split(':')[0];
       if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(rawIp)) {
-        sendJson(res, 400, { ok: false, error: '请输入正确的手机 IP，例如 192.168.1.101' });
+        sendJson(res, 400, { ok: false, error: '请输入正确的手机 IP，例如 10.196.177.83' });
         return;
       }
       const hit = await pingPhone(rawIp, DROP_PORT, 2000);
@@ -4107,6 +5081,7 @@ const uiServer = http.createServer(async (req, res) => {
 
     // Remote Desktop & Win32 Bridge Proxy on :19876
     if (await handleRemoteRoutes(req, res, reqUrl, false)) return;
+    if (await handleScrcpyRoutes(req, res, reqUrl, false)) return;
 
     // Phone Notification Mirror Config & Phone App Manager on :19876
     if (await handleNotifyRoutes(req, res, reqUrl, false)) return;
@@ -4160,8 +5135,17 @@ const uiServer = http.createServer(async (req, res) => {
       let targetDir = PICTURES_DIR;
       if (body.target === 'downloads') targetDir = DOWNLOADS_DIR;
       else if (body.target === 'backup') targetDir = BACKUP_ROOT_DIR;
+      else if (body.target === 'recordings') targetDir = SCRCPY_RECORD_DIR;
       else if (typeof body.path === 'string' && body.path.trim() && fs.existsSync(body.path.trim())) {
-        targetDir = body.path.trim();
+        const p = body.path.trim();
+        try {
+          if (fs.statSync(p).isFile()) {
+            spawn('explorer.exe', [`/select,${p}`], { detached: true, stdio: 'ignore' }).unref();
+            sendJson(res, 200, { ok: true, dir: path.dirname(p), file: p });
+            return;
+          }
+        } catch {}
+        targetDir = p;
       }
       fs.mkdirSync(targetDir, { recursive: true });
       spawn('explorer.exe', [targetDir], { detached: true, stdio: 'ignore' }).unref();
@@ -4177,13 +5161,8 @@ const uiServer = http.createServer(async (req, res) => {
       return;
     }
 
-    if (req.method === 'POST' && pathname === '/api/scrcpy') {
-      const result = await launchScrcpy();
-      sendJson(res, 200, result);
-      return;
-    }
-
     if (req.method === 'POST' && pathname === '/api/shutdown') {
+      preemptActiveStreamSession();
       sendJson(res, 200, { ok: true });
       setTimeout(() => process.exit(0), 100);
       return;
@@ -4298,6 +5277,25 @@ setInterval(() => {
   }
 }, 30 * 60 * 1000);
 
+// Global crash-guard: never let transient socket/network errors kill the background daemon
+process.on('uncaughtException', (err) => {
+  console.error('[uncaughtException]', err && err.stack ? err.stack : err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[unhandledRejection]', reason);
+});
+process.on('exit', () => {
+  preemptActiveStreamSession();
+});
+process.on('SIGINT', () => {
+  preemptActiveStreamSession();
+  process.exit(0);
+});
+process.on('SIGTERM', () => {
+  preemptActiveStreamSession();
+  process.exit(0);
+});
+
 uiServer.on('error', (err) => {
   if (err && err.code === 'EADDRINUSE') process.exit(0);
   console.error(err);
@@ -4316,4 +5314,7 @@ dropServer.listen(DROP_PORT, '0.0.0.0', () => {
   console.log(`LiteDrop ${APP_VERSION} Receiver listening on 0.0.0.0:${DROP_PORT}`);
   probeKnownPhones({ includeDeep: true }).catch(() => {});
   syncBeaconIfNeeded().catch(() => {});
+  setTimeout(() => {
+    probeRemoteCapabilities(true).catch(() => {});
+  }, 1500);
 });

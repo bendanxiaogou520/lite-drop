@@ -19,12 +19,15 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -126,10 +129,35 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
     @Override
     protected void onResume() {
         super.onResume();
-        applySystemBarsAppearance(isDarkMode);
+        if (isLandscapeFullscreen) {
+            applyLandscapeFullscreen(true);
+        } else {
+            applySystemBarsAppearance(isDarkMode);
+        }
         ensureBackgroundService();
+        if (LiteDropNotifService.isNotificationAccessEnabled(this)
+                && LiteDropNotifService.isMirrorEnabled(this)
+                && !LiteDropNotifService.isListenerConnected()) {
+            LiteDropNotifService.ensureListenerBound(this, false);
+            mainHandler.postDelayed(this::pushState, 800L);
+        }
         LiteDropService.setUiCallback(this);
         pushState();
+        if (webReady && webView != null) {
+            mainHandler.post(() -> {
+                if (webView != null) {
+                    webView.evaluateJavascript("window.__onAppResume && window.__onAppResume();", null);
+                }
+            });
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (webReady && webView != null) {
+            webView.evaluateJavascript("window.__onAppPause && window.__onAppPause();", null);
+        }
+        super.onPause();
     }
 
     @Override
@@ -166,6 +194,11 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
                 : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         Window w = getWindow();
         if (w == null) return;
+        if (enable) {
+            w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             WindowInsetsController ctrl = w.getInsetsController();
             if (ctrl != null) {
@@ -198,7 +231,11 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        setupEdgeToEdge();
+        if (isLandscapeFullscreen) {
+            applyLandscapeFullscreen(true);
+        } else {
+            setupEdgeToEdge();
+        }
     }
 
     private void requestRuntimePermissionsIfNeeded() {
@@ -311,6 +348,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
             obj.put("hasAllFilesPerm", LiteDropMediaFs.hasAllFilesPermission());
             obj.put("notifAccessGranted", LiteDropNotifService.isNotificationAccessEnabled(this));
             obj.put("notifMirrorEnabled", LiteDropNotifService.isMirrorEnabled(this));
+            obj.put("notifListenerConnected", LiteDropNotifService.isListenerConnected());
             obj.put("version", LiteDropServer.VERSION);
             obj.put("history", new JSONArray());
             obj.put("uploadTasks", new JSONArray());
@@ -542,8 +580,51 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         }
 
         @JavascriptInterface
+        public boolean isNotifListenerConnected() {
+            return LiteDropNotifService.isListenerConnected();
+        }
+
+        @JavascriptInterface
+        public void rebindNotifListener() {
+            new Thread(() -> {
+                if (!LiteDropNotifService.isNotificationAccessEnabled(MainActivity.this)) {
+                    pushToast("请先在系统设置中开启通知使用权");
+                    return;
+                }
+                LiteDropNotifService.ensureListenerBound(MainActivity.this, true);
+                try { Thread.sleep(850L); } catch (InterruptedException ignored) {}
+                pushState();
+                if (LiteDropNotifService.isListenerConnected()) {
+                    pushToast("通知监听已重新连接");
+                } else {
+                    pushToast("已请求系统重连，若仍未恢复请开关一次通知使用权");
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void sendTestNotifToPc() {
+            new Thread(() -> {
+                JSONObject res = LiteDropNotifService.sendTestNotification(MainActivity.this);
+                boolean ok = res.optBoolean("ok", false);
+                if (ok) {
+                    pushToast("测试通知已发送到电脑，请看右上角弹窗");
+                } else {
+                    String err = res.optString("error", "发送失败");
+                    pushToast("测试通知未弹出：" + err);
+                }
+                pushState();
+            }).start();
+        }
+
+        @JavascriptInterface
         public void setNotifMirrorEnabled(boolean enabled) {
             LiteDropNotifService.setMirrorEnabled(MainActivity.this, enabled);
+            if (enabled && LiteDropNotifService.isNotificationAccessEnabled(MainActivity.this)
+                    && !LiteDropNotifService.isListenerConnected()) {
+                LiteDropNotifService.ensureListenerBound(MainActivity.this, false);
+                mainHandler.postDelayed(MainActivity.this::pushState, 800L);
+            }
             pushState();
         }
 
@@ -737,6 +818,21 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         public boolean sendUdpInput(String jsonPayload) {
             LiteDropService svc = LiteDropService.getInstance();
             return svc != null && svc.sendUdpInput(jsonPayload);
+        }
+
+        @JavascriptInterface
+        public void haptic(int durationMs) {
+            try {
+                int ms = Math.max(8, Math.min(80, durationMs));
+                Vibrator vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                if (vib != null && vib.hasVibrator()) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        vib.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+                    } else {
+                        vib.vibrate(ms);
+                    }
+                }
+            } catch (Exception ignored) {}
         }
 
         @JavascriptInterface

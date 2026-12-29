@@ -11,3 +11,5 @@ last-*.json
 history.json
 tray-settings.json
 notify-config.json
+scrcpy-config.json
+pc/bin/

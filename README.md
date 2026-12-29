@@ -20,19 +20,17 @@
 
 ---
 
-## What's New in v2.2.0
+## What's New in v2.3.0
 
-- **MacBook-Style Big Trackpad & Fast Wireless Keyboard (Phone Remote)**: Added a top Apple segmented switch (**Live Screen | Big Trackpad**) in the Android Remote tab. Big Trackpad mode pauses screen streaming for zero-latency, battery-saving control with 3-tier sensitivity (`Slow` / `Standard` / `Fast`), single-tap left click, two-finger tap right click, two-finger inertial scrolling, instant Chinese/IME text input, and quick action keys (`Backspace`, `Enter`, `Win+D`, `Play/Pause`, `Vol-`, `Vol+`).
-- **Cinema HTTP Range Video Streaming Player (Phone PC-Files)**: Added a **Videos Only** filter pill with live counts and a built-in Apple Cinema streaming player that plays PC `.mp4/.mkv/.webm/.mov` videos directly over LAN HTTP `Range` with zero phone storage used—featuring `0.75x–2.0x` playback speed, double-tap left/right `±10s` seek, landscape fullscreen toggle, and automatic resume memory.
-- **PC Web Console Tab 4 — Phone App Manager**: Added a 4th **Apps** tab to the Windows web console powered by wireless ADB: drag-and-drop `.apk` installation onto Android, view & search all installed third-party packages, 1-click APK extraction/backup download, and double-confirmed uninstall (safely blocking system apps).
-- **Custom Apple iOS-Style Floating Notification Banner (`PhoneStatusTray.exe`)**: Replaced native Windows 11 balloon tips (which are easily swallowed by Focus Assist) with a custom non-focus-stealing light iOS floating banner featuring smooth slide/fade animation, hover-to-hold, 5-second auto-dismiss, and a 1-click blue pill button to copy extracted verification codes.
+- **Hardware-Accelerated H.264 + Optional WASAPI Loopback AAC fMP4 Live Remote**: Replaced legacy JPEG polling with a native `<video>` + MSE fragmented MP4 streaming pipeline over the existing `:53318` port (`ddagrab` + `h264_nvenc` ultra-low-latency GPU encoding with automatic `gdigrab` + `libx264` fallback, plus zero-driver Windows WASAPI Loopback audio via `AudioLoopbackHelper.exe`). Features 250ms auto-catchup, 4s stall watchdog, background auto-pause/resume, and instant fallback to high-DPI real-cursor screen capture when `ffmpeg.exe` is not installed.
+- **Dual Pro Gesture Engine & Collapsible Fullscreen Apple Glass Capsule (Android)**: Choose between **Virtual Trackpad** (default: dynamic acceleration curve, single/double tap, **double-tap-and-hold drag**, two-finger tap right-click, two-finger inertial scroll & pinch-to-zoom) and **Direct Touch** (exact `object-fit: contain` coordinate mapping at any zoom/orientation, 380ms haptic long-press right-click, and drag). Landscape fullscreen features a draggable, collapsible translucent capsule with mute/unmute (muted by default), 3-tier quality (`HD 60fps` / `Smooth 30fps` / `Eco 20fps`), multi-display switcher, non-exiting quick IME keyboard, and instant hotkeys (`Esc`, `Enter`, `Backspace`, `Ctrl+Z/C/V`, `Alt+Tab`, `Win+D`).
+- **Full-Featured `scrcpy` Wireless Screen-Mirroring Console (PC Web UI)**: Upgraded the PC header **Mirror** button into an Apple glass control modal with persistent preferences (`scrcpy-config.json`): 3 quality presets (`Smooth` / `1080p HD` / `Ultra High-FPS`), toggles for **Phone Audio Sync**, **Turn Screen Off**, **Always on Top**, and **Synchronized MP4 Recording** (with graceful stop to finalize MP4 files cleanly and 1-click folder reveal).
+- **PerMonitorV2 True Physical DPI & Multi-Display Engine (`PhoneStatusTray.exe`)**: Eliminated Windows 150%/200% DPI scaling blur and click offset, added `GET /displays` physical monitor enumeration, real Windows cursor compositing onto fallback captures, and Win32 `mouseDown`/`mouseUp`/`hotkey` support.
 
-### Previous Highlights (v2.1.0)
+### Previous Highlights (v2.2.0 & v2.1.0)
 
-- **Real-Time Phone Notification Mirror & 1-Click OTP Copy**: Mirrors important Android notifications (WeChat, QQ, SMS, email, work apps) to your Windows desktop tray in real time, smartly filtering out ongoing media players, progress bars, and promo ads. Automatically extracts 4–8 digit SMS verification codes so clicking the Windows toast copies the code to your clipboard in one tap, with tray-level mute toggle and per-app blacklist management.
-- **Fullscreen Remote Quick Touch Bar & PC Media/Power Controls**: Centered Apple-glass floating toolbar in landscape fullscreen remote view with instant shortcuts (`Ctrl+C`, `Ctrl+V`, `Win+D`, `Alt+Tab`), 3-tier stream quality (`HD` / `Smooth` / `Eco`), expandable remote control panel (volume up/down/mute, previous/play-pause/next track, 1-tap Lock & Sleep), and `open_remote` direct-launch Intent support.
-- **Monthly Phone Gallery Streaming ZIP**: Groups your phone's photos and videos by month on the PC console with a 1-click **ZIP This Month** button that streams a lossless monthly archive directly from Android without consuming extra phone storage.
-- **Wireless ADB Auto-Wake & Landscape Fullscreen (v2.0.1+)**: Automatically wakes `LiteDropService` via wireless ADB if the app was swiped away from recents, plus pinch-to-zoom landscape fullscreen remote control.
+- **MacBook-Style Big Trackpad & Cinema HTTP Range Video Player (v2.2.0)**: Segmented **Live Screen | Big Trackpad** switcher, **Videos Only** filter pill with built-in HTTP `Range` cinema player (`0.75x–2.0x`, double-tap `±10s`, resume memory), PC Web Console **Apps** tab (wireless ADB `.apk` install/extract/uninstall), and custom Apple iOS light floating notification banner.
+- **Real-Time Phone Notification Mirror & Monthly Gallery ZIP (v2.1.0)**: Native `NotificationListenerService` notification mirroring with 1-click SMS OTP copy, tray mute & per-app blacklist, monthly streaming ZIP downloads, and wireless ADB auto-wake.
 
 ## Core Capabilities (v2.0+)
 
@@ -70,7 +68,7 @@ flowchart LR
 
 ## Comparison
 
-| Feature | LiteDrop v2.2 | Chat Apps (WeChat / Telegram) | LocalSend | AirDrop |
+| Feature | LiteDrop v2.3 | Chat Apps (WeChat / Telegram) | LocalSend | AirDrop |
 | :--- | :---: | :---: | :---: | :---: |
 | **Windows ↔ Android native workflow** | Yes | Yes | Yes | No (Apple only) |
 | **Zero cloud / 100% local LAN** | Yes | No | Yes | Yes |
@@ -92,9 +90,10 @@ flowchart LR
 
 Download the latest release assets from [GitHub Releases](https://github.com/bendanxiaogou520/lite-drop/releases/latest):
 
-1. **Android**: Install `LiteDrop-Android-v2.2.0.apk`, launch the app, and grant notification, notification listener (optional, for desktop notification mirror), and all-files storage permissions (`MANAGE_EXTERNAL_STORAGE`) so background transfers, gallery browsing, and full-storage access work seamlessly.
+1. **Android**: Install `LiteDrop-Android-v2.3.0.apk`, launch the app, and grant notification, notification listener (optional, for desktop notification mirror), and all-files storage permissions (`MANAGE_EXTERNAL_STORAGE`) so background transfers, gallery browsing, and full-storage access work seamlessly.
 2. **Windows** (requires [Node.js 18+](https://nodejs.org/)):
-   - Extract `LiteDrop-Windows-v2.2.0.zip` to any folder.
+   - Extract `LiteDrop-Windows-v2.3.0.zip` to any folder.
+   - *(Optional)* To unlock 60fps hardware-accelerated H.264 + AAC fMP4 live remote video streaming, place a Windows `ffmpeg.exe` binary (e.g. from [BtbN FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds/releases) or [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)) in `bin\ffmpeg.exe` next to `server.mjs`, or install `ffmpeg` into your system `PATH`. Without `ffmpeg.exe`, LiteDrop works out of the box and automatically falls back to high-DPI real-cursor screen capture.
    - Double-click `PhoneStatusTray.exe` to start the floating pill and background server silently, **or** run `launch.vbs` / `launch.ps1` to open the web console at `http://127.0.0.1:19876`.
 3. Connect both devices to the same Wi-Fi, mobile hotspot, or Tailscale tailnet. Within seconds the pill turns green—or scan the **Pair QR** code from the PC console to connect instantly.
 
@@ -151,15 +150,19 @@ For high-framerate remote gaming or desktop control outside your home Wi-Fi:
 
 ## Build from Source
 
-### Windows Floating Pill (`PhoneStatusTray.exe`)
+### Windows Floating Pill (`PhoneStatusTray.exe`) & WASAPI Audio Helper (`AudioLoopbackHelper.exe`)
 
-No Visual Studio required—compile with the built-in Windows .NET Framework 4.x compiler:
+No Visual Studio required—compile both with the built-in Windows .NET Framework 4.x compiler:
 
 ```powershell
 C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe `
   /nologo /warn:4 /warnaserror+ /target:winexe /optimize+ `
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll `
   /out:pc\PhoneStatusTray.exe pc\PhoneStatusTray.cs
+
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe `
+  /nologo /warn:4 /warnaserror+ /target:exe /optimize+ `
+  /out:pc\AudioLoopbackHelper.exe pc\AudioLoopbackHelper.cs
 ```
 
 ### Android APK

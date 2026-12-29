@@ -1064,12 +1064,45 @@
       display: none;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
       margin-bottom: 10px;
       flex-wrap: nowrap;
     }
 
     .remote-controls-bar.show { display: flex; }
+
+    .remote-controls-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .ctrl-icon-pill {
+      appearance: none;
+      border: none;
+      background: var(--bg);
+      color: var(--text-2);
+      height: 30px;
+      min-width: 30px;
+      padding: 0 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .ctrl-icon-pill.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .ctrl-icon-pill:active { opacity: 0.72; }
 
     .seg-control {
       display: inline-flex;
@@ -1086,7 +1119,7 @@
       background: transparent;
       color: var(--text-2);
       height: 28px;
-      padding: 0 10px;
+      padding: 0 9px;
       border-radius: 8px;
       font-size: 12px;
       font-weight: 600;
@@ -1106,7 +1139,7 @@
       height: 30px;
       padding: 0 10px;
       border-radius: 999px;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 650;
       white-space: nowrap;
       flex-shrink: 0;
@@ -1128,7 +1161,7 @@
     }
 
     .trackpad-surface.live-on {
-      background: #0B0B0D;
+      background: #000000;
       height: 236px;
     }
 
@@ -1154,14 +1187,34 @@
       line-height: 1.5;
     }
 
-    #liveCanvas {
+    .live-viewport {
       display: none;
+      position: relative;
       width: 100%;
       height: 100%;
-      touch-action: none;
+      transform-origin: 50% 50%;
+      will-change: transform;
+      pointer-events: none;
     }
 
-    .trackpad-surface.live-on #liveCanvas {
+    .trackpad-surface.live-on .live-viewport {
+      display: block;
+    }
+
+    .live-media {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+      background: #000000;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .live-media.active {
       display: block;
     }
 
@@ -1173,32 +1226,59 @@
       position: absolute;
       top: 8px;
       left: 8px;
-      background: rgba(0, 0, 0, 0.58);
+      background: rgba(20, 20, 24, 0.62);
+      border: 0.5px solid rgba(255, 255, 255, 0.14);
       color: #FFFFFF;
       font-size: 11px;
       font-weight: 600;
-      padding: 3px 8px;
+      padding: 3px 9px;
       border-radius: 999px;
       pointer-events: none;
       display: none;
       font-variant-numeric: tabular-nums;
+      backdrop-filter: blur(12px) saturate(160%);
+      -webkit-backdrop-filter: blur(12px) saturate(160%);
+      z-index: 6;
     }
 
-    .trackpad-surface.live-on .live-badge { display: inline-block; }
+    .trackpad-surface.live-on .live-badge { display: inline-flex; align-items: center; gap: 5px; }
+
+    .drag-indicator {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(10, 132, 255, 0.88);
+      color: #FFFFFF;
+      font-size: 11.5px;
+      font-weight: 650;
+      padding: 4px 12px;
+      border-radius: 999px;
+      pointer-events: none;
+      display: none;
+      z-index: 8;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .drag-indicator.show { display: inline-flex; align-items: center; gap: 5px; }
 
     .zoom-reset-btn {
       position: absolute;
       top: 8px;
       right: 8px;
       appearance: none;
-      border: none;
-      background: rgba(0, 0, 0, 0.65);
+      border: 0.5px solid rgba(255, 255, 255, 0.16);
+      background: rgba(20, 20, 24, 0.68);
       color: #FFFFFF;
       font-size: 11.5px;
       font-weight: 650;
       padding: 4px 10px;
       border-radius: 999px;
       display: none;
+      z-index: 8;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
     }
 
     .zoom-reset-btn.show { display: inline-block; }
@@ -1208,133 +1288,303 @@
       bottom: 8px;
       right: 8px;
       appearance: none;
-      border: none;
-      background: rgba(0, 0, 0, 0.62);
+      border: 0.5px solid rgba(255, 255, 255, 0.18);
+      background: rgba(20, 20, 24, 0.66);
       color: #FFFFFF;
       font-size: 11.5px;
       font-weight: 650;
-      padding: 5px 10px;
+      padding: 5px 11px;
       border-radius: 999px;
       display: none;
       align-items: center;
-      gap: 4px;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      gap: 5px;
+      backdrop-filter: blur(12px) saturate(160%);
+      -webkit-backdrop-filter: blur(12px) saturate(160%);
+      z-index: 8;
     }
 
     .trackpad-surface.live-on .fs-expand-btn { display: inline-flex; }
     body.live-fs .fs-expand-btn { display: none !important; }
 
-    .fs-toolbar {
+    /* ================= V2.3: FULLSCREEN COLLAPSIBLE APPLE GLASS CAPSULE ================= */
+    .fs-capsule-dock {
       position: absolute;
-      top: 10px;
-      left: 50%;
-      transform: translateX(-50%);
-      max-width: calc(100vw - 24px);
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
       display: none;
+      flex-direction: column;
       align-items: center;
-      gap: 5px;
-      padding: 5px 8px;
-      border-radius: 999px;
-      background: rgba(24, 24, 28, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(18px) saturate(180%);
-      -webkit-backdrop-filter: blur(18px) saturate(180%);
-      overflow-x: auto;
-      scrollbar-width: none;
-      z-index: 12;
+      justify-content: center;
+      gap: 3px;
+      width: 34px;
+      height: 54px;
+      padding-left: 3px;
+      border: 0.5px solid rgba(255, 255, 255, 0.22);
+      border-right: none;
+      border-radius: 16px 0 0 16px;
+      background: rgba(28, 28, 32, 0.68);
+      color: #FFFFFF;
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      z-index: 16;
+      transition: opacity 0.28s ease, background 0.18s ease;
     }
 
-    .fs-toolbar::-webkit-scrollbar { display: none; }
+    body.live-fs .fs-capsule-dock { display: inline-flex; }
+    body.live-fs .fs-capsule-dock.dimmed { opacity: 0.45; }
+    body.live-fs .fs-capsule-dock.hidden { display: none; }
+    .fs-capsule-dock:active { background: rgba(48, 48, 54, 0.86); opacity: 1 !important; }
 
-    body.live-fs .fs-toolbar { display: inline-flex; }
+    .fs-dock-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #30D158;
+    }
 
-    .fs-tool-btn {
+    .fs-dock-dot.audio-on {
+      background: #0A84FF;
+    }
+
+    .fs-capsule-panel {
+      position: absolute;
+      right: 10px;
+      top: 10px;
+      bottom: 10px;
+      width: min(320px, calc(100vw - 24px));
+      max-height: calc(100dvh - 20px);
+      display: none;
+      flex-direction: column;
+      gap: 9px;
+      padding: 12px;
+      border-radius: 20px;
+      background: rgba(24, 24, 28, 0.80);
+      border: 0.5px solid rgba(255, 255, 255, 0.18);
+      color: #FFFFFF;
+      backdrop-filter: blur(26px) saturate(190%);
+      -webkit-backdrop-filter: blur(26px) saturate(190%);
+      overflow-y: auto;
+      scrollbar-width: none;
+      z-index: 18;
+    }
+
+    .fs-capsule-panel::-webkit-scrollbar { display: none; }
+    body.live-fs .fs-capsule-panel.open { display: flex; }
+
+    .fs-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .fs-panel-meta {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.72);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .fs-head-btns {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .fs-mini-btn {
       appearance: none;
       border: none;
       background: rgba(255, 255, 255, 0.14);
       color: #FFFFFF;
-      font-size: 12px;
-      font-weight: 600;
-      height: 30px;
-      padding: 0 11px;
+      height: 28px;
+      padding: 0 10px;
       border-radius: 999px;
-      white-space: nowrap;
+      font-size: 11.5px;
+      font-weight: 650;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 4px;
-      flex-shrink: 0;
+      white-space: nowrap;
     }
 
-    .fs-tool-btn:active {
-      background: rgba(255, 255, 255, 0.28);
+    .fs-mini-btn:active { background: rgba(255, 255, 255, 0.28); }
+    .fs-mini-btn.exit { background: rgba(255, 69, 58, 0.85); color: #FFFFFF; }
+
+    .fs-sec-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.52);
+      letter-spacing: 0.03em;
+      margin-bottom: -4px;
     }
 
-    .fs-tool-btn.active {
-      background: rgba(0, 122, 255, 0.88);
+    .fs-seg {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 3px;
+      padding: 3px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.10);
     }
 
-    .fs-tool-btn.exit {
-      background: rgba(255, 59, 48, 0.88);
+    .fs-seg.three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
-    .fs-control-panel {
-      position: absolute;
-      top: 52px;
-      left: 50%;
-      transform: translateX(-50%);
-      display: none;
-      flex-direction: column;
-      gap: 8px;
-      padding: 12px 14px;
-      border-radius: 18px;
-      background: rgba(24, 24, 28, 0.82);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(22px) saturate(180%);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
-      min-width: 280px;
-      max-width: calc(100vw - 32px);
-      z-index: 12;
+    .fs-seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.76);
+      height: 30px;
+      padding: 0 6px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    body.live-fs .fs-control-panel.open {
-      display: flex;
+    .fs-seg-btn.active {
+      background: #0A84FF;
+      color: #FFFFFF;
     }
 
     .fs-ctrl-row {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
+      gap: 6px;
     }
 
     .fs-ctrl-row.two {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    .fs-ctrl-row.four {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
     .fs-ctrl-btn {
       appearance: none;
       border: none;
-      background: rgba(255, 255, 255, 0.13);
+      background: rgba(255, 255, 255, 0.12);
       color: #FFFFFF;
-      height: 36px;
-      padding: 0 10px;
-      border-radius: 11px;
-      font-size: 12px;
+      height: 34px;
+      padding: 0 7px;
+      border-radius: 10px;
+      font-size: 11.5px;
       font-weight: 600;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
+      gap: 4px;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .fs-ctrl-btn:active {
-      background: rgba(255, 255, 255, 0.28);
+    .fs-ctrl-btn:active { background: rgba(255, 255, 255, 0.26); }
+    .fs-ctrl-btn.active { background: #0A84FF; color: #FFFFFF; }
+    .fs-ctrl-btn.danger { background: rgba(255, 69, 58, 0.24); color: #FF6961; }
+
+    .fs-display-wrap {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
     }
 
-    .fs-ctrl-btn.danger {
-      background: rgba(255, 59, 48, 0.24);
-      color: #FF6961;
+    .fs-display-wrap.show { display: flex; }
+
+    .fs-display-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .fs-display-row .fs-ctrl-btn {
+      flex: 1 1 auto;
+      min-width: 72px;
+      height: 30px;
+    }
+
+    /* Fullscreen Quick-Type Floating Keyboard Overlay */
+    .fs-kbd-overlay {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(470px, calc(100vw - 24px));
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 16px;
+      background: rgba(24, 24, 28, 0.88);
+      border: 0.5px solid rgba(255, 255, 255, 0.20);
+      color: #FFFFFF;
+      backdrop-filter: blur(26px) saturate(190%);
+      -webkit-backdrop-filter: blur(26px) saturate(190%);
+      z-index: 25;
+    }
+
+    body.live-fs .fs-kbd-overlay.open { display: flex; }
+
+    .fs-kbd-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .fs-kbd-input {
+      flex: 1;
+      min-width: 0;
+      height: 36px;
+      border: 0.5px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+      padding: 0 11px;
+      font-size: 13.5px;
+      outline: none;
+    }
+
+    .fs-kbd-input::placeholder { color: rgba(255, 255, 255, 0.48); }
+
+    .fs-kbd-send {
+      appearance: none;
+      border: none;
+      background: #0A84FF;
+      color: #FFFFFF;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 650;
+      flex-shrink: 0;
+    }
+
+    .fs-kbd-send:active { opacity: 0.8; }
+
+    .fs-kbd-subrow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .fs-kbd-subbtns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
     }
 
     .notif-setting-box {
@@ -1405,8 +1655,8 @@
 
     body.live-fs .zoom-reset-btn {
       top: 10px;
-      right: auto;
-      left: 112px;
+      right: 48px;
+      left: auto;
     }
 
     .tap-ripple {
@@ -1420,6 +1670,12 @@
       opacity: 0;
       pointer-events: none;
       transition: transform 0.25s ease, opacity 0.25s ease;
+      z-index: 9;
+    }
+
+    .tap-ripple.rclick {
+      border-color: #FF9F0A;
+      background: rgba(255, 159, 10, 0.22);
     }
 
     .tap-ripple.pop {
@@ -2498,6 +2754,9 @@
       <g id="ic-rewind"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></g>
       <g id="ic-forward"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></g>
       <g id="ic-film"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><line x1="2" y1="12" x2="22" y2="12"/></g>
+      <g id="ic-keyboard"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8"/></g>
+      <g id="ic-display"><rect x="2" y="4" width="13" height="10" rx="1.5"/><path d="M5 18h7M8.5 14v4"/><path d="M18 7h2a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-6"/></g>
+      <g id="ic-chevron-left"><polyline points="15 18 9 12 15 6"/></g>
     </defs>
   </svg>
 
@@ -2506,7 +2765,7 @@
     <div class="header-top">
       <div class="title-wrap">
         <h1 class="title">轻传</h1>
-        <span class="ver-tag">2.2</span>
+        <span class="ver-tag">2.3</span>
       </div>
       <div class="header-actions">
         <button id="btnPcPill" class="pill-btn" type="button">
@@ -2546,7 +2805,7 @@
 
       <div class="drawer-hint">手动填写电脑局域网 IP 或 Tailscale IP（100.x）：</div>
       <div class="ip-row">
-        <input id="manualIpInput" class="input-field" type="text" placeholder="如 192.168.1.100 或 100.x.y.z" />
+        <input id="manualIpInput" class="input-field" type="text" placeholder="如 10.196.177.184 或 100.x.y.z" />
         <button id="btnSaveIp" class="btn-primary" type="button">连接</button>
       </div>
 
@@ -2579,6 +2838,13 @@
         <div id="notifAuthRow" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
           <span style="font-size:12px;color:var(--text-2)">需在系统「通知使用权」中勾选「轻传」</span>
           <button id="btnOpenNotifAuth" class="perm-btn" type="button">去授权</button>
+        </div>
+        <div id="notifActionRow" style="display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <span id="notifConnHint" style="font-size:12px;color:var(--text-2)">通知监听运行中</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <button id="btnRebindNotif" class="btn-soft" type="button" style="display:none;padding:5px 10px;font-size:12px">重连监听</button>
+            <button id="btnTestNotif" class="btn-soft" type="button" style="padding:5px 10px;font-size:12px">测试推送</button>
+          </div>
         </div>
       </div>
     </section>
@@ -2853,79 +3119,165 @@
         </div>
       </section>
 
-      <!-- Trackpad & Live Screen Canvas Card -->
+      <!-- Trackpad & Live Screen Video Card -->
       <section class="card">
         <div id="remoteControlsBar" class="remote-controls-bar">
           <div class="seg-control" role="tablist">
-            <button id="btnModePad" class="seg-btn active" type="button">触控板模式</button>
-            <button id="btnModeDirect" class="seg-btn" type="button">指哪点哪模式</button>
+            <button id="btnModePad" class="seg-btn active" type="button">虚拟触控板</button>
+            <button id="btnModeDirect" class="seg-btn" type="button">指哪点哪</button>
           </div>
-          <button id="btnQualityToggle" class="quality-pill" type="button">流畅</button>
+          <div class="remote-controls-right">
+            <button id="btnLiveAudio" class="ctrl-icon-pill" type="button" aria-label="电脑声音开关">
+              <svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use id="liveAudioIconUse" href="#ic-mute"/></svg>
+            </button>
+            <button id="btnLiveDisplay" class="ctrl-icon-pill" type="button" style="display:none" aria-label="切换显示器">
+              <svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#ic-display"/></svg>
+              <span id="liveDisplayLabel">屏1</span>
+            </button>
+            <button id="btnQualityToggle" class="quality-pill" type="button">均衡 30fps</button>
+          </div>
         </div>
 
         <div id="trackpadSurface" class="trackpad-surface">
           <div class="trackpad-hint">
             <svg class="svg-icon" style="width:30px;height:30px;color:var(--accent)" viewBox="0 0 24 24"><use href="#ic-touch"/></svg>
             <div class="trackpad-hint-title">无线触控板</div>
-            <div class="trackpad-hint-sub">单指移动 · 轻点左键 · 双击双击<br/>双指轻点右键 · 双指上下惯性滚动</div>
+            <div class="trackpad-hint-sub">单指移动 · 轻点左键 · 双击不抬手拖拽<br/>双指轻点右键 · 双指上下滑滚轮 · 捏合缩放</div>
           </div>
-          <canvas id="liveCanvas"></canvas>
+
+          <div id="liveViewport" class="live-viewport">
+            <video id="liveVideo" class="live-media" muted playsinline autoplay disablepictureinpicture></video>
+            <img id="liveFallbackImg" class="live-media" alt="" draggable="false" />
+          </div>
+
           <div id="liveBadge" class="live-badge">连接画面中...</div>
+          <div id="dragIndicator" class="drag-indicator">左键按住拖拽中</div>
           <button id="btnZoomReset" class="zoom-reset-btn" type="button">1.0x 复原</button>
-          <button id="btnEnterFs" class="fs-expand-btn" type="button">横屏全屏</button>
-          <div id="fsToolbar" class="fs-toolbar">
-            <button id="btnFsMode" class="fs-tool-btn" type="button">触控板</button>
-            <button class="fs-tool-btn" type="button" data-fs-ctrl="ctrl_c">复制</button>
-            <button class="fs-tool-btn" type="button" data-fs-ctrl="ctrl_v">粘贴</button>
-            <button class="fs-tool-btn" type="button" data-fs-ctrl="win_d">桌面</button>
-            <button class="fs-tool-btn" type="button" data-fs-ctrl="alt_tab">切窗</button>
-            <button id="btnFsQuality" class="fs-tool-btn" type="button">流畅</button>
-            <button id="btnFsPanelToggle" class="fs-tool-btn" type="button">
-              <svg class="svg-icon" style="width:13px;height:13px" viewBox="0 0 24 24"><use href="#ic-sliders"/></svg>
-              <span>遥控</span>
-            </button>
-            <button id="btnExitFs" class="fs-tool-btn exit" type="button">退出</button>
-          </div>
-          <div id="fsControlPanel" class="fs-control-panel">
+          <button id="btnEnterFs" class="fs-expand-btn" type="button">
+            <svg class="svg-icon" style="width:13px;height:13px" viewBox="0 0 24 24"><use href="#ic-fullscreen"/></svg>
+            <span>全屏横屏</span>
+          </button>
+
+          <!-- Fullscreen Edge-Docked Collapsible Apple Glass Capsule -->
+          <button id="fsCapsuleDock" class="fs-capsule-dock" type="button" aria-label="展开全屏控制胶囊">
+            <svg class="svg-icon" style="width:16px;height:16px" viewBox="0 0 24 24"><use href="#ic-chevron-left"/></svg>
+            <span id="fsDockDot" class="fs-dock-dot"></span>
+          </button>
+
+          <div id="fsCapsulePanel" class="fs-capsule-panel" role="dialog" aria-label="全屏控制胶囊">
+            <div class="fs-panel-head">
+              <span id="fsPanelMeta" class="fs-panel-meta">均衡 30fps · 静音</span>
+              <div class="fs-head-btns">
+                <button id="btnFsCollapse" class="fs-mini-btn" type="button">收纳</button>
+                <button id="btnExitFs" class="fs-mini-btn exit" type="button">退出全屏</button>
+              </div>
+            </div>
+
+            <div class="fs-ctrl-row two">
+              <button id="btnFsAudio" class="fs-ctrl-btn" type="button">
+                <svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use id="fsAudioIconUse" href="#ic-mute"/></svg>
+                <span id="fsAudioLabel">声音静音</span>
+              </button>
+              <button id="btnFsOpenKbd" class="fs-ctrl-btn" type="button">
+                <svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#ic-keyboard"/></svg>
+                <span>极速打字</span>
+              </button>
+            </div>
+
+            <div class="fs-sec-label">操作模式</div>
+            <div class="fs-seg" role="tablist">
+              <button id="btnFsModePad" class="fs-seg-btn active" type="button" data-fs-mode="pad">虚拟触控板</button>
+              <button id="btnFsModeDirect" class="fs-seg-btn" type="button" data-fs-mode="direct">指哪点哪</button>
+            </div>
+
+            <div class="fs-sec-label">画质帧率</div>
+            <div class="fs-seg three" role="tablist">
+              <button class="fs-seg-btn" type="button" data-fs-quality="hd">超清 60</button>
+              <button class="fs-seg-btn active" type="button" data-fs-quality="smooth">均衡 30</button>
+              <button class="fs-seg-btn" type="button" data-fs-quality="eco">省流 20</button>
+            </div>
+
+            <div id="fsDisplayWrap" class="fs-display-wrap">
+              <div class="fs-sec-label">显示器切换</div>
+              <div id="fsDisplayRow" class="fs-display-row"></div>
+            </div>
+
+            <div class="fs-sec-label">常用快捷键</div>
+            <div class="fs-ctrl-row four">
+              <button class="fs-ctrl-btn" type="button" data-fs-hotkey="esc">Esc</button>
+              <button class="fs-ctrl-btn" type="button" data-fs-hotkey="enter">回车</button>
+              <button class="fs-ctrl-btn" type="button" data-fs-hotkey="backspace">退格</button>
+              <button class="fs-ctrl-btn" type="button" data-fs-hotkey="ctrl,z">撤销</button>
+            </div>
+            <div class="fs-ctrl-row four">
+              <button class="fs-ctrl-btn" type="button" data-fs-hotkey="ctrl,c">Ctrl+C</button>
+              <button class="fs-ctrl-btn" type="button" data-fs-hotkey="ctrl,v">Ctrl+V</button>
+              <button class="fs-ctrl-btn" type="button" data-fs-hotkey="alt,tab">Alt+Tab</button>
+              <button class="fs-ctrl-btn" type="button" data-fs-hotkey="win,d">Win+D</button>
+            </div>
+
+            <div class="fs-sec-label">音量 · 媒体 · 系统</div>
             <div class="fs-ctrl-row">
               <button class="fs-ctrl-btn" type="button" data-fs-ctrl="vol_down">
-                <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-vol-down"/></svg>
+                <svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#ic-vol-down"/></svg>
                 <span>音量-</span>
               </button>
               <button class="fs-ctrl-btn" type="button" data-fs-ctrl="vol_mute">
-                <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-mute"/></svg>
+                <svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#ic-mute"/></svg>
                 <span>静音</span>
               </button>
               <button class="fs-ctrl-btn" type="button" data-fs-ctrl="vol_up">
-                <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-vol-up"/></svg>
+                <svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#ic-vol-up"/></svg>
                 <span>音量+</span>
               </button>
             </div>
             <div class="fs-ctrl-row">
               <button class="fs-ctrl-btn" type="button" data-fs-ctrl="media_prev">
-                <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-prev"/></svg>
+                <svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#ic-prev"/></svg>
                 <span>上一曲</span>
               </button>
               <button class="fs-ctrl-btn" type="button" data-fs-ctrl="media_play_pause">
-                <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-playpause"/></svg>
-                <span>播放/暂停</span>
+                <svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#ic-playpause"/></svg>
+                <span>播放</span>
               </button>
               <button class="fs-ctrl-btn" type="button" data-fs-ctrl="media_next">
-                <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-next"/></svg>
+                <svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#ic-next"/></svg>
                 <span>下一曲</span>
               </button>
             </div>
-            <div class="fs-ctrl-row two">
+            <div class="fs-ctrl-row">
               <button class="fs-ctrl-btn" type="button" data-fs-ctrl="lock">
-                <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-lock"/></svg>
-                <span>一键锁屏</span>
+                <svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#ic-lock"/></svg>
+                <span>锁屏</span>
               </button>
               <button class="fs-ctrl-btn danger" type="button" data-fs-ctrl="sleep">
-                <svg class="svg-icon" style="width:15px;height:15px" viewBox="0 0 24 24"><use href="#ic-moon"/></svg>
-                <span>一键休眠</span>
+                <svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#ic-moon"/></svg>
+                <span>休眠</span>
+              </button>
+              <button id="btnFsArtemis" class="fs-ctrl-btn" type="button">
+                <svg class="svg-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><use href="#ic-bolt"/></svg>
+                <span>Artemis</span>
               </button>
             </div>
           </div>
+
+          <!-- Fullscreen Quick-Type Floating Keyboard Overlay -->
+          <div id="fsKeyboardOverlay" class="fs-kbd-overlay" role="dialog" aria-label="全屏极速打字">
+            <div class="fs-kbd-row">
+              <input id="fsTypeInput" class="fs-kbd-input" type="text" placeholder="输入中文或英文，发送直达电脑光标..." autocomplete="off" />
+              <button id="btnFsSendType" class="fs-kbd-send" type="button">发送</button>
+            </div>
+            <div class="fs-kbd-subrow">
+              <div class="fs-kbd-subbtns">
+                <button class="fs-mini-btn" type="button" data-fs-hotkey="backspace">退格</button>
+                <button class="fs-mini-btn" type="button" data-fs-hotkey="enter">回车</button>
+                <button class="fs-mini-btn" type="button" data-fs-hotkey="esc">Esc</button>
+                <button class="fs-mini-btn" type="button" data-fs-hotkey="ctrl,v">粘贴</button>
+              </div>
+              <button id="btnFsCloseKbd" class="fs-mini-btn" type="button">关闭键盘</button>
+            </div>
+          </div>
+
           <div id="tapRipple" class="tap-ripple"></div>
         </div>
 
@@ -3296,8 +3648,10 @@
       }
       if (tab === 'remote') {
         refreshRemoteStatus();
-        if (liveEnabled) startLiveLoop();
+        fetchRemoteCapabilitiesAndDisplays(false);
+        if (liveEnabled && remoteViewMode === 'live') startLiveLoop();
       } else {
+        releaseActiveDrag();
         stopLiveLoop();
       }
     }
@@ -3538,10 +3892,30 @@
 
       const notifGranted = !!st.notifAccessGranted;
       const notifEnabled = st.notifMirrorEnabled !== false;
+      const notifConnected = !!st.notifListenerConnected;
       $('toggleNotifMirror').checked = notifEnabled;
-      $('notifAuthTag').textContent = notifGranted ? '已授权' : '未授权';
-      $('notifAuthTag').classList.toggle('ok', notifGranted);
+      let notifTagText = '未授权';
+      let notifTagOk = false;
+      if (notifGranted) {
+        if (!notifEnabled) {
+          notifTagText = '已暂停';
+        } else if (notifConnected) {
+          notifTagText = '监听运行中';
+          notifTagOk = true;
+        } else {
+          notifTagText = '监听已断开';
+        }
+      }
+      $('notifAuthTag').textContent = notifTagText;
+      $('notifAuthTag').classList.toggle('ok', notifTagOk);
       $('notifAuthRow').style.display = notifGranted ? 'none' : 'flex';
+      $('notifActionRow').style.display = notifGranted ? 'flex' : 'none';
+      if (notifGranted) {
+        $('notifConnHint').textContent = !notifEnabled
+          ? '已暂停通知同步，打开右侧开关即可恢复'
+          : (notifConnected ? '监听已连上，新通知会实时弹到电脑' : '后台监听被系统断开了，点右侧一键重连');
+        $('btnRebindNotif').style.display = (notifEnabled && !notifConnected) ? 'inline-flex' : 'none';
+      }
 
       if (Array.isArray(st.uploadTasks)) {
         uploadTasks.clear();
@@ -3565,6 +3939,13 @@
 
       if (!wasOnline && appState.pcOnline && appState.activeTab === 'files') {
         ensureFilesLoaded(true);
+      }
+      if (!wasOnline && appState.pcOnline && appState.activeTab === 'remote') {
+        refreshRemoteStatus();
+        fetchRemoteCapabilitiesAndDisplays(true);
+        if (liveEnabled && remoteViewMode === 'live') {
+          reconnectLiveStreamNow();
+        }
       }
       updateFilesOfflineBanner();
     };
@@ -3641,7 +4022,7 @@
         $('ipDrawer').classList.remove('open');
         showToast('已保存并尝试连接电脑');
       } else {
-        showToast('请输入正确的 IP，例如 192.168.1.100');
+        showToast('请输入正确的 IP，例如 10.196.177.184');
       }
     });
 
@@ -4393,16 +4774,50 @@
       }
     });
 
-    /* ==================== TAB 3: REMOTE CONTROL ==================== */
+    /* ==================== TAB 3: REMOTE CONTROL (V2.3 MSE + DUAL GESTURE + GLASS CAPSULE) ==================== */
     let remoteViewMode = 'bigpad'; // 'bigpad' | 'live'
     let liveEnabled = false;
-    let liveMode = 'pad'; // 'pad' | 'direct'
-    let liveQuality = 'smooth'; // 'smooth' | 'hd'
+    let liveMode = 'pad'; // 'pad' | 'direct' (persisted, default 'pad')
+    let liveQuality = 'smooth'; // 'hd' | 'smooth' | 'eco' (persisted, default 'smooth')
+    let liveAudio = false; // default muted (audio=0) to prevent accidental sound
+    let liveDisplay = 0; // active display index
+    let remoteDisplays = []; // [{ index, name, primary, x, y, width, height, scale }]
+    let remoteCaps = { ok: false, ffmpeg: true, nvenc: false, audioLoopback: true };
+    let lastCapsFetchAt = 0;
+
     let liveRunning = false;
-    let liveTimer = null;
-    let liveFpsCount = 0;
-    let liveFpsTime = performance.now();
-    let lastLiveImg = null;
+    let streamSessionId = 0;
+    let streamAbortCtrl = null;
+    let streamEngine = 'none'; // 'mse' | 'fallback' | 'none'
+    let activeEncoder = '';
+    let mseMediaSource = null;
+    let mseSourceBuffer = null;
+    let mseObjectUrl = '';
+    let msePendingChunks = [];
+    let msePendingRemoveEnd = 0;
+    let mseFailCount = 0;
+    let mseChaseTimer = null;
+    let mseWatchdogTimer = null;
+    let reconnectTimer = null;
+    let reconnectBackoffMs = 600;
+    let fallbackTimer = null;
+    let fallbackObjUrl = '';
+    let fallbackNaturalW = 1920;
+    let fallbackNaturalH = 1080;
+
+    let streamStartAt = 0;
+    let lastChunkAt = 0;
+    let lastFrameAt = 0;
+    let gotFirstFrame = false;
+    let decodedFrameCount = 0;
+    let lastTotalVideoFrames = 0;
+    let streamBytesInWindow = 0;
+    let statsTimer = null;
+    let currentFps = 0;
+    let currentKbps = 0;
+    let appPaused = false;
+    let wasLiveBeforePause = false;
+
     let viewZoom = 1;
     let viewPanX = 0;
     let viewPanY = 0;
@@ -4412,6 +4827,33 @@
     let shutdownAt = 0;
 
     const SENS_TIER_VALUES = { slow: 1.0, std: 1.6, fast: 2.5 };
+    const QUALITY_META = {
+      hd: { short: '超清 60fps', badge: '超清', q: 80, sc: 0.82, interval: 42 },
+      smooth: { short: '均衡 30fps', badge: '均衡', q: 56, sc: 0.62, interval: 55 },
+      eco: { short: '省流 20fps', badge: '省流', q: 38, sc: 0.44, interval: 95 }
+    };
+
+    const liveViewport = $('liveViewport');
+    const liveVideo = $('liveVideo');
+    const liveFallbackImg = $('liveFallbackImg');
+
+    // Load persisted preferences (quality & mode); audio always defaults to muted (false)
+    try {
+      const savedMode = localStorage.getItem('litedrop-live-mode');
+      if (savedMode === 'pad' || savedMode === 'direct') liveMode = savedMode;
+      const savedQ = localStorage.getItem('litedrop-live-quality');
+      if (QUALITY_META[savedQ]) liveQuality = savedQ;
+    } catch {}
+
+    function triggerHaptic(ms = 20) {
+      const br = B();
+      if (br && typeof br.haptic === 'function') {
+        try { br.haptic(ms); return; } catch {}
+      }
+      if (navigator && typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate(ms); } catch {}
+      }
+    }
 
     function applySensTier(tier, save = true) {
       const t = SENS_TIER_VALUES[tier] ? tier : 'std';
@@ -4478,7 +4920,7 @@
       $('remoteLiveWrap').style.display = isLive ? 'block' : 'none';
 
       if (!isLive) {
-        // 切到大触控板时自动停止拉取实时画面流，省电省流量、零延迟
+        releaseActiveDrag();
         if (isLiveFs) setLiveFullscreen(false);
         liveEnabled = false;
         $('toggleLiveScreen').checked = false;
@@ -4487,17 +4929,17 @@
         $('btnZoomReset').classList.remove('show');
         stopLiveLoop();
       } else {
-        // 切到实时画面时自动开启画面流
         liveEnabled = true;
         $('toggleLiveScreen').checked = true;
         $('trackpadSurface').classList.add('live-on');
         $('remoteControlsBar').classList.add('show');
-        viewZoom = 1;
-        viewPanX = 0;
-        viewPanY = 0;
+        resetViewZoomPan();
         $('liveBadge').textContent = '连接画面中...';
+        syncLiveControlUi();
         if (appState.activeTab === 'remote') {
-          startLiveLoop();
+          fetchRemoteCapabilitiesAndDisplays(false).finally(() => {
+            if (liveEnabled && appState.activeTab === 'remote') startLiveLoop();
+          });
         }
       }
     }
@@ -4506,7 +4948,7 @@
     $('btnSegBigPad').addEventListener('click', () => setRemoteViewMode('bigpad'));
 
     // Artemis 120Hz launcher
-    $('btnArtemis').addEventListener('click', () => {
+    function launchArtemisApp() {
       const br = B();
       if (br && typeof br.openArtemis === 'function') {
         try {
@@ -4518,15 +4960,19 @@
         } catch {}
       }
       showToast('请先安装 Artemis 串流客户端');
+    }
+    $('btnArtemis').addEventListener('click', launchArtemisApp);
+    $('btnFsArtemis').addEventListener('click', (e) => {
+      e.stopPropagation();
+      launchArtemisApp();
     });
 
-    // UDP fast path (move / scroll) + HTTP reliable path
+    // UDP fast path (move / moveAbs / scroll) + HTTP reliable path
     function sendUdpFast(payloadObj) {
       const br = B();
       if (br && typeof br.sendUdpInput === 'function') {
         try {
-          br.sendUdpInput(JSON.stringify(payloadObj));
-          return;
+          if (br.sendUdpInput(JSON.stringify(payloadObj))) return;
         } catch {}
       }
       sendRemoteHttp(payloadObj);
@@ -4543,6 +4989,16 @@
         },
         body: JSON.stringify(payloadObj)
       }).catch(() => {});
+    }
+
+    function sendRemoteHotkey(keys) {
+      if (!Array.isArray(keys) || !keys.length) return;
+      sendRemoteHttp({ cmd: 'hotkey', keys });
+    }
+
+    function sendRemoteText(txt) {
+      if (!txt) return;
+      sendRemoteHttp({ cmd: 'text', text: txt });
     }
 
     function sendRemoteControl(action) {
@@ -4579,10 +5035,46 @@
       }
     });
 
+    $('btnRebindNotif').addEventListener('click', () => {
+      const br = B();
+      if (br && typeof br.rebindNotifListener === 'function') {
+        showToast('正在向系统请求重连通知监听...');
+        br.rebindNotifListener();
+      } else {
+        showToast('请在手机客户端内操作');
+      }
+    });
+
+    $('btnTestNotif').addEventListener('click', () => {
+      const br = B();
+      if (br && typeof br.sendTestNotifToPc === 'function') {
+        showToast('正在发送测试通知到电脑...');
+        br.sendTestNotifToPc();
+      } else {
+        showToast('请在手机客户端内操作');
+      }
+    });
+
     window.__openRemoteView = () => {
       switchTab('remote');
       setRemoteViewMode('live');
     };
+
+    // Dynamic acceleration curve for virtual trackpad: slow = micro-precision, fast = cross-screen
+    function applyAccelCurve(dx, dy, dtMs) {
+      const dist = Math.hypot(dx, dy);
+      const speed = dist / Math.max(4, dtMs || 16); // px/ms
+      let gain = 1.0;
+      if (speed < 0.25) {
+        gain = 0.72 + (speed / 0.25) * 0.28;
+      } else if (speed < 1.0) {
+        gain = 1.0 + ((speed - 0.25) / 0.75) * 0.65;
+      } else {
+        gain = Math.min(2.65, 1.65 + (speed - 1.0) * 0.55);
+      }
+      const mult = gain * padSens;
+      return { dx: dx * mult, dy: dy * mult };
+    }
 
     // Coalesce rapid move events to 1 packet per animation frame
     let pendingDx = 0;
@@ -4604,6 +5096,22 @@
       });
     }
 
+    // Coalesce absolute move during direct-mode drag
+    let pendingAbsPos = null;
+    let absMoveRaf = 0;
+    function queueAbsMove(x, y) {
+      pendingAbsPos = { x, y };
+      if (absMoveRaf) return;
+      absMoveRaf = requestAnimationFrame(() => {
+        absMoveRaf = 0;
+        if (pendingAbsPos) {
+          const p = pendingAbsPos;
+          pendingAbsPos = null;
+          sendUdpFast({ cmd: 'moveAbs', x: p.x, y: p.y, display: liveDisplay });
+        }
+      });
+    }
+
     // Inertial scroll
     let scrollVel = 0;
     let scrollRaf = 0;
@@ -4616,195 +5124,856 @@
           return;
         }
         sendUdpFast({ cmd: 'scroll', delta: Math.round(scrollVel) });
-        scrollVel *= 0.84;
+        scrollVel *= 0.85;
         scrollRaf = requestAnimationFrame(step);
       };
       scrollRaf = requestAnimationFrame(step);
     }
 
-    function showTapRipple(clientX, clientY) {
+    function showTapRipple(clientX, clientY, isRClick = false) {
       const rect = $('trackpadSurface').getBoundingClientRect();
       const rp = $('tapRipple');
       rp.style.left = (clientX - rect.left) + 'px';
       rp.style.top = (clientY - rect.top) + 'px';
+      rp.classList.toggle('rclick', !!isRClick);
       rp.classList.remove('pop');
       void rp.offsetWidth;
       rp.classList.add('pop');
-      setTimeout(() => rp.classList.remove('pop'), 240);
+      setTimeout(() => rp.classList.remove('pop'), 260);
     }
 
-    /* ---- Live Screen Frame Loop + Pinch/Zoom Canvas ---- */
-    const liveCanvas = $('liveCanvas');
-    const liveCtx = liveCanvas.getContext('2d');
+    /* ---- Capabilities & Multi-Display Discovery ---- */
+    async function fetchRemoteCapabilitiesAndDisplays(force = false) {
+      const base = getPcBaseUrl();
+      if (!base) return;
+      const now = Date.now();
+      if (!force && now - lastCapsFetchAt < 8000) return;
+      lastCapsFetchAt = now;
 
-    function getDrawMetrics() {
-      const cw = liveCanvas.width || 1;
-      const ch = liveCanvas.height || 1;
-      const iw = (lastLiveImg && lastLiveImg.naturalWidth) || 1920;
-      const ih = (lastLiveImg && lastLiveImg.naturalHeight) || 1080;
-      const scaleFit = Math.min(cw / iw, ch / ih);
-      const dw = iw * scaleFit * viewZoom;
-      const dh = ih * scaleFit * viewZoom;
-      const maxPanX = Math.max(0, (dw - cw) / 2);
-      const maxPanY = Math.max(0, (dh - ch) / 2);
+      const [capsRes, dispRes] = await Promise.allSettled([
+        pcFetchJson('/api/remote/capabilities'),
+        pcFetchJson('/api/remote/displays')
+      ]);
+
+      if (capsRes.status === 'fulfilled' && capsRes.value && capsRes.value.ok) {
+        remoteCaps = {
+          ok: true,
+          ffmpeg: capsRes.value.ffmpeg !== false,
+          nvenc: !!capsRes.value.nvenc,
+          audioLoopback: capsRes.value.audioLoopback !== false
+        };
+      }
+      if (dispRes.status === 'fulfilled' && dispRes.value && Array.isArray(dispRes.value.displays) && dispRes.value.displays.length) {
+        remoteDisplays = dispRes.value.displays;
+        if (!remoteDisplays.some((d) => d.index === liveDisplay)) {
+          const primary = remoteDisplays.find((d) => d.primary) || remoteDisplays[0];
+          liveDisplay = primary ? Number(primary.index) || 0 : 0;
+        }
+        renderDisplaySelectors();
+      }
+      syncLiveControlUi();
+    }
+
+    function renderDisplaySelectors() {
+      const multi = remoteDisplays.length > 1;
+      const btnPort = $('btnLiveDisplay');
+      const fsWrap = $('fsDisplayWrap');
+      const fsRow = $('fsDisplayRow');
+
+      if (!multi) {
+        btnPort.style.display = 'none';
+        fsWrap.classList.remove('show');
+        return;
+      }
+
+      btnPort.style.display = 'inline-flex';
+      const curIdx = remoteDisplays.findIndex((d) => d.index === liveDisplay);
+      $('liveDisplayLabel').textContent = `屏${(curIdx >= 0 ? curIdx : 0) + 1}`;
+      fsWrap.classList.add('show');
+
+      fsRow.innerHTML = remoteDisplays.map((d, i) => {
+        const active = d.index === liveDisplay ? ' active' : '';
+        const tag = d.primary ? `屏${i + 1} 主` : `屏${i + 1}`;
+        return `<button class="fs-ctrl-btn${active}" type="button" data-fs-display="${d.index}">${tag}</button>`;
+      }).join('');
+    }
+
+    /* ---- Exact Video/Image Viewport Transform & Coordinate Mapping ---- */
+    function getMediaNaturalSize() {
+      if (streamEngine === 'mse' && liveVideo.videoWidth > 0 && liveVideo.videoHeight > 0) {
+        return { w: liveVideo.videoWidth, h: liveVideo.videoHeight };
+      }
+      if (streamEngine === 'fallback' && liveFallbackImg.naturalWidth > 0 && liveFallbackImg.naturalHeight > 0) {
+        return { w: liveFallbackImg.naturalWidth, h: liveFallbackImg.naturalHeight };
+      }
+      if (fallbackNaturalW > 0 && fallbackNaturalH > 0) {
+        return { w: fallbackNaturalW, h: fallbackNaturalH };
+      }
+      const disp = remoteDisplays.find((d) => d.index === liveDisplay);
+      if (disp && disp.width > 0 && disp.height > 0) {
+        return { w: disp.width, h: disp.height };
+      }
+      return { w: 1920, h: 1080 };
+    }
+
+    function getViewportRectMetrics() {
+      const rect = $('trackpadSurface').getBoundingClientRect();
+      const W = Math.max(1, rect.width);
+      const H = Math.max(1, rect.height);
+      const nat = getMediaNaturalSize();
+      const fitScale = Math.min(W / nat.w, H / nat.h);
+      const baseW = nat.w * fitScale;
+      const baseH = nat.h * fitScale;
+      const drawW = baseW * viewZoom;
+      const drawH = baseH * viewZoom;
+      const maxPanX = Math.max(0, (drawW - W) / 2);
+      const maxPanY = Math.max(0, (drawH - H) / 2);
       viewPanX = Math.max(-maxPanX, Math.min(maxPanX, viewPanX));
       viewPanY = Math.max(-maxPanY, Math.min(maxPanY, viewPanY));
-      const dx = (cw - dw) / 2 + viewPanX;
-      const dy = (ch - dh) / 2 + viewPanY;
-      return { cw, ch, dw, dh, dx, dy };
+      const drawLeft = (W - drawW) / 2 + viewPanX;
+      const drawTop = (H - drawH) / 2 + viewPanY;
+      return { rect, W, H, drawW, drawH, drawLeft, drawTop, maxPanX, maxPanY };
     }
 
-    function drawLiveFrame() {
-      if (!liveEnabled) return;
-      const rect = liveCanvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = Math.max(1, Math.round(rect.width * dpr));
-      const h = Math.max(1, Math.round(rect.height * dpr));
-      if (liveCanvas.width !== w || liveCanvas.height !== h) {
-        liveCanvas.width = w;
-        liveCanvas.height = h;
-      }
-      liveCtx.fillStyle = '#0B0B0D';
-      liveCtx.fillRect(0, 0, w, h);
-      if (lastLiveImg) {
-        const m = getDrawMetrics();
-        liveCtx.drawImage(lastLiveImg, m.dx, m.dy, m.dw, m.dh);
-      }
-      $('btnZoomReset').classList.toggle('show', viewZoom > 1.05);
-      if (viewZoom > 1.05) {
+    function applyViewportTransform() {
+      getViewportRectMetrics();
+      liveViewport.style.transform = `translate3d(${viewPanX.toFixed(1)}px, ${viewPanY.toFixed(1)}px, 0) scale(${viewZoom.toFixed(4)})`;
+      const zoomed = viewZoom > 1.05;
+      $('btnZoomReset').classList.toggle('show', liveEnabled && zoomed);
+      if (zoomed) {
         $('btnZoomReset').textContent = viewZoom.toFixed(1) + 'x 复原';
       }
     }
 
+    function resetViewZoomPan() {
+      viewZoom = 1;
+      viewPanX = 0;
+      viewPanY = 0;
+      applyViewportTransform();
+    }
+
     function clientToNormalizedScreen(clientX, clientY) {
-      const rect = liveCanvas.getBoundingClientRect();
-      const dpr = liveCanvas.width / Math.max(1, rect.width);
-      const cx = (clientX - rect.left) * dpr;
-      const cy = (clientY - rect.top) * dpr;
-      const m = getDrawMetrics();
-      const nx = Math.max(0, Math.min(1, (cx - m.dx) / Math.max(1, m.dw)));
-      const ny = Math.max(0, Math.min(1, (cy - m.dy) / Math.max(1, m.dh)));
+      const m = getViewportRectMetrics();
+      const cx = clientX - m.rect.left;
+      const cy = clientY - m.rect.top;
+      const nx = Math.max(0, Math.min(1, (cx - m.drawLeft) / Math.max(1, m.drawW)));
+      const ny = Math.max(0, Math.min(1, (cy - m.drawTop) / Math.max(1, m.drawH)));
       return { x: Number(nx.toFixed(4)), y: Number(ny.toFixed(4)) };
     }
 
-    function startLiveLoop() {
-      if (liveRunning || !liveEnabled || appState.activeTab !== 'remote') return;
-      if (!getPcBaseUrl()) {
-        $('liveBadge').textContent = '电脑未连接';
+    /* ---- Native <video> + MSE Ultra-Low-Latency Stream Engine + High-DPI Fallback ---- */
+    function isMseSupported() {
+      return typeof window.MediaSource !== 'undefined' && typeof MediaSource.isTypeSupported === 'function';
+    }
+
+    function updateLiveBadgeText(customText) {
+      if (customText) {
+        $('liveBadge').textContent = customText;
+        $('fsPanelMeta').textContent = customText;
         return;
       }
-      liveRunning = true;
-      liveFpsCount = 0;
-      liveFpsTime = performance.now();
+      const qMeta = QUALITY_META[liveQuality] || QUALITY_META.smooth;
+      const engTag = streamEngine === 'fallback'
+        ? '兼容'
+        : (activeEncoder ? activeEncoder.toUpperCase() : qMeta.badge);
+      const speedStr = currentKbps >= 1024
+        ? `${(currentKbps / 1024).toFixed(1)} MB/s`
+        : `${Math.round(currentKbps)} KB/s`;
+      const audioStr = (liveAudio && streamEngine === 'mse') ? ' · 有声' : '';
+      const dispStr = remoteDisplays.length > 1 ? ` · 屏${liveDisplay + 1}` : '';
+      const txt = `${engTag} · ${currentFps} FPS · ${speedStr}${audioStr}${dispStr}`;
+      $('liveBadge').textContent = txt;
+      $('fsPanelMeta').textContent = txt;
+    }
 
-      const pullNext = () => {
-        if (!liveRunning || !liveEnabled || appState.activeTab !== 'remote') {
-          liveRunning = false;
-          return;
-        }
-        const base = getPcBaseUrl();
-        if (!base) {
-          $('liveBadge').textContent = '电脑未连接';
-          liveTimer = setTimeout(pullNext, 1000);
-          return;
-        }
-        const q = liveQuality === 'hd' ? 78 : (liveQuality === 'eco' ? 34 : 52);
-        const sc = liveQuality === 'hd' ? 0.80 : (liveQuality === 'eco' ? 0.42 : 0.58);
-        const minInterval = liveQuality === 'hd' ? 45 : (liveQuality === 'eco' ? 110 : 60);
-        const t0 = performance.now();
+    function cleanupMseResources() {
+      clearInterval(mseChaseTimer);
+      mseChaseTimer = null;
+      clearInterval(mseWatchdogTimer);
+      mseWatchdogTimer = null;
+      msePendingChunks = [];
+      msePendingRemoveEnd = 0;
 
-        const img = new Image();
-        img.onload = () => {
-          if (!liveRunning) return;
-          lastLiveImg = img;
-          drawLiveFrame();
-          liveFpsCount++;
-          const now = performance.now();
-          if (now - liveFpsTime >= 1000) {
-            const fps = Math.round((liveFpsCount * 1000) / (now - liveFpsTime));
-            const qLabel = liveQuality === 'hd' ? '高清' : (liveQuality === 'eco' ? '省流量' : '流畅');
-            $('liveBadge').textContent = `${qLabel} · ${fps} FPS`;
-            liveFpsCount = 0;
-            liveFpsTime = now;
+      if (mseSourceBuffer) {
+        try {
+          if (mseMediaSource && mseMediaSource.readyState === 'open' && !mseSourceBuffer.updating) {
+            mseMediaSource.removeSourceBuffer(mseSourceBuffer);
           }
-          const elapsed = now - t0;
-          liveTimer = setTimeout(pullNext, Math.max(8, minInterval - elapsed));
-        };
-        img.onerror = () => {
-          if (!liveRunning) return;
-          $('liveBadge').textContent = '重连画面中...';
-          liveTimer = setTimeout(pullNext, 700);
-        };
-        img.src = `${base}/api/remote/screen?q=${q}&scale=${sc}&token=${encodeURIComponent(getToken())}&_=${Date.now()}`;
-      };
-
-      pullNext();
+        } catch {}
+        mseSourceBuffer = null;
+      }
+      if (mseMediaSource) {
+        try {
+          if (mseMediaSource.readyState === 'open') mseMediaSource.endOfStream();
+        } catch {}
+        mseMediaSource = null;
+      }
+      try {
+        liveVideo.pause();
+        liveVideo.removeAttribute('src');
+        liveVideo.load();
+      } catch {}
+      if (mseObjectUrl) {
+        try { URL.revokeObjectURL(mseObjectUrl); } catch {}
+        mseObjectUrl = '';
+      }
     }
 
     function stopLiveLoop() {
       liveRunning = false;
-      clearTimeout(liveTimer);
-      liveTimer = null;
+      streamSessionId++;
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+      clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+      clearInterval(statsTimer);
+      statsTimer = null;
+
+      if (streamAbortCtrl) {
+        try { streamAbortCtrl.abort(); } catch {}
+        streamAbortCtrl = null;
+      }
+      cleanupMseResources();
+      streamEngine = 'none';
+      liveVideo.classList.remove('active');
+      liveFallbackImg.classList.remove('active');
     }
 
-    $('toggleLiveScreen').addEventListener('change', () => {
-      liveEnabled = $('toggleLiveScreen').checked;
-      $('trackpadSurface').classList.toggle('live-on', liveEnabled);
-      $('remoteControlsBar').classList.toggle('show', liveEnabled);
-      if (liveEnabled) {
-        viewZoom = 1;
-        viewPanX = 0;
-        viewPanY = 0;
-        $('liveBadge').textContent = '连接画面中...';
+    function scheduleStreamReconnect(reasonText) {
+      liveRunning = false;
+      if (streamAbortCtrl) {
+        try { streamAbortCtrl.abort(); } catch {}
+        streamAbortCtrl = null;
+      }
+      cleanupMseResources();
+      if (!liveEnabled || appPaused || appState.activeTab !== 'remote' || remoteViewMode !== 'live') return;
+      updateLiveBadgeText(reasonText || '重连画面中...');
+      clearTimeout(reconnectTimer);
+      const wait = reconnectBackoffMs;
+      reconnectBackoffMs = Math.min(4000, Math.round(reconnectBackoffMs * 1.7));
+      reconnectTimer = setTimeout(() => {
+        if (liveEnabled && !appPaused && appState.activeTab === 'remote' && remoteViewMode === 'live') {
+          startLiveLoop();
+        }
+      }, wait);
+    }
+
+    function reconnectLiveStreamNow() {
+      reconnectBackoffMs = 600;
+      mseFailCount = 0;
+      stopLiveLoop();
+      if (liveEnabled && !appPaused && appState.activeTab === 'remote' && remoteViewMode === 'live') {
         startLiveLoop();
+      }
+    }
+
+    function registerVideoFrameCounter(sessionId) {
+      if (typeof liveVideo.requestVideoFrameCallback === 'function') {
+        const onFrame = () => {
+          if (sessionId !== streamSessionId || !liveRunning) return;
+          decodedFrameCount++;
+          lastFrameAt = performance.now();
+          if (!gotFirstFrame) {
+            gotFirstFrame = true;
+            mseFailCount = 0;
+            reconnectBackoffMs = 600;
+            applyViewportTransform();
+          }
+          try { liveVideo.requestVideoFrameCallback(onFrame); } catch {}
+        };
+        try { liveVideo.requestVideoFrameCallback(onFrame); } catch {}
+      }
+    }
+
+    function startStatsLoop(sessionId) {
+      clearInterval(statsTimer);
+      decodedFrameCount = 0;
+      streamBytesInWindow = 0;
+      lastTotalVideoFrames = 0;
+      let lastTick = performance.now();
+
+      statsTimer = setInterval(() => {
+        if (sessionId !== streamSessionId || !liveRunning) return;
+        const now = performance.now();
+        const sec = Math.max(0.25, (now - lastTick) / 1000);
+        lastTick = now;
+
+        if (streamEngine === 'mse' && typeof liveVideo.requestVideoFrameCallback !== 'function') {
+          try {
+            const q = liveVideo.getVideoPlaybackQuality && liveVideo.getVideoPlaybackQuality();
+            if (q && typeof q.totalVideoFrames === 'number') {
+              const delta = Math.max(0, q.totalVideoFrames - lastTotalVideoFrames);
+              lastTotalVideoFrames = q.totalVideoFrames;
+              decodedFrameCount = delta;
+              if (delta > 0) {
+                lastFrameAt = now;
+                if (!gotFirstFrame) {
+                  gotFirstFrame = true;
+                  mseFailCount = 0;
+                  reconnectBackoffMs = 600;
+                  applyViewportTransform();
+                }
+              }
+            }
+          } catch {}
+        }
+
+        currentFps = Math.round(decodedFrameCount / sec);
+        currentKbps = (streamBytesInWindow / 1024) / sec;
+        decodedFrameCount = 0;
+        streamBytesInWindow = 0;
+
+        if (gotFirstFrame || streamEngine === 'fallback') {
+          updateLiveBadgeText();
+        }
+      }, 1000);
+    }
+
+    function mergePendingChunks() {
+      if (msePendingChunks.length === 1) return msePendingChunks.shift();
+      let total = 0;
+      for (const c of msePendingChunks) total += c.byteLength;
+      const merged = new Uint8Array(total);
+      let off = 0;
+      for (const c of msePendingChunks) {
+        merged.set(c, off);
+        off += c.byteLength;
+      }
+      msePendingChunks.length = 0;
+      return merged;
+    }
+
+    function pumpSourceBuffer(sessionId) {
+      if (sessionId !== streamSessionId || !mseSourceBuffer || !mseMediaSource) return;
+      if (mseMediaSource.readyState !== 'open' || mseSourceBuffer.updating) return;
+
+      // 1. Evict old played buffer first to prevent memory leaks
+      if (msePendingRemoveEnd > 0) {
+        try {
+          if (mseSourceBuffer.buffered.length > 0) {
+            const bStart = mseSourceBuffer.buffered.start(0);
+            const rEnd = msePendingRemoveEnd;
+            msePendingRemoveEnd = 0;
+            if (rEnd > bStart + 0.3) {
+              mseSourceBuffer.remove(bStart, rEnd);
+              return;
+            }
+          } else {
+            msePendingRemoveEnd = 0;
+          }
+        } catch {
+          msePendingRemoveEnd = 0;
+        }
+      }
+
+      // 2. Append queued fMP4 chunks
+      if (!msePendingChunks.length) return;
+      const chunk = mergePendingChunks();
+      try {
+        mseSourceBuffer.appendBuffer(chunk);
+      } catch (err) {
+        if (err && err.name === 'QuotaExceededError') {
+          msePendingChunks.unshift(chunk);
+          try {
+            if (mseSourceBuffer.buffered.length > 0) {
+              const s = mseSourceBuffer.buffered.start(0);
+              const e = Math.max(s + 0.5, (liveVideo.currentTime || 0) - 0.5);
+              mseSourceBuffer.remove(s, e);
+              return;
+            }
+          } catch {}
+        }
+        // Unrecoverable buffer error -> degrade or reconnect
+        handleMseFailure(sessionId, 'buffer_err');
+      }
+    }
+
+    function handleMseFailure(sessionId, reason) {
+      if (sessionId !== streamSessionId || !liveRunning) return;
+      mseFailCount++;
+      if (streamAbortCtrl) {
+        try { streamAbortCtrl.abort(); } catch {}
+        streamAbortCtrl = null;
+      }
+      cleanupMseResources();
+
+      const pcOnlineNow = !!getPcBaseUrl() && appState.pcOnline;
+      if (reason === 'stall' || reason === 'unsupported' || (mseFailCount >= 2 && pcOnlineNow)) {
+        showToast('已自动切换高 DPI 兼容画面');
+        startFallbackScreenLoop(sessionId);
       } else {
-        if (isLiveFs) setLiveFullscreen(false);
-        stopLiveLoop();
-        $('btnZoomReset').classList.remove('show');
+        scheduleStreamReconnect('重连视频流...');
+      }
+    }
+
+    async function startMseStream(sessionId) {
+      const base = getPcBaseUrl();
+      if (!base) {
+        updateLiveBadgeText('电脑未连接');
+        return;
+      }
+
+      streamEngine = 'mse';
+      gotFirstFrame = false;
+      activeEncoder = '';
+      streamStartAt = performance.now();
+      lastChunkAt = streamStartAt;
+      lastFrameAt = streamStartAt;
+
+      liveFallbackImg.classList.remove('active');
+      liveVideo.classList.add('active');
+      liveVideo.muted = !liveAudio;
+
+      const ctrl = new AbortController();
+      streamAbortCtrl = ctrl;
+
+      const url = `${base}/api/remote/stream?quality=${encodeURIComponent(liveQuality)}&audio=${liveAudio ? 1 : 0}&display=${liveDisplay}&token=${encodeURIComponent(getToken())}&_=${Date.now()}`;
+
+      let res;
+      try {
+        res = await fetch(url, {
+          signal: ctrl.signal,
+          cache: 'no-store'
+        });
+      } catch (err) {
+        if (sessionId !== streamSessionId || ctrl.signal.aborted) return;
+        handleMseFailure(sessionId, 'network');
+        return;
+      }
+
+      if (sessionId !== streamSessionId) return;
+      if (!res.ok || !res.body) {
+        handleMseFailure(sessionId, res.status === 501 || res.status === 503 ? 'unsupported' : 'http_' + res.status);
+        return;
+      }
+
+      const hdrCodec = (res.headers.get('X-LiteDrop-Codec') || '').trim();
+      activeEncoder = (res.headers.get('X-LiteDrop-Encoder') || '').trim();
+      const audioHdr = res.headers.get('X-LiteDrop-Audio');
+      if (liveAudio && audioHdr === '0') {
+        liveAudio = false;
+        liveVideo.muted = true;
+        syncLiveControlUi();
+        showToast('电脑端暂不支持音频回环，已保持静音');
+      }
+
+      const candidateMimes = [];
+      if (hdrCodec) candidateMimes.push(hdrCodec);
+      if (liveAudio) {
+        candidateMimes.push('video/mp4; codecs="avc1.42E01E, mp4a.40.2"');
+        candidateMimes.push('video/mp4; codecs="avc1.640028, mp4a.40.2"');
+      }
+      candidateMimes.push('video/mp4; codecs="avc1.42E01E"');
+      candidateMimes.push('video/mp4; codecs="avc1.4D401F"');
+      candidateMimes.push('video/mp4; codecs="avc1.640028"');
+
+      let chosenMime = '';
+      for (const m of candidateMimes) {
+        try {
+          if (MediaSource.isTypeSupported(m)) {
+            chosenMime = m;
+            break;
+          }
+        } catch {}
+      }
+
+      if (!chosenMime) {
+        handleMseFailure(sessionId, 'unsupported');
+        return;
+      }
+
+      const ms = new MediaSource();
+      mseMediaSource = ms;
+      mseObjectUrl = URL.createObjectURL(ms);
+      liveVideo.src = mseObjectUrl;
+      liveVideo.muted = !liveAudio;
+
+      const msOpened = new Promise((resolve, reject) => {
+        const onOpen = () => {
+          ms.removeEventListener('sourceopen', onOpen);
+          resolve();
+        };
+        ms.addEventListener('sourceopen', onOpen);
+        setTimeout(() => reject(new Error('sourceopen_timeout')), 3500);
+      });
+
+      try {
+        await msOpened;
+      } catch {
+        if (sessionId !== streamSessionId) return;
+        handleMseFailure(sessionId, 'stall');
+        return;
+      }
+      if (sessionId !== streamSessionId) return;
+
+      try {
+        URL.revokeObjectURL(mseObjectUrl);
+        mseObjectUrl = '';
+      } catch {}
+
+      try {
+        const sb = ms.addSourceBuffer(chosenMime);
+        sb.mode = 'segments';
+        mseSourceBuffer = sb;
+        sb.addEventListener('updateend', () => pumpSourceBuffer(sessionId));
+        sb.addEventListener('error', () => handleMseFailure(sessionId, 'sb_error'));
+      } catch {
+        handleMseFailure(sessionId, 'unsupported');
+        return;
+      }
+
+      registerVideoFrameCounter(sessionId);
+      startStatsLoop(sessionId);
+
+      // Low-latency chase & old buffer cleanup every 250ms
+      clearInterval(mseChaseTimer);
+      mseChaseTimer = setInterval(() => {
+        if (sessionId !== streamSessionId || !liveRunning) return;
+        try {
+          if (liveVideo.buffered.length > 0) {
+            const bStart = liveVideo.buffered.start(0);
+            const bEnd = liveVideo.buffered.end(liveVideo.buffered.length - 1);
+            const lag = bEnd - liveVideo.currentTime;
+            if (lag > 0.35) {
+              liveVideo.currentTime = Math.max(bStart, bEnd - 0.06);
+            }
+            if (liveVideo.currentTime - bStart > 6.0) {
+              msePendingRemoveEnd = liveVideo.currentTime - 2.5;
+              pumpSourceBuffer(sessionId);
+            }
+          }
+          if (liveVideo.paused && liveVideo.readyState >= 2) {
+            liveVideo.play().catch((err) => {
+              if (err && err.name === 'NotAllowedError' && liveAudio) {
+                liveAudio = false;
+                liveVideo.muted = true;
+                syncLiveControlUi();
+                liveVideo.play().catch(() => {});
+              }
+            });
+          }
+        } catch {}
+      }, 250);
+
+      // 4-second anti-blackscreen watchdog
+      clearInterval(mseWatchdogTimer);
+      mseWatchdogTimer = setInterval(() => {
+        if (sessionId !== streamSessionId || !liveRunning) return;
+        const now = performance.now();
+        if (!gotFirstFrame && now - streamStartAt > 4000) {
+          handleMseFailure(sessionId, 'stall');
+          return;
+        }
+        if (gotFirstFrame && now - lastChunkAt > 4000 && now - lastFrameAt > 4000) {
+          handleMseFailure(sessionId, 'stall');
+        }
+      }, 500);
+
+      liveVideo.play().catch(() => {});
+
+      const reader = res.body.getReader();
+      try {
+        while (sessionId === streamSessionId && liveRunning) {
+          const { done, value } = await reader.read();
+          if (sessionId !== streamSessionId || !liveRunning) break;
+          if (done) {
+            scheduleStreamReconnect('流已断开，重连中...');
+            break;
+          }
+          if (value && value.byteLength > 0) {
+            lastChunkAt = performance.now();
+            streamBytesInWindow += value.byteLength;
+            msePendingChunks.push(value);
+            // Guard against unbounded queue growth
+            if (msePendingChunks.length > 64) {
+              msePendingChunks.splice(0, msePendingChunks.length - 8);
+            }
+            pumpSourceBuffer(sessionId);
+          }
+        }
+      } catch (err) {
+        if (sessionId === streamSessionId && liveRunning && !ctrl.signal.aborted) {
+          handleMseFailure(sessionId, 'read_err');
+        }
+      } finally {
+        try { reader.cancel(); } catch {}
+      }
+    }
+
+    function startFallbackScreenLoop(sessionId) {
+      if (sessionId !== streamSessionId) return;
+      streamEngine = 'fallback';
+      liveRunning = true;
+      activeEncoder = 'DPI兼容';
+      gotFirstFrame = false;
+
+      liveVideo.classList.remove('active');
+      liveFallbackImg.classList.add('active');
+      startStatsLoop(sessionId);
+
+      const pullFrame = async () => {
+        if (sessionId !== streamSessionId || !liveRunning || !liveEnabled || appPaused || appState.activeTab !== 'remote') {
+          return;
+        }
+        const base = getPcBaseUrl();
+        if (!base) {
+          updateLiveBadgeText('电脑未连接');
+          fallbackTimer = setTimeout(pullFrame, 1000);
+          return;
+        }
+        const meta = QUALITY_META[liveQuality] || QUALITY_META.smooth;
+        const t0 = performance.now();
+        const ctrl = new AbortController();
+        streamAbortCtrl = ctrl;
+        const url = `${base}/api/remote/screen?q=${meta.q}&scale=${meta.sc}&display=${liveDisplay}&cursor=1&token=${encodeURIComponent(getToken())}&_=${Date.now()}`;
+
+        try {
+          const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+          if (sessionId !== streamSessionId || !liveRunning) return;
+          if (!res.ok) throw new Error('http_' + res.status);
+          const blob = await res.blob();
+          if (sessionId !== streamSessionId || !liveRunning) return;
+          streamBytesInWindow += blob.size;
+          const nextUrl = URL.createObjectURL(blob);
+
+          const pre = new Image();
+          pre.onload = () => {
+            if (sessionId !== streamSessionId || !liveRunning) {
+              URL.revokeObjectURL(nextUrl);
+              return;
+            }
+            fallbackNaturalW = pre.naturalWidth || fallbackNaturalW;
+            fallbackNaturalH = pre.naturalHeight || fallbackNaturalH;
+            const prevUrl = fallbackObjUrl;
+            fallbackObjUrl = nextUrl;
+            liveFallbackImg.src = nextUrl;
+            if (prevUrl) {
+              setTimeout(() => { try { URL.revokeObjectURL(prevUrl); } catch {} }, 120);
+            }
+            decodedFrameCount++;
+            gotFirstFrame = true;
+            reconnectBackoffMs = 600;
+            applyViewportTransform();
+
+            const elapsed = performance.now() - t0;
+            fallbackTimer = setTimeout(pullFrame, Math.max(8, meta.interval - elapsed));
+          };
+          pre.onerror = () => {
+            URL.revokeObjectURL(nextUrl);
+            if (sessionId !== streamSessionId || !liveRunning) return;
+            fallbackTimer = setTimeout(pullFrame, 500);
+          };
+          pre.src = nextUrl;
+        } catch {
+          if (sessionId !== streamSessionId || !liveRunning || ctrl.signal.aborted) return;
+          updateLiveBadgeText('兼容画面重连中...');
+          fallbackTimer = setTimeout(pullFrame, Math.min(2500, reconnectBackoffMs));
+          reconnectBackoffMs = Math.min(2500, Math.round(reconnectBackoffMs * 1.5));
+        }
+      };
+
+      pullFrame();
+    }
+
+    function startLiveLoop() {
+      if (!liveEnabled || appPaused || appState.activeTab !== 'remote' || remoteViewMode !== 'live') return;
+      if (liveRunning) return;
+      if (!getPcBaseUrl()) {
+        updateLiveBadgeText('电脑未连接');
+        return;
+      }
+
+      liveRunning = true;
+      const mySession = ++streamSessionId;
+      updateLiveBadgeText('连接画面中...');
+
+      if (!isMseSupported() || (remoteCaps.ok && !remoteCaps.ffmpeg)) {
+        if (!isMseSupported()) showToast('当前设备不支持 MSE，已启用高 DPI 兼容画面');
+        startFallbackScreenLoop(mySession);
+      } else {
+        startMseStream(mySession);
+      }
+    }
+
+    liveVideo.addEventListener('loadedmetadata', () => {
+      applyViewportTransform();
+    });
+    liveVideo.addEventListener('resize', () => {
+      applyViewportTransform();
+    });
+
+    /* ---- App Background/Foreground Lifecycle Hooks ---- */
+    window.__onAppPause = () => {
+      appPaused = true;
+      releaseActiveDrag();
+      wasLiveBeforePause = liveEnabled && liveRunning;
+      stopLiveLoop();
+    };
+
+    window.__onAppResume = () => {
+      appPaused = false;
+      if (liveEnabled && appState.activeTab === 'remote' && remoteViewMode === 'live') {
+        fetchRemoteCapabilitiesAndDisplays(true).finally(() => {
+          reconnectLiveStreamNow();
+        });
+      }
+    };
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        window.__onAppPause();
+      } else {
+        window.__onAppResume();
       }
     });
 
+    /* ---- Quality / Mode / Audio / Display Controls ---- */
     let isLiveFs = false;
     let fsPanelOpen = false;
+    let fsKbdOpen = false;
+    let fsDockDimTimer = null;
 
     function getQualityLabel(q) {
-      if (q === 'hd') return '高清';
-      if (q === 'eco') return '省流量';
-      return '流畅';
+      return (QUALITY_META[q] || QUALITY_META.smooth).short;
+    }
+
+    function setLiveMode(mode, silent = false) {
+      const next = mode === 'direct' ? 'direct' : 'pad';
+      if (liveMode === next && !silent) return;
+      releaseActiveDrag();
+      liveMode = next;
+      try { localStorage.setItem('litedrop-live-mode', liveMode); } catch {}
+      syncLiveControlUi();
+      if (!silent) {
+        showToast(liveMode === 'direct' ? '已切换：指哪点哪模式' : '已切换：虚拟触控板模式');
+      }
+    }
+
+    function setLiveQuality(q, silent = false) {
+      const next = QUALITY_META[q] ? q : 'smooth';
+      const changed = liveQuality !== next;
+      liveQuality = next;
+      try { localStorage.setItem('litedrop-live-quality', liveQuality); } catch {}
+      syncLiveControlUi();
+      if (changed && liveEnabled) {
+        reconnectLiveStreamNow();
+      }
+      if (!silent) {
+        showToast('画质已切换：' + getQualityLabel(liveQuality));
+      }
     }
 
     function cycleLiveQuality() {
-      if (liveQuality === 'hd') liveQuality = 'smooth';
-      else if (liveQuality === 'smooth') liveQuality = 'eco';
-      else liveQuality = 'hd';
-      $('btnQualityToggle').textContent = getQualityLabel(liveQuality);
-      syncFsButtons();
-      showToast('画质已切换为：' + getQualityLabel(liveQuality));
+      if (liveQuality === 'smooth') setLiveQuality('hd');
+      else if (liveQuality === 'hd') setLiveQuality('eco');
+      else setLiveQuality('smooth');
     }
 
-    function syncFsButtons() {
-      $('btnFsMode').textContent = liveMode === 'direct' ? '指哪点哪' : '触控板';
-      $('btnFsQuality').textContent = getQualityLabel(liveQuality);
-      $('btnFsPanelToggle').classList.toggle('active', fsPanelOpen);
-      $('fsControlPanel').classList.toggle('open', isLiveFs && fsPanelOpen);
+    function toggleLiveAudio() {
+      liveAudio = !liveAudio;
+      liveVideo.muted = !liveAudio;
+      syncLiveControlUi();
+      if (liveEnabled) {
+        reconnectLiveStreamNow();
+      }
+      showToast(liveAudio ? '已开启电脑声音' : '已静音');
+    }
+
+    function setLiveDisplay(idx) {
+      const next = Number(idx) || 0;
+      if (liveDisplay === next) return;
+      liveDisplay = next;
+      renderDisplaySelectors();
+      syncLiveControlUi();
+      resetViewZoomPan();
+      if (liveEnabled) {
+        reconnectLiveStreamNow();
+      }
+      showToast(`已切换至显示器 ${next + 1}`);
+    }
+
+    function syncLiveControlUi() {
+      $('btnModePad').classList.toggle('active', liveMode === 'pad');
+      $('btnModeDirect').classList.toggle('active', liveMode === 'direct');
+      $('btnFsModePad').classList.toggle('active', liveMode === 'pad');
+      $('btnFsModeDirect').classList.toggle('active', liveMode === 'direct');
+
+      $('btnQualityToggle').textContent = getQualityLabel(liveQuality);
+      document.querySelectorAll('[data-fs-quality]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.fsQuality === liveQuality);
+      });
+
+      $('btnLiveAudio').classList.toggle('active', liveAudio);
+      $('liveAudioIconUse').setAttribute('href', liveAudio ? '#ic-volume' : '#ic-mute');
+      $('btnFsAudio').classList.toggle('active', liveAudio);
+      $('fsAudioIconUse').setAttribute('href', liveAudio ? '#ic-volume' : '#ic-mute');
+      $('fsAudioLabel').textContent = liveAudio ? '声音已开启' : '声音静音';
+      $('fsDockDot').classList.toggle('audio-on', liveAudio);
+
+      $('fsCapsulePanel').classList.toggle('open', isLiveFs && fsPanelOpen);
+      $('fsCapsuleDock').classList.toggle('hidden', !isLiveFs || fsPanelOpen);
+      $('fsKeyboardOverlay').classList.toggle('open', isLiveFs && fsKbdOpen);
+
+      if (!liveRunning) {
+        const metaTxt = `${getQualityLabel(liveQuality)} · ${liveAudio ? '有声' : '静音'}`;
+        $('fsPanelMeta').textContent = metaTxt;
+      }
+    }
+
+    function bumpFsDockOpacity() {
+      const dock = $('fsCapsuleDock');
+      dock.classList.remove('dimmed');
+      clearTimeout(fsDockDimTimer);
+      if (isLiveFs && !fsPanelOpen) {
+        fsDockDimTimer = setTimeout(() => {
+          if (isLiveFs && !fsPanelOpen) dock.classList.add('dimmed');
+        }, 4000);
+      }
+    }
+
+    function setFsPanelOpen(open) {
+      fsPanelOpen = !!open;
+      if (fsPanelOpen) fsKbdOpen = false;
+      syncLiveControlUi();
+      if (!fsPanelOpen) bumpFsDockOpacity();
+    }
+
+    function setFsKbdOpen(open) {
+      fsKbdOpen = !!open;
+      if (fsKbdOpen) fsPanelOpen = false;
+      syncLiveControlUi();
+      if (fsKbdOpen) {
+        setTimeout(() => {
+          const inp = $('fsTypeInput');
+          if (inp) inp.focus();
+        }, 60);
+      } else {
+        const inp = $('fsTypeInput');
+        if (inp) inp.blur();
+        bumpFsDockOpacity();
+      }
     }
 
     function setLiveFullscreen(enable) {
       isLiveFs = !!enable;
-      if (!isLiveFs) fsPanelOpen = false;
+      if (!isLiveFs) {
+        fsPanelOpen = false;
+        fsKbdOpen = false;
+        const inp = $('fsTypeInput');
+        if (inp) inp.blur();
+      }
       document.body.classList.toggle('live-fs', isLiveFs);
-      syncFsButtons();
+      syncLiveControlUi();
+      bumpFsDockOpacity();
       try {
         const b = window.AndroidBridge || window.LiteDropBridge;
         if (b && typeof b.setLandscapeFullscreen === 'function') {
           b.setLandscapeFullscreen(isLiveFs);
         }
-      } catch (e) {}
-      viewZoom = 1;
-      viewPanX = 0;
-      viewPanY = 0;
-      setTimeout(() => drawLiveFrame(), 180);
-      setTimeout(() => drawLiveFrame(), 420);
+      } catch {}
+      resetViewZoomPan();
+      setTimeout(() => applyViewportTransform(), 160);
+      setTimeout(() => applyViewportTransform(), 420);
     }
 
     window.__onExitLandscapeFullscreen = () => {
@@ -4817,17 +5986,65 @@
       if (isLiveFs) {
         isLiveFs = false;
         fsPanelOpen = false;
+        fsKbdOpen = false;
         document.body.classList.remove('live-fs');
-        syncFsButtons();
-        viewZoom = 1;
-        viewPanX = 0;
-        viewPanY = 0;
-        setTimeout(() => drawLiveFrame(), 200);
+        syncLiveControlUi();
+        resetViewZoomPan();
+        setTimeout(() => applyViewportTransform(), 200);
       }
     };
 
     window.addEventListener('resize', () => {
-      if (liveEnabled) setTimeout(() => drawLiveFrame(), 80);
+      if (liveEnabled) setTimeout(() => applyViewportTransform(), 80);
+    });
+
+    $('toggleLiveScreen').addEventListener('change', () => {
+      liveEnabled = $('toggleLiveScreen').checked;
+      $('trackpadSurface').classList.toggle('live-on', liveEnabled);
+      $('remoteControlsBar').classList.toggle('show', liveEnabled);
+      if (liveEnabled) {
+        resetViewZoomPan();
+        updateLiveBadgeText('连接画面中...');
+        syncLiveControlUi();
+        fetchRemoteCapabilitiesAndDisplays(false).finally(() => {
+          if (liveEnabled) startLiveLoop();
+        });
+      } else {
+        releaseActiveDrag();
+        if (isLiveFs) setLiveFullscreen(false);
+        stopLiveLoop();
+        $('btnZoomReset').classList.remove('show');
+      }
+    });
+
+    $('btnModePad').addEventListener('click', () => setLiveMode('pad'));
+    $('btnModeDirect').addEventListener('click', () => setLiveMode('direct'));
+    $('btnFsModePad').addEventListener('click', (e) => { e.stopPropagation(); setLiveMode('pad'); });
+    $('btnFsModeDirect').addEventListener('click', (e) => { e.stopPropagation(); setLiveMode('direct'); });
+
+    $('btnQualityToggle').addEventListener('click', () => cycleLiveQuality());
+    document.querySelectorAll('[data-fs-quality]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setLiveQuality(btn.dataset.fsQuality);
+      });
+    });
+
+    $('btnLiveAudio').addEventListener('click', () => toggleLiveAudio());
+    $('btnFsAudio').addEventListener('click', (e) => { e.stopPropagation(); toggleLiveAudio(); });
+
+    $('btnLiveDisplay').addEventListener('click', () => {
+      if (remoteDisplays.length <= 1) return;
+      const curIdx = remoteDisplays.findIndex((d) => d.index === liveDisplay);
+      const nextDisp = remoteDisplays[(curIdx + 1) % remoteDisplays.length];
+      if (nextDisp) setLiveDisplay(nextDisp.index);
+    });
+
+    $('fsDisplayRow').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-fs-display]');
+      if (!btn) return;
+      e.stopPropagation();
+      setLiveDisplay(Number(btn.dataset.fsDisplay));
     });
 
     $('btnEnterFs').addEventListener('click', (e) => {
@@ -4841,23 +6058,96 @@
       setLiveFullscreen(false);
     });
 
-    $('btnFsMode').addEventListener('click', (e) => {
+    $('btnFsCollapse').addEventListener('click', (e) => {
       e.stopPropagation();
-      liveMode = liveMode === 'pad' ? 'direct' : 'pad';
-      $('btnModePad').classList.toggle('active', liveMode === 'pad');
-      $('btnModeDirect').classList.toggle('active', liveMode === 'direct');
-      syncFsButtons();
+      setFsPanelOpen(false);
     });
 
-    $('btnFsQuality').addEventListener('click', (e) => {
+    $('btnFsOpenKbd').addEventListener('click', (e) => {
       e.stopPropagation();
-      cycleLiveQuality();
+      setFsKbdOpen(true);
     });
 
-    $('btnFsPanelToggle').addEventListener('click', (e) => {
+    $('btnFsCloseKbd').addEventListener('click', (e) => {
       e.stopPropagation();
-      fsPanelOpen = !fsPanelOpen;
-      syncFsButtons();
+      setFsKbdOpen(false);
+    });
+
+    function sendFsTypeInput() {
+      const inp = $('fsTypeInput');
+      const txt = inp.value;
+      if (!txt) return showToast('请先输入文字');
+      sendRemoteText(txt);
+      inp.value = '';
+      showToast('已发送打字');
+    }
+
+    $('btnFsSendType').addEventListener('click', (e) => {
+      e.stopPropagation();
+      sendFsTypeInput();
+    });
+    $('fsTypeInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        sendFsTypeInput();
+      }
+    });
+
+    // Edge-docked capsule: tap to open, vertical drag to reposition along right edge
+    const dockEl = $('fsCapsuleDock');
+    let dockDragStartY = 0;
+    let dockStartTopPct = 50;
+    let dockMoved = false;
+
+    dockEl.addEventListener('touchstart', (e) => {
+      e.stopPropagation();
+      bumpFsDockOpacity();
+      if (e.touches.length !== 1) return;
+      dockDragStartY = e.touches[0].clientY;
+      const rect = $('trackpadSurface').getBoundingClientRect();
+      const dRect = dockEl.getBoundingClientRect();
+      dockStartTopPct = ((dRect.top + dRect.height / 2 - rect.top) / Math.max(1, rect.height)) * 100;
+      dockMoved = false;
+    }, { passive: true });
+
+    dockEl.addEventListener('touchmove', (e) => {
+      e.stopPropagation();
+      if (e.touches.length !== 1) return;
+      const dy = e.touches[0].clientY - dockDragStartY;
+      if (Math.abs(dy) > 6) dockMoved = true;
+      if (dockMoved) {
+        const rect = $('trackpadSurface').getBoundingClientRect();
+        const nextPct = Math.max(14, Math.min(86, dockStartTopPct + (dy / Math.max(1, rect.height)) * 100));
+        dockEl.style.top = nextPct.toFixed(1) + '%';
+      }
+    }, { passive: true });
+
+    dockEl.addEventListener('touchend', (e) => {
+      e.stopPropagation();
+      if (!dockMoved) {
+        e.preventDefault();
+        setFsPanelOpen(true);
+      } else {
+        bumpFsDockOpacity();
+      }
+    }, { passive: false });
+
+    dockEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!dockMoved) setFsPanelOpen(true);
+    });
+
+    // Fullscreen Hotkeys & Remote Control buttons
+    document.querySelectorAll('[data-fs-hotkey]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const raw = btn.dataset.fsHotkey || '';
+        const keys = raw.split(',').map((s) => s.trim()).filter(Boolean);
+        if (keys.length) {
+          sendRemoteHotkey(keys);
+          triggerHaptic(12);
+        }
+      });
     });
 
     document.querySelectorAll('[data-fs-ctrl]').forEach((btn) => {
@@ -4871,45 +6161,43 @@
       });
     });
 
-    $('btnModePad').addEventListener('click', () => {
-      liveMode = 'pad';
-      $('btnModePad').classList.add('active');
-      $('btnModeDirect').classList.remove('active');
-      syncFsButtons();
-    });
-
-    $('btnModeDirect').addEventListener('click', () => {
-      liveMode = 'direct';
-      $('btnModeDirect').classList.add('active');
-      $('btnModePad').classList.remove('active');
-      syncFsButtons();
-    });
-
-    $('btnQualityToggle').addEventListener('click', () => {
-      cycleLiveQuality();
-    });
-
     $('btnZoomReset').addEventListener('click', (e) => {
       e.stopPropagation();
-      viewZoom = 1;
-      viewPanX = 0;
-      viewPanY = 0;
-      drawLiveFrame();
+      resetViewZoomPan();
     });
 
-    /* ---- Touch Gesture Engine (Trackpad + Pinch-Zoom + Direct Tap) ---- */
+    // Sync initial control states from persisted preferences
+    syncLiveControlUi();
+
+    /* ---- Dual Full-Featured Gesture Engine (Virtual Trackpad + Direct Touch) ---- */
+    const padEl = $('trackpadSurface');
+    const INTERACTIVE_OVERLAY_SEL = '#btnZoomReset, #btnEnterFs, #fsCapsuleDock, #fsCapsulePanel, #fsKeyboardOverlay';
+
     const tp = {
       fingers: 0,
       maxFingers: 0,
       startTime: 0,
+      lastTime: 0,
       startX: 0,
       startY: 0,
       lastX: 0,
       lastY: 0,
       movedDist: 0,
       lastTapTime: 0,
+      lastTapX: 0,
+      lastTapY: 0,
+      singleTapTimer: null,
+      potentialDragOrDbl: false,
+      isLeftDragging: false,
+      dragMode: 'pad', // 'pad' | 'direct'
+      longPressTimer: null,
+      longPressTriggered: false,
+      twoFingerIntent: 'undecided', // 'undecided' | 'scroll' | 'pinch'
+      initPinchDist: 0,
       pinchDist: 0,
       pinchZoom: 1,
+      initMidX: 0,
+      initMidY: 0,
       midX: 0,
       midY: 0,
       lastScrollY: 0,
@@ -4920,10 +6208,43 @@
       return Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
     }
 
-    const padEl = $('trackpadSurface');
+    function clearPadTimers() {
+      if (tp.longPressTimer) {
+        clearTimeout(tp.longPressTimer);
+        tp.longPressTimer = null;
+      }
+    }
+
+    function cancelPendingSingleTap() {
+      if (tp.singleTapTimer) {
+        clearTimeout(tp.singleTapTimer);
+        tp.singleTapTimer = null;
+      }
+    }
+
+    function releaseActiveDrag(endClientX, endClientY) {
+      if (!tp.isLeftDragging) return;
+      tp.isLeftDragging = false;
+      $('dragIndicator').classList.remove('show');
+      if (tp.dragMode === 'direct' && typeof endClientX === 'number' && typeof endClientY === 'number') {
+        const pos = clientToNormalizedScreen(endClientX, endClientY);
+        sendRemoteHttp({ cmd: 'mouseUp', button: 'left', x: pos.x, y: pos.y, display: liveDisplay });
+      } else {
+        sendRemoteHttp({ cmd: 'mouseUp', button: 'left' });
+      }
+    }
 
     padEl.addEventListener('touchstart', (e) => {
-      if (e.target.closest('#btnZoomReset, #btnEnterFs, #fsToolbar, #fsControlPanel')) return;
+      if (e.target.closest(INTERACTIVE_OVERLAY_SEL)) return;
+
+      // Tap outside open fullscreen panel/keyboard -> dismiss overlay without sending click to PC
+      if (isLiveFs && (fsPanelOpen || fsKbdOpen)) {
+        e.preventDefault();
+        setFsPanelOpen(false);
+        setFsKbdOpen(false);
+        return;
+      }
+
       e.preventDefault();
       scrollVel = 0;
       const touches = e.touches;
@@ -4931,26 +6252,66 @@
       if (touches.length > tp.maxFingers) tp.maxFingers = touches.length;
 
       if (touches.length === 1) {
-        tp.startTime = performance.now();
-        tp.startX = tp.lastX = touches[0].clientX;
-        tp.startY = tp.lastY = touches[0].clientY;
+        const now = performance.now();
+        const tx = touches[0].clientX;
+        const ty = touches[0].clientY;
+        tp.startTime = now;
+        tp.lastTime = now;
+        tp.startX = tp.lastX = tx;
+        tp.startY = tp.lastY = ty;
         tp.movedDist = 0;
+        tp.longPressTriggered = false;
+        tp.potentialDragOrDbl = false;
+        clearPadTimers();
+
+        // Check if this is a second tap within 280ms near previous tap -> double-tap or tap-and-drag!
+        const tapDist = Math.hypot(tx - tp.lastTapX, ty - tp.lastTapY);
+        if (now - tp.lastTapTime < 280 && tapDist < 42) {
+          cancelPendingSingleTap();
+          tp.potentialDragOrDbl = true;
+          tp.lastTapTime = 0;
+        }
+
+        // Direct mode: 380ms long-press triggers right-click with haptic feedback
+        if (liveEnabled && liveMode === 'direct' && !tp.potentialDragOrDbl) {
+          tp.longPressTimer = setTimeout(() => {
+            tp.longPressTimer = null;
+            if (tp.maxFingers === 1 && tp.movedDist < 10 && !tp.isLeftDragging) {
+              tp.longPressTriggered = true;
+              const pos = clientToNormalizedScreen(tp.lastX, tp.lastY);
+              triggerHaptic(26);
+              showTapRipple(tp.lastX, tp.lastY, true);
+              sendRemoteHttp({ cmd: 'moveAbs', x: pos.x, y: pos.y, display: liveDisplay });
+              setTimeout(() => sendRemoteHttp({ cmd: 'rclick' }), 24);
+            }
+          }, 380);
+        }
       } else if (touches.length === 2) {
-        tp.pinchDist = getTouchDist(touches[0], touches[1]);
+        clearPadTimers();
+        cancelPendingSingleTap();
+        releaseActiveDrag();
+        tp.potentialDragOrDbl = false;
+        tp.twoFingerIntent = 'undecided';
+        tp.initPinchDist = tp.pinchDist = getTouchDist(touches[0], touches[1]);
         tp.pinchZoom = viewZoom;
-        tp.midX = (touches[0].clientX + touches[1].clientX) / 2;
-        tp.midY = (touches[0].clientY + touches[1].clientY) / 2;
+        tp.initMidX = tp.midX = (touches[0].clientX + touches[1].clientX) / 2;
+        tp.initMidY = tp.midY = (touches[0].clientY + touches[1].clientY) / 2;
         tp.lastScrollY = tp.midY;
         tp.lastScrollDelta = 0;
       }
     }, { passive: false });
 
     padEl.addEventListener('touchmove', (e) => {
-      if (e.target.closest('#btnZoomReset, #btnEnterFs, #fsToolbar, #fsControlPanel')) return;
+      if (e.target.closest(INTERACTIVE_OVERLAY_SEL)) return;
+      if (isLiveFs && (fsPanelOpen || fsKbdOpen)) return;
       e.preventDefault();
       const touches = e.touches;
 
       if (touches.length === 1 && tp.maxFingers === 1) {
+        if (tp.longPressTriggered) return;
+        const now = performance.now();
+        const dt = Math.max(4, now - tp.lastTime);
+        tp.lastTime = now;
         const cx = touches[0].clientX;
         const cy = touches[0].clientY;
         const dx = cx - tp.lastX;
@@ -4959,15 +6320,47 @@
         tp.lastY = cy;
         tp.movedDist += Math.hypot(dx, dy);
 
+        if (tp.movedDist >= 8) {
+          clearPadTimers();
+        }
+
+        // Double-tap-and-hold drag activation (works in both Virtual Trackpad & Direct mode!)
+        if (tp.potentialDragOrDbl && !tp.isLeftDragging && tp.movedDist >= 6) {
+          tp.isLeftDragging = true;
+          tp.dragMode = (liveEnabled && liveMode === 'direct') ? 'direct' : 'pad';
+          triggerHaptic(18);
+          $('dragIndicator').classList.add('show');
+          if (tp.dragMode === 'direct') {
+            const startPos = clientToNormalizedScreen(tp.startX, tp.startY);
+            sendRemoteHttp({ cmd: 'mouseDown', button: 'left', x: startPos.x, y: startPos.y, display: liveDisplay });
+          } else {
+            sendRemoteHttp({ cmd: 'mouseDown', button: 'left' });
+          }
+        }
+
         if (liveEnabled && liveMode === 'direct') {
-          if (viewZoom > 1.05) {
-            const dpr = liveCanvas.width / Math.max(1, liveCanvas.getBoundingClientRect().width);
-            viewPanX += dx * dpr;
-            viewPanY += dy * dpr;
-            drawLiveFrame();
+          if (tp.isLeftDragging) {
+            const pos = clientToNormalizedScreen(cx, cy);
+            queueAbsMove(pos.x, pos.y);
+          } else if (viewZoom > 1.05) {
+            // Zoomed in: single-finger drag pans the zoomed screen smoothly
+            viewPanX += dx;
+            viewPanY += dy;
+            applyViewportTransform();
+          } else if (tp.movedDist >= 9) {
+            // Unzoomed direct mode: single-finger drag = left mouse button hold-and-drag
+            tp.isLeftDragging = true;
+            tp.dragMode = 'direct';
+            $('dragIndicator').classList.add('show');
+            const startPos = clientToNormalizedScreen(tp.startX, tp.startY);
+            sendRemoteHttp({ cmd: 'mouseDown', button: 'left', x: startPos.x, y: startPos.y, display: liveDisplay });
+            const curPos = clientToNormalizedScreen(cx, cy);
+            queueAbsMove(curPos.x, curPos.y);
           }
         } else {
-          queueMouseMove(dx * padSens, dy * padSens);
+          // Virtual trackpad (default): dynamic acceleration curve relative mouse move
+          const accel = applyAccelCurve(dx, dy, dt);
+          queueMouseMove(accel.dx, accel.dy);
         }
       } else if (touches.length === 2) {
         const dist = getTouchDist(touches[0], touches[1]);
@@ -4975,21 +6368,49 @@
         const midY = (touches[0].clientY + touches[1].clientY) / 2;
         const dMidX = midX - tp.midX;
         const dMidY = midY - tp.midY;
+        const totalDistDelta = Math.abs(dist - tp.initPinchDist);
+        const totalMidDx = Math.abs(midX - tp.initMidX);
+        const totalMidDy = Math.abs(midY - tp.initMidY);
         tp.movedDist += Math.hypot(dMidX, dMidY) + Math.abs(dist - tp.pinchDist) * 0.25;
 
-        if (liveEnabled) {
-          // Pinch-to-zoom & pan on live screen
+        // Lock 2-finger intent so vertical scroll and pinch-zoom never fight each other
+        if (tp.twoFingerIntent === 'undecided') {
+          if (!liveEnabled) {
+            if (totalMidDy > 8) tp.twoFingerIntent = 'scroll';
+          } else {
+            const pinchRatio = tp.initPinchDist > 12 ? (dist / tp.initPinchDist) : 1;
+            const isPinching = totalDistDelta >= 18 || pinchRatio > 1.12 || pinchRatio < 0.88;
+            const isZoomPan = viewZoom > 1.05 && totalMidDx > 14 && totalMidDx > totalMidDy * 1.15;
+            const isVerticalScroll = totalMidDy > 12 && totalMidDy > totalMidDx * 1.35 && totalDistDelta < 18;
+            if (isPinching || isZoomPan) {
+              tp.twoFingerIntent = 'pinch';
+              tp.pinchDist = dist;
+              tp.pinchZoom = viewZoom;
+            } else if (isVerticalScroll) {
+              tp.twoFingerIntent = 'scroll';
+              tp.lastScrollY = midY;
+            }
+          }
+        }
+
+        if (tp.twoFingerIntent === 'pinch' && liveEnabled) {
+          const prevZoom = viewZoom;
           if (tp.pinchDist > 10) {
             viewZoom = Math.max(1, Math.min(4, tp.pinchZoom * (dist / tp.pinchDist)));
           }
-          const dpr = liveCanvas.width / Math.max(1, liveCanvas.getBoundingClientRect().width);
-          viewPanX += dMidX * dpr;
-          viewPanY += dMidY * dpr;
-          tp.midX = midX;
-          tp.midY = midY;
-          drawLiveFrame();
-        } else {
-          // 2-finger smooth vertical scroll
+          const rect = padEl.getBoundingClientRect();
+          const ox = midX - (rect.left + rect.width / 2);
+          const oy = midY - (rect.top + rect.height / 2);
+          const scaleRatio = viewZoom / Math.max(0.01, prevZoom);
+          viewPanX = ox - (ox - viewPanX) * scaleRatio + dMidX;
+          viewPanY = oy - (oy - viewPanY) * scaleRatio + dMidY;
+          if (viewZoom <= 1.02) {
+            viewZoom = 1;
+            viewPanX = 0;
+            viewPanY = 0;
+          }
+          applyViewportTransform();
+        } else if (tp.twoFingerIntent === 'scroll') {
           const scrollDy = midY - tp.lastScrollY;
           tp.lastScrollY = midY;
           const wheelDelta = Math.round(scrollDy * 3.4);
@@ -4998,55 +6419,97 @@
             sendUdpFast({ cmd: 'scroll', delta: wheelDelta });
           }
         }
+
+        tp.midX = midX;
+        tp.midY = midY;
       }
     }, { passive: false });
 
-    padEl.addEventListener('touchend', (e) => {
-      if (e.target.closest('#btnZoomReset, #btnEnterFs, #fsToolbar, #fsControlPanel')) return;
-      e.preventDefault();
-      if (e.touches.length > 0) return;
+    function finishPadTouch(e, isCancel = false) {
+      clearPadTimers();
+      if (isCancel || e.touches.length === 0) {
+        if (tp.isLeftDragging) {
+          releaseActiveDrag(tp.lastX, tp.lastY);
+        } else if (!isCancel) {
+          const dt = performance.now() - tp.startTime;
+          if (tp.maxFingers === 1 && !tp.longPressTriggered && dt < 250 && tp.movedDist < 11) {
+            const tapX = tp.lastX;
+            const tapY = tp.lastY;
+            showTapRipple(tapX, tapY, false);
 
-      const dt = performance.now() - tp.startTime;
-      if (tp.maxFingers === 1 && dt < 240 && tp.movedDist < 10) {
-        showTapRipple(tp.lastX, tp.lastY);
-        if (liveEnabled && liveMode === 'direct') {
-          const pos = clientToNormalizedScreen(tp.lastX, tp.lastY);
-          sendRemoteHttp({ cmd: 'moveAbs', x: pos.x, y: pos.y });
-          setTimeout(() => sendRemoteHttp({ cmd: 'click' }), 24);
-        } else {
-          const now = performance.now();
-          if (now - tp.lastTapTime < 290) {
-            sendRemoteHttp({ cmd: 'dblclick' });
-            tp.lastTapTime = 0;
-          } else {
-            sendRemoteHttp({ cmd: 'click' });
-            tp.lastTapTime = now;
+            if (tp.potentialDragOrDbl) {
+              // Confirmed double-tap!
+              if (liveEnabled && liveMode === 'direct') {
+                const pos = clientToNormalizedScreen(tapX, tapY);
+                sendRemoteHttp({ cmd: 'moveAbs', x: pos.x, y: pos.y, display: liveDisplay });
+                setTimeout(() => sendRemoteHttp({ cmd: 'dblclick' }), 20);
+              } else {
+                sendRemoteHttp({ cmd: 'dblclick' });
+              }
+            } else {
+              // Arm 175ms single-tap confirmation so double-tap / tap-and-drag never fires stray click
+              tp.lastTapTime = performance.now();
+              tp.lastTapX = tapX;
+              tp.lastTapY = tapY;
+              cancelPendingSingleTap();
+              const isDirectSnap = liveEnabled && liveMode === 'direct';
+              const directPos = isDirectSnap ? clientToNormalizedScreen(tapX, tapY) : null;
+              tp.singleTapTimer = setTimeout(() => {
+                tp.singleTapTimer = null;
+                if (isDirectSnap && directPos) {
+                  sendRemoteHttp({ cmd: 'moveAbs', x: directPos.x, y: directPos.y, display: liveDisplay });
+                  setTimeout(() => sendRemoteHttp({ cmd: 'click' }), 20);
+                } else {
+                  sendRemoteHttp({ cmd: 'click' });
+                }
+              }, 175);
+            }
+          } else if (tp.maxFingers === 2 && dt < 280 && tp.movedDist < 18 && tp.twoFingerIntent === 'undecided') {
+            triggerHaptic(16);
+            sendRemoteHttp({ cmd: 'rclick' });
+          } else if (tp.maxFingers === 2 && tp.twoFingerIntent === 'scroll' && Math.abs(tp.lastScrollDelta) > 8) {
+            scrollVel = tp.lastScrollDelta * 0.85;
+            startInertialScroll();
           }
         }
-      } else if (tp.maxFingers === 2 && dt < 280 && tp.movedDist < 16) {
-        sendRemoteHttp({ cmd: 'rclick' });
-      } else if (tp.maxFingers === 2 && !liveEnabled && Math.abs(tp.lastScrollDelta) > 10) {
-        scrollVel = tp.lastScrollDelta * 0.85;
-        startInertialScroll();
-      }
 
-      tp.fingers = 0;
-      tp.maxFingers = 0;
-      tp.lastScrollDelta = 0;
+        tp.fingers = 0;
+        tp.maxFingers = 0;
+        tp.potentialDragOrDbl = false;
+        tp.longPressTriggered = false;
+        tp.twoFingerIntent = 'undecided';
+        tp.lastScrollDelta = 0;
+      }
+    }
+
+    padEl.addEventListener('touchend', (e) => {
+      if (e.target.closest(INTERACTIVE_OVERLAY_SEL)) return;
+      e.preventDefault();
+      finishPadTouch(e, false);
     }, { passive: false });
+
+    padEl.addEventListener('touchcancel', (e) => {
+      finishPadTouch(e, true);
+    }, { passive: true });
 
     $('btnMouseLeft').addEventListener('click', () => sendRemoteHttp({ cmd: 'click' }));
     $('btnMouseRight').addEventListener('click', () => sendRemoteHttp({ cmd: 'rclick' }));
 
-    /* ---- V2.2 Big Trackpad Gesture Engine & Fast Keyboard Bar ---- */
+    /* ---- V2.3 Big Trackpad Gesture Engine (with Accel Curve + Double-Tap Drag) ---- */
     const bigPadEl = $('bigTrackpadSurface');
     const btp = {
       maxFingers: 0,
       startTime: 0,
+      lastTime: 0,
       lastX: 0,
       lastY: 0,
       movedDist: 0,
       lastTapTime: 0,
+      lastTapX: 0,
+      lastTapY: 0,
+      singleTapTimer: null,
+      potentialDragOrDbl: false,
+      isLeftDragging: false,
       lastScrollY: 0,
       lastScrollDelta: 0
     };
@@ -5069,11 +6532,26 @@
       if (touches.length > btp.maxFingers) btp.maxFingers = touches.length;
 
       if (touches.length === 1) {
-        btp.startTime = performance.now();
-        btp.lastX = touches[0].clientX;
-        btp.lastY = touches[0].clientY;
+        const now = performance.now();
+        const tx = touches[0].clientX;
+        const ty = touches[0].clientY;
+        btp.startTime = btp.lastTime = now;
+        btp.lastX = tx;
+        btp.lastY = ty;
         btp.movedDist = 0;
+        btp.potentialDragOrDbl = false;
+        if (now - btp.lastTapTime < 280 && Math.hypot(tx - btp.lastTapX, ty - btp.lastTapY) < 42) {
+          if (btp.singleTapTimer) { clearTimeout(btp.singleTapTimer); btp.singleTapTimer = null; }
+          btp.potentialDragOrDbl = true;
+          btp.lastTapTime = 0;
+        }
       } else if (touches.length === 2) {
+        if (btp.singleTapTimer) { clearTimeout(btp.singleTapTimer); btp.singleTapTimer = null; }
+        if (btp.isLeftDragging) {
+          btp.isLeftDragging = false;
+          sendRemoteHttp({ cmd: 'mouseUp', button: 'left' });
+        }
+        btp.potentialDragOrDbl = false;
         btp.lastScrollY = (touches[0].clientY + touches[1].clientY) / 2;
         btp.lastScrollDelta = 0;
       }
@@ -5084,6 +6562,9 @@
       const touches = e.touches;
 
       if (touches.length === 1 && btp.maxFingers === 1) {
+        const now = performance.now();
+        const dt = Math.max(4, now - btp.lastTime);
+        btp.lastTime = now;
         const cx = touches[0].clientX;
         const cy = touches[0].clientY;
         const dx = cx - btp.lastX;
@@ -5091,7 +6572,15 @@
         btp.lastX = cx;
         btp.lastY = cy;
         btp.movedDist += Math.hypot(dx, dy);
-        queueMouseMove(dx * padSens, dy * padSens);
+
+        if (btp.potentialDragOrDbl && !btp.isLeftDragging && btp.movedDist >= 6) {
+          btp.isLeftDragging = true;
+          triggerHaptic(18);
+          sendRemoteHttp({ cmd: 'mouseDown', button: 'left' });
+        }
+
+        const accel = applyAccelCurve(dx, dy, dt);
+        queueMouseMove(accel.dx, accel.dy);
       } else if (touches.length === 2) {
         const midY = (touches[0].clientY + touches[1].clientY) / 2;
         const scrollDy = midY - btp.lastScrollY;
@@ -5105,31 +6594,49 @@
       }
     }, { passive: false });
 
+    function finishBigPadTouch(e, isCancel = false) {
+      if (isCancel || e.touches.length === 0) {
+        if (btp.isLeftDragging) {
+          btp.isLeftDragging = false;
+          sendRemoteHttp({ cmd: 'mouseUp', button: 'left' });
+        } else if (!isCancel) {
+          const dt = performance.now() - btp.startTime;
+          if (btp.maxFingers === 1 && dt < 240 && btp.movedDist < 10) {
+            showBigTapRipple(btp.lastX, btp.lastY);
+            if (btp.potentialDragOrDbl) {
+              sendRemoteHttp({ cmd: 'dblclick' });
+            } else {
+              btp.lastTapTime = performance.now();
+              btp.lastTapX = btp.lastX;
+              btp.lastTapY = btp.lastY;
+              if (btp.singleTapTimer) clearTimeout(btp.singleTapTimer);
+              btp.singleTapTimer = setTimeout(() => {
+                btp.singleTapTimer = null;
+                sendRemoteHttp({ cmd: 'click' });
+              }, 175);
+            }
+          } else if (btp.maxFingers === 2 && dt < 280 && btp.movedDist < 16) {
+            triggerHaptic(16);
+            sendRemoteHttp({ cmd: 'rclick' });
+          } else if (btp.maxFingers === 2 && Math.abs(btp.lastScrollDelta) > 10) {
+            scrollVel = btp.lastScrollDelta * 0.85;
+            startInertialScroll();
+          }
+        }
+        btp.maxFingers = 0;
+        btp.potentialDragOrDbl = false;
+        btp.lastScrollDelta = 0;
+      }
+    }
+
     bigPadEl.addEventListener('touchend', (e) => {
       e.preventDefault();
-      if (e.touches.length > 0) return;
-
-      const dt = performance.now() - btp.startTime;
-      if (btp.maxFingers === 1 && dt < 240 && btp.movedDist < 10) {
-        showBigTapRipple(btp.lastX, btp.lastY);
-        const now = performance.now();
-        if (now - btp.lastTapTime < 290) {
-          sendRemoteHttp({ cmd: 'dblclick' });
-          btp.lastTapTime = 0;
-        } else {
-          sendRemoteHttp({ cmd: 'click' });
-          btp.lastTapTime = now;
-        }
-      } else if (btp.maxFingers === 2 && dt < 280 && btp.movedDist < 16) {
-        sendRemoteHttp({ cmd: 'rclick' });
-      } else if (btp.maxFingers === 2 && Math.abs(btp.lastScrollDelta) > 10) {
-        scrollVel = btp.lastScrollDelta * 0.85;
-        startInertialScroll();
-      }
-
-      btp.maxFingers = 0;
-      btp.lastScrollDelta = 0;
+      finishBigPadTouch(e, false);
     }, { passive: false });
+
+    bigPadEl.addEventListener('touchcancel', (e) => {
+      finishBigPadTouch(e, true);
+    }, { passive: true });
 
     $('btnBigMouseLeft').addEventListener('click', () => sendRemoteHttp({ cmd: 'click' }));
     $('btnBigMouseRight').addEventListener('click', () => sendRemoteHttp({ cmd: 'rclick' }));
@@ -5137,7 +6644,7 @@
     function sendBigTypeInput() {
       const txt = $('bigTypeInput').value;
       if (!txt) return showToast('请先输入文字');
-      sendRemoteHttp({ cmd: 'type', text: txt });
+      sendRemoteText(txt);
       $('bigTypeInput').value = '';
       showToast('已发送到电脑光标处');
     }
@@ -5168,7 +6675,7 @@
     function sendTypeInput() {
       const txt = $('remoteTypeInput').value;
       if (!txt) return showToast('请先输入要打字的文字');
-      sendRemoteHttp({ cmd: 'type', text: txt });
+      sendRemoteText(txt);
       $('remoteTypeInput').value = '';
       showToast('已发送到电脑');
     }
@@ -5181,9 +6688,22 @@
       }
     });
 
+    const QUICK_KEY_HOTKEY_MAP = {
+      enter: ['enter'],
+      backspace: ['backspace'],
+      escape: ['esc'],
+      ctrl_c: ['ctrl', 'c'],
+      ctrl_v: ['ctrl', 'v']
+    };
+
     document.querySelectorAll('.key-chip').forEach((btn) => {
       btn.addEventListener('click', () => {
-        sendRemoteHttp({ cmd: 'key', key: btn.dataset.key });
+        const k = btn.dataset.key;
+        if (QUICK_KEY_HOTKEY_MAP[k]) {
+          sendRemoteHotkey(QUICK_KEY_HOTKEY_MAP[k]);
+        } else if (k) {
+          sendRemoteHttp({ cmd: 'key', key: k });
+        }
       });
     });
 

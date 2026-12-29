@@ -20,19 +20,17 @@
 
 ---
 
-## v2.2.0 更新亮点
+## v2.3.0 更新亮点
 
-- **MacBook 风格大触控板与极速无线键盘（手机端遥控页）**：顶部新增正统 Apple 分段切换（**实时画面 | 大触控板**）。切至大触控板自动停流省电零延迟，支持 `慢 / 标准 / 快` 三档灵敏度、单指移动与轻点左键、双指轻点右键与惯性滚轮，以及底部极速中文/语音直达输入框与常用快捷键（`退格` / `回车` / `Win+D` / `播放/暂停` / `音量-` / `音量+`）。
-- **影院级 HTTP Range 视频直看播放器（手机端电脑文件页）**：目录工具栏新增「**仅看视频**」筛选胶囊并统计数量，内置 Apple 影院级流媒体播放器，局域网 0 占用手机存储直看电脑 `.mp4/.mkv/.webm/.mov`，支持 `0.75x~2.0x` 倍速、左右双击快退/快进 `10` 秒、一键横屏全屏与自动记忆续播进度。
-- **电脑网页端第 4 栏「应用管理」**：基于无线 ADB 提供完整的手机第三方软件管理——支持拖拽 `.apk` 安装包直接安装到手机、查看与搜索已装第三方应用、一键提取备份 `.apk` 到电脑，以及二次确认安全卸载（自动保护系统应用）。
-- **自绘 Apple iOS 浅色悬浮通知横幅（`PhoneStatusTray.exe`）**：彻底替代 Win11 易被勿扰模式吞掉的系统气泡，自绘不抢焦点的浅色圆角悬浮横幅，支持丝滑淡入淡出、悬停暂停消失、5 秒自动收起，并自带一键复制验证码蓝色胶囊按钮。
+- **硬件加速 H.264 + 可选 WASAPI 系统声 fMP4 超低延迟实时画面**：彻底告别传统逐帧截屏轮询，复用现有 `53318` 端口升级原生 `<video>` + MSE 硬件解码视频流（优先走 `ddagrab` + `h264_nvenc` GPU 超低延迟硬编，自动兜底 `gdigrab` + `libx264`；搭配零驱动 WASAPI Loopback 音频采集器 `AudioLoopbackHelper.exe` 可选合流电脑声音）。内置 250ms 自动追帧、4 秒防卡死看门狗与切后台自动停流省电；**未放入 `ffmpeg.exe` 时自动无感降级为高 DPI 真实光标极速抓屏**，开箱即用零报错。
+- **双模式满血手势引擎与全屏可收纳毛玻璃小胶囊（安卓端）**：支持在 **虚拟触控板**（默认：动态加速曲线、单指轻点/双击、**双击不抬手左键拖拽**、双指右键、双指惯性滚轮与捏合缩放）与 **指哪点哪**（`object-fit: contain` 横竖屏与任意缩放零偏移、长按 380ms 震动右键、左键拖拽）间一键切换并记住偏好；横屏全屏提供贴边可拖动收纳的 Apple 毛玻璃小胶囊（默认静音防社死、声音开关、超清 60fps / 均衡 30fps / 省流 20fps 三档画质、多显示器切换、不退全屏极速打字与常用快捷键条）。
+- **电脑网页端 `scrcpy` 满血无线投屏控制台**：顶部「投屏」按钮升级为毛玻璃控制台弹窗并持久化配置（`scrcpy-config.json`），支持 3 档画质（`流畅` / `1080p 高清` / `原画高帧`）与 4 项开关（手机声音同步、熄屏省电、窗口置顶、同步录屏 MP4 与温和停录落盘、一键定位录像文件）。
+- **PerMonitorV2 真实物理 DPI 与多屏支持（`PhoneStatusTray.exe`）**：彻底根治 Windows 150%/200% DPI 缩放导致的画面模糊与点击偏移，新增 `GET /displays` 物理多屏枚举、兜底抓屏绘制真实鼠标光标，以及 Win32 `mouseDown`/`mouseUp`/`hotkey` 组合键引擎。
 
-### 历史亮点（v2.1.0）
+### 历史亮点（v2.2.0 & v2.1.0）
 
-- **手机通知实时镜像与验证码一键复制**：通过安卓原生 `NotificationListenerService` 实时将微信、QQ、短信、办公等重要通知镜像到 Windows 桌面气泡，智能过滤常驻播放栏、下载进度条与广告推送；自动提取 4~8 位短信验证码，点击电脑弹窗即一键复制到剪贴板；支持托盘右键一键静音与分应用通知黑名单管理。
-- **远程全屏快捷触控条与电脑媒体/电源遥控**：横屏全屏远控界面新增顶部居中毛玻璃快捷条（`复制` / `粘贴` / `桌面` / `切窗` / 触控模式与三档画质切换：`高清` / `流畅` / `省流量`），内置展开式遥控面板（电脑音量加减/静音、上一曲/播放暂停/下一曲、一键锁屏/一键休眠），并支持 `open_remote` 直达 Intent 外部一键拉起远控画面。
-- **手机相册按月流式打包 ZIP**：电脑端手机相册按月份自动分组，每个月份旁新增「打包本月 ZIP」按钮，直接从手机流式无损打包整月照片视频下载，不占用手机额外存储空间。
-- **无线 ADB 隔空唤醒与横屏全屏（v2.0.1+）**：手机后台被划掉时电脑发文件/逛相册前自动通过无线 ADB 无感唤醒轻传服务。
+- **MacBook 风格大触控板与影院级 Range 视频播放器（v2.2.0）**：新增「实时画面 | 大触控板」分段切换、电脑文件页「仅看视频」与 HTTP `Range` 影院播放器（`0.75x~2.0x` 倍速、双击 `±10s`、断点续播）、电脑端第 4 栏「应用管理」（无线 ADB 装/备份/卸载 APK）以及自绘 Apple iOS 浅色悬浮通知横幅。
+- **手机通知实时镜像与按月相册流式 ZIP（v2.1.0）**：安卓通知实时镜像至桌面并支持 1 键复制短信验证码、分应用黑名单、相册按月流式打包 ZIP 与无线 ADB 自动唤醒。
 
 ## 核心特性（v2.0+）
 
@@ -70,7 +68,7 @@ flowchart LR
 
 ## 横向对比
 
-| 维度 | 轻传 (LiteDrop) v2.2 | 微信 / QQ 文件助手 | LocalSend | AirDrop (隔空投送) |
+| 维度 | 轻传 (LiteDrop) v2.3 | 微信 / QQ 文件助手 | LocalSend | AirDrop (隔空投送) |
 | :--- | :---: | :---: | :---: | :---: |
 | **Windows ⇄ 安卓原生体验** | 支持 | 支持 | 支持 | 不支持（仅苹果生态） |
 | **零云端纯局域网直传** | 是 | 否（走云端中转） | 是 | 是 |
@@ -92,9 +90,10 @@ flowchart LR
 
 前往 [GitHub Releases](https://github.com/bendanxiaogou520/lite-drop/releases/latest) 下载最新版本成品：
 
-1. **安卓手机**：安装 `LiteDrop-Android-v2.2.0.apk`，打开后按提示授予通知、通知使用权（可选，用于电脑端通知镜像）与「所有文件访问权限」（`MANAGE_EXTERNAL_STORAGE`），确保后台传输、相册直览与双向全盘管理顺畅运行。
+1. **安卓手机**：安装 `LiteDrop-Android-v2.3.0.apk`，打开后按提示授予通知、通知使用权（可选，用于电脑端通知镜像）与「所有文件访问权限」（`MANAGE_EXTERNAL_STORAGE`），确保后台传输、相册直览与双向全盘管理顺畅运行。
 2. **Windows 电脑**（需先安装 [Node.js 18+](https://nodejs.org/)）：
-   - 解压 `LiteDrop-Windows-v2.2.0.zip` 到任意目录。
+   - 解压 `LiteDrop-Windows-v2.3.0.zip` 到任意目录。
+   - *（可选解锁硬件视频流）*：本仓库不含大体积 `ffmpeg.exe`。如需体验 60fps H.264 + 电脑声音实时 fMP4 视频流，可将 Windows 版 `ffmpeg.exe`（如 [BtbN FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds/releases) 或 [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)）放入同级 `bin\ffmpeg.exe` 目录或加入系统 `PATH`；未安装时会自动降级为高 DPI 真实光标极速抓屏，不影响任何其他功能。
    - 双击 `PhoneStatusTray.exe` 即可无窗口后台拉起服务并显示桌面小胶囊；或运行 `launch.vbs` / `launch.ps1` 直接打开本地控制面板 `http://127.0.0.1:19876`。
 3. 手机和电脑连入同一 Wi-Fi、手机热点或 Tailscale 虚拟局域网，等待几秒胶囊变绿即可互传；也可以直接扫描电脑面板中的 **配对二维码** 秒连。
 
@@ -151,7 +150,7 @@ node server.mjs
 
 ## 自编译指南
 
-### 编译 Windows 桌面小胶囊（`PhoneStatusTray.exe`）
+### 编译 Windows 桌面小胶囊（`PhoneStatusTray.exe`）与系统音频采集器（`AudioLoopbackHelper.exe`）
 
 无需安装 Visual Studio，直接使用 Windows 系统自带 .NET Framework 4.x 编译器即可：
 
@@ -160,6 +159,10 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe `
   /nologo /warn:4 /warnaserror+ /target:winexe /optimize+ `
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll `
   /out:pc\PhoneStatusTray.exe pc\PhoneStatusTray.cs
+
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe `
+  /nologo /warn:4 /warnaserror+ /target:exe /optimize+ `
+  /out:pc\AudioLoopbackHelper.exe pc\AudioLoopbackHelper.cs
 ```
 
 ### 编译安卓 APK

@@ -1482,6 +1482,214 @@
       gap: 6px;
       flex-shrink: 0;
     }
+
+    /* Scrcpy Wireless Mirroring Console (Apple iOS HIG) */
+    .btn-scrcpy-live {
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    .btn-scrcpy-live:hover {
+      background: var(--green-soft);
+      filter: brightness(0.94);
+    }
+
+    .scrcpy-btn-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      display: none;
+      flex-shrink: 0;
+    }
+
+    .btn-scrcpy-live .scrcpy-btn-dot {
+      display: inline-block;
+    }
+
+    .scrcpy-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--bg);
+      color: var(--text-2);
+    }
+
+    .scrcpy-status-badge.running {
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    .scrcpy-status-badge.warn {
+      background: var(--orange-soft);
+      color: var(--orange);
+    }
+
+    .scrcpy-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-3);
+      flex-shrink: 0;
+    }
+
+    .scrcpy-status-badge.running .scrcpy-status-dot {
+      background: var(--green);
+    }
+
+    .scrcpy-status-badge.warn .scrcpy-status-dot {
+      background: var(--orange);
+    }
+
+    .scrcpy-group-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-2);
+      padding: 0 2px;
+      margin-bottom: 6px;
+    }
+
+    .scrcpy-spec-tag {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-3);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .scrcpy-preset-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 3px;
+      border-radius: 11px;
+      background: var(--seg-bg);
+    }
+
+    .scrcpy-preset-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-2);
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 8.5px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.16s ease, color 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .scrcpy-preset-btn:hover { color: var(--text); }
+
+    .scrcpy-preset-btn.active {
+      background: var(--seg-active);
+      color: var(--accent);
+    }
+
+    .scrcpy-settings-group {
+      background: var(--bg);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .scrcpy-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-bottom: 0.5px solid var(--sep);
+    }
+
+    .scrcpy-row:last-child { border-bottom: none; }
+
+    .scrcpy-row-left {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    .scrcpy-row-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--surface);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .scrcpy-row-icon.rec { color: var(--red); }
+
+    .scrcpy-row-text { min-width: 0; }
+
+    .scrcpy-row-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .scrcpy-row-sub {
+      font-size: 12px;
+      color: var(--text-3);
+      margin-top: 1px;
+    }
+
+    .scrcpy-record-box {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 13px;
+      border-radius: var(--radius-md);
+      background: var(--accent-soft);
+      font-size: 12.5px;
+      color: var(--text);
+    }
+
+    .scrcpy-record-box.show { display: flex; }
+
+    .scrcpy-record-path {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .scrcpy-record-label {
+      font-weight: 600;
+      color: var(--accent);
+      font-size: 12px;
+    }
+
+    .scrcpy-record-file {
+      font-size: 11.5px;
+      color: var(--text-2);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .scrcpy-foot-note {
+      font-size: 12px;
+      color: var(--text-3);
+      line-height: 1.45;
+      margin: 0;
+    }
   </style>
 </head>
 <body>
@@ -1522,6 +1730,10 @@
       <g id="ic-share"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></g>
       <g id="ic-alert"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></g>
       <g id="ic-pkg"><path d="M12 2L3 7l9 5 9-5-9-5Z"/><path d="M3 12l9 5 9-5"/><path d="M3 17l9 5 9-5"/></g>
+      <g id="ic-volume"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></g>
+      <g id="ic-pin"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6a1 1 0 0 1 1-1h1V3H7v2h1a1 1 0 0 1 1 1z"/></g>
+      <g id="ic-video"><rect x="2" y="6" width="14" height="12" rx="2.5"/><path d="M16 10l6-3v10l-6-3z"/></g>
+      <g id="ic-stop"><rect x="6" y="6" width="12" height="12" rx="2.5"/></g>
     </defs>
   </svg>
 
@@ -1568,9 +1780,10 @@
         <button id="btnPair" class="btn btn-icon" type="button" title="扫码配对与局域网测速">
           <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-qr"/></svg>
         </button>
-        <button id="btnScrcpy" class="btn" type="button" title="无线手机投屏 (scrcpy)">
+        <button id="btnScrcpy" class="btn" type="button" title="无线手机投屏控制台 (scrcpy 5.0.1)">
+          <span class="scrcpy-btn-dot"></span>
           <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-phone"/></svg>
-          <span>投屏</span>
+          <span id="btnScrcpyLabel">投屏</span>
         </button>
         <button id="btnTheme" class="btn btn-icon" type="button" title="切换深浅色">
           <svg class="svg-icon" viewBox="0 0 24 24"><use id="themeIconUse" href="#ic-sun"/></svg>
@@ -1586,7 +1799,7 @@
         如果校园网隔离了自动发现，可输入手机端「轻传」底部显示的局域网或 Tailscale IP 直连：
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <input id="manualIpInput" class="input-pill" style="width:210px" type="text" placeholder="手机 IP，如 192.168.1.101" />
+        <input id="manualIpInput" class="input-pill" style="width:210px" type="text" placeholder="手机 IP，如 10.196.177.83" />
         <button id="btnConnectIp" class="btn btn-primary" type="button">连接</button>
         <button id="btnScan" class="btn btn-soft" type="button">
           <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg>
@@ -1827,7 +2040,7 @@
 
     <div class="foot-note">
       <span id="pcInfoText">本机局域网 IP：检测中...</span>
-      <span>轻传 2.2 · 纯局域网无损直传，无需上传云端</span>
+      <span>轻传 2.3 · 纯局域网无损直传，无需上传云端</span>
     </div>
   </main>
 
@@ -1921,7 +2134,7 @@
           <div style="font-size:12.5px;font-weight:600;color:var(--text-2);margin-bottom:6px">可选：勾选共享给访客下载的电脑文件</div>
           <div id="guestShareList" class="share-pick-list"></div>
           <div style="display:flex;gap:8px;margin-top:8px">
-            <input id="guestCustomPath" class="input-pill" style="flex:1" type="text" placeholder="或输入本地文件路径，如 D:\Docs\demo.pdf" />
+            <input id="guestCustomPath" class="input-pill" style="flex:1" type="text" placeholder="或输入本地文件路径，如 D:\Share\demo.pdf" />
             <button id="btnAddGuestPath" class="btn btn-soft" type="button">添加</button>
           </div>
         </div>
@@ -2043,6 +2256,127 @@
         <button id="btnOcrCopy" class="btn btn-primary" type="button" style="display:none">
           <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-copy"/></svg>
           <span>一键复制文字</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Scrcpy Wireless Screen Mirror Console -->
+  <div id="scrcpyModal" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0">
+          <h3 class="modal-title">无线投屏控制台</h3>
+          <span id="scrcpyStatusBadge" class="scrcpy-status-badge">
+            <span class="scrcpy-status-dot"></span>
+            <span id="scrcpyStatusText">未开启</span>
+          </span>
+        </div>
+        <button class="btn btn-icon" data-close-modal="scrcpyModal" type="button">
+          <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-x"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div>
+          <div class="scrcpy-group-label">
+            <span>画质与帧率档位</span>
+            <span id="scrcpyPresetSpec" class="scrcpy-spec-tag">1600p · 60fps · 8M</span>
+          </div>
+          <div class="scrcpy-preset-bar" role="radiogroup" aria-label="投屏画质档位">
+            <button class="scrcpy-preset-btn" type="button" data-scrcpy-preset="smooth">流畅</button>
+            <button class="scrcpy-preset-btn active" type="button" data-scrcpy-preset="hd">1080p 高清</button>
+            <button class="scrcpy-preset-btn" type="button" data-scrcpy-preset="ultra">原画高帧</button>
+          </div>
+        </div>
+
+        <div class="scrcpy-settings-group">
+          <div class="scrcpy-row">
+            <div class="scrcpy-row-left">
+              <div class="scrcpy-row-icon">
+                <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-volume"/></svg>
+              </div>
+              <div class="scrcpy-row-text">
+                <div class="scrcpy-row-title">手机声音同步</div>
+                <div class="scrcpy-row-sub">通过电脑扬声器实时同步播放手机声音</div>
+              </div>
+            </div>
+            <label class="ios-switch">
+              <input id="scrcpyAudio" type="checkbox" checked />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+
+          <div class="scrcpy-row">
+            <div class="scrcpy-row-left">
+              <div class="scrcpy-row-icon">
+                <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-moon"/></svg>
+              </div>
+              <div class="scrcpy-row-text">
+                <div class="scrcpy-row-title">熄屏省电</div>
+                <div class="scrcpy-row-sub">投屏时自动熄灭手机屏幕并保持唤醒</div>
+              </div>
+            </div>
+            <label class="ios-switch">
+              <input id="scrcpyTurnScreenOff" type="checkbox" />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+
+          <div class="scrcpy-row">
+            <div class="scrcpy-row-left">
+              <div class="scrcpy-row-icon">
+                <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-pin"/></svg>
+              </div>
+              <div class="scrcpy-row-text">
+                <div class="scrcpy-row-title">窗口置顶</div>
+                <div class="scrcpy-row-sub">投屏窗口始终悬浮在其他软件最前方</div>
+              </div>
+            </div>
+            <label class="ios-switch">
+              <input id="scrcpyAlwaysOnTop" type="checkbox" />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+
+          <div class="scrcpy-row">
+            <div class="scrcpy-row-left">
+              <div class="scrcpy-row-icon rec">
+                <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-video"/></svg>
+              </div>
+              <div class="scrcpy-row-text">
+                <div class="scrcpy-row-title">同步录屏</div>
+                <div class="scrcpy-row-sub">投屏期间录制高清 MP4 保存到电脑</div>
+              </div>
+            </div>
+            <label class="ios-switch">
+              <input id="scrcpyRecord" type="checkbox" />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+        </div>
+
+        <div id="scrcpyRecordBox" class="scrcpy-record-box">
+          <div class="scrcpy-record-path">
+            <span id="scrcpyRecordLabel" class="scrcpy-record-label">录屏保存位置</span>
+            <span id="scrcpyRecordFile" class="scrcpy-record-file"></span>
+          </div>
+          <button id="btnScrcpyOpenRecord" class="btn-mini soft" type="button">
+            <svg class="svg-icon" viewBox="0 0 24 24"><use href="#ic-folder"/></svg>
+            <span>打开位置</span>
+          </button>
+        </div>
+
+        <p class="scrcpy-foot-note">偏好设置会自动保存，下次点击可直接一键按偏好开启。停止投屏会自动完成录屏封装确保 MP4 可播放。</p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" data-close-modal="scrcpyModal" type="button">关闭</button>
+        <button id="btnScrcpyStop" class="btn btn-danger-solid" type="button" style="display:none">
+          <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-stop"/></svg>
+          <span>停止投屏</span>
+        </button>
+        <button id="btnScrcpyStart" class="btn btn-primary" type="button">
+          <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-play"/></svg>
+          <span>一键开启投屏</span>
         </button>
       </div>
     </div>
@@ -2594,6 +2928,11 @@
       $('btnGuest').classList.toggle('active-dot', Boolean(st.guest?.enabled));
       if ($('guestModal').classList.contains('open')) {
         syncGuestModalFromState(st.guest);
+      }
+
+      // Scrcpy live indicator & modal sync
+      if (st.scrcpy) {
+        syncScrcpyUi(st.scrcpy, false);
       }
 
       renderHistory(st.history || []);
@@ -4327,11 +4666,229 @@
       }
     });
 
+    /* ================================================================
+     * 14.5. Scrcpy 5.0.1 Wireless Screen Mirror Console
+     * ================================================================ */
+    const SCRCPY_PRESET_SPECS = {
+      smooth: '1024p · 60fps · 4M（省流稳定）',
+      hd: '1600p · 60fps · 8M（均衡推荐）',
+      ultra: '原画分辨率 · 120fps · 16M（满血高帧）',
+    };
+
+    let scrcpyUiState = {
+      running: false,
+      pid: null,
+      scrcpyAvailable: true,
+      recordPath: '',
+      recordDir: '',
+      options: {
+        audio: true,
+        turnScreenOff: false,
+        alwaysOnTop: false,
+        preset: 'hd',
+        record: false,
+      },
+    };
+    let scrcpyControlsHydrated = false;
+    let scrcpyPollTimer = null;
+
+    function getSelectedScrcpyPreset() {
+      const active = document.querySelector('.scrcpy-preset-btn.active');
+      return active ? (active.dataset.scrcpyPreset || 'hd') : 'hd';
+    }
+
+    function setSelectedScrcpyPreset(preset) {
+      const clean = ['smooth', 'hd', 'ultra'].includes(preset) ? preset : 'hd';
+      document.querySelectorAll('.scrcpy-preset-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.scrcpyPreset === clean);
+      });
+      $('scrcpyPresetSpec').textContent = SCRCPY_PRESET_SPECS[clean] || SCRCPY_PRESET_SPECS.hd;
+    }
+
+    function readScrcpyFormOptions() {
+      return {
+        audio: $('scrcpyAudio').checked,
+        turnScreenOff: $('scrcpyTurnScreenOff').checked,
+        alwaysOnTop: $('scrcpyAlwaysOnTop').checked,
+        preset: getSelectedScrcpyPreset(),
+        record: $('scrcpyRecord').checked,
+      };
+    }
+
+    function updateScrcpyRecordBanner() {
+      const box = $('scrcpyRecordBox');
+      const labelEl = $('scrcpyRecordLabel');
+      const fileEl = $('scrcpyRecordFile');
+      const recOn = $('scrcpyRecord').checked;
+      const recPath = scrcpyUiState.recordPath || '';
+      const recDir = scrcpyUiState.recordDir || '';
+
+      if (scrcpyUiState.running && recPath) {
+        box.classList.add('show');
+        labelEl.textContent = '正在同步录屏，保存至';
+        fileEl.textContent = recPath;
+        fileEl.title = recPath;
+      } else if (recPath) {
+        box.classList.add('show');
+        labelEl.textContent = '最近录屏文件';
+        fileEl.textContent = recPath;
+        fileEl.title = recPath;
+      } else if (recOn) {
+        box.classList.add('show');
+        labelEl.textContent = '录屏将自动保存至';
+        fileEl.textContent = recDir || 'Videos\\LiteDrop-Recordings';
+        fileEl.title = fileEl.textContent;
+      } else {
+        box.classList.remove('show');
+      }
+    }
+
+    function syncScrcpyUi(status, hydrateForm = false) {
+      if (!status || typeof status !== 'object') return;
+      scrcpyUiState = {
+        ...scrcpyUiState,
+        running: Boolean(status.running),
+        pid: status.pid || null,
+        scrcpyAvailable: status.scrcpyAvailable !== false,
+        recordPath: typeof status.recordPath === 'string' ? status.recordPath : scrcpyUiState.recordPath,
+        recordDir: typeof status.recordDir === 'string' ? status.recordDir : scrcpyUiState.recordDir,
+        options: status.options ? { ...scrcpyUiState.options, ...status.options } : scrcpyUiState.options,
+      };
+
+      // Topbar button live running badge
+      const topBtn = $('btnScrcpy');
+      topBtn.classList.toggle('btn-scrcpy-live', scrcpyUiState.running);
+      $('btnScrcpyLabel').textContent = scrcpyUiState.running ? '投屏中' : '投屏';
+
+      // Modal status badge
+      const badge = $('scrcpyStatusBadge');
+      const statusText = $('scrcpyStatusText');
+      badge.classList.remove('running', 'warn');
+      if (!scrcpyUiState.scrcpyAvailable) {
+        badge.classList.add('warn');
+        statusText.textContent = '未检测到 scrcpy';
+      } else if (scrcpyUiState.running) {
+        badge.classList.add('running');
+        statusText.textContent = scrcpyUiState.pid ? `运行中 · PID ${scrcpyUiState.pid}` : '投屏运行中';
+      } else {
+        statusText.textContent = '未开启';
+      }
+
+      if (hydrateForm || !scrcpyControlsHydrated) {
+        const opts = scrcpyUiState.options;
+        $('scrcpyAudio').checked = Boolean(opts.audio);
+        $('scrcpyTurnScreenOff').checked = Boolean(opts.turnScreenOff);
+        $('scrcpyAlwaysOnTop').checked = Boolean(opts.alwaysOnTop);
+        $('scrcpyRecord').checked = Boolean(opts.record);
+        setSelectedScrcpyPreset(opts.preset || 'hd');
+        scrcpyControlsHydrated = true;
+      }
+
+      $('btnScrcpyStart').style.display = scrcpyUiState.running ? 'none' : 'inline-flex';
+      $('btnScrcpyStop').style.display = scrcpyUiState.running ? 'inline-flex' : 'none';
+      $('btnScrcpyStart').disabled = !scrcpyUiState.scrcpyAvailable;
+      updateScrcpyRecordBanner();
+    }
+
+    async function refreshScrcpyStatus(hydrateForm = false) {
+      try {
+        const res = await apiJson('/api/scrcpy/status');
+        if (res && res.ok) {
+          syncScrcpyUi(res, hydrateForm);
+        }
+      } catch {}
+    }
+
+    function persistScrcpyConfig() {
+      const opts = readScrcpyFormOptions();
+      scrcpyUiState.options = opts;
+      updateScrcpyRecordBanner();
+      apiJson('/api/scrcpy/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(opts),
+      }).catch(() => {});
+    }
+
+    function startScrcpyStatusPolling() {
+      if (scrcpyPollTimer) return;
+      scrcpyPollTimer = setInterval(() => {
+        if (!$('scrcpyModal').classList.contains('open')) {
+          clearInterval(scrcpyPollTimer);
+          scrcpyPollTimer = null;
+          return;
+        }
+        refreshScrcpyStatus(false);
+      }, 2500);
+    }
+
     $('btnScrcpy').addEventListener('click', async () => {
-      const res = await apiJson('/api/scrcpy', { method: 'POST' });
-      showToast(res.ok ? (res.message || '正在启动投屏...') : (res.error || '投屏启动失败'));
+      openModal('scrcpyModal');
+      await refreshScrcpyStatus(true);
+      startScrcpyStatusPolling();
     });
 
+    document.querySelectorAll('.scrcpy-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setSelectedScrcpyPreset(btn.dataset.scrcpyPreset);
+        persistScrcpyConfig();
+      });
+    });
+
+    ['scrcpyAudio', 'scrcpyTurnScreenOff', 'scrcpyAlwaysOnTop', 'scrcpyRecord'].forEach((id) => {
+      $(id).addEventListener('change', persistScrcpyConfig);
+    });
+
+    $('btnScrcpyStart').addEventListener('click', async () => {
+      const btn = $('btnScrcpyStart');
+      const opts = readScrcpyFormOptions();
+      btn.disabled = true;
+      try {
+        const res = await apiJson('/api/scrcpy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(opts),
+        });
+        if (res.ok) {
+          syncScrcpyUi(res, false);
+          showToast(res.message || '正在启动无线投屏...');
+        } else {
+          showToast(res.error || '投屏启动失败');
+        }
+      } catch (err) {
+        showToast('投屏请求失败：' + err.message);
+      } finally {
+        btn.disabled = !scrcpyUiState.scrcpyAvailable;
+      }
+    });
+
+    $('btnScrcpyStop').addEventListener('click', async () => {
+      const btn = $('btnScrcpyStop');
+      btn.disabled = true;
+      try {
+        const res = await apiJson('/api/scrcpy/stop', { method: 'POST' });
+        syncScrcpyUi(res, false);
+        showToast(res.ok ? (res.message || '已停止投屏') : (res.error || '停止失败'));
+      } catch (err) {
+        showToast('停止投屏出错：' + err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $('btnScrcpyOpenRecord').addEventListener('click', async () => {
+      const payload = scrcpyUiState.recordPath
+        ? { path: scrcpyUiState.recordPath }
+        : { target: 'recordings' };
+      const res = await apiJson('/api/open-folder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) showToast(res.error || '打开文件夹失败');
+    });
+
+    // Initial state + SSE live updates
     /* ================================================================
      * 15. Phone App Manager (Tab 4: APK Install / Backup / Uninstall)
      * ================================================================ */

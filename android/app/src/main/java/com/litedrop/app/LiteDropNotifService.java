@@ -17,6 +17,8 @@ import android.util.Log;
 
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -98,10 +100,70 @@ public class LiteDropNotifService extends NotificationListenerService {
             "(限时特惠|满减|领券|立减|秒杀|特价|折起|优惠券|免费领|签到领|新人专享|猜你喜欢|为你推荐|火爆开抢|大促)"
     );
 
+    private static volatile boolean listenerConnected = false;
+    private static volatile long lastConnectedAt = 0L;
+    private static volatile long lastRebindAttemptAt = 0L;
+    private static volatile LiteDropNotifService activeInstance = null;
+
     private final ExecutorService pushExecutor = Executors.newSingleThreadExecutor();
     private final Object dedupLock = new Object();
     private String lastDedupKey = "";
     private long lastDedupTs = 0L;
+
+    public static boolean isListenerConnected() {
+        return listenerConnected && activeInstance != null;
+    }
+
+    public static long getLastConnectedAt() {
+        return lastConnectedAt;
+    }
+
+    public static boolean ensureListenerBound(Context ctx, boolean forceToggleFallback) {
+        if (ctx == null) return false;
+        Context appCtx = ctx.getApplicationContext();
+        if (!isNotificationAccessEnabled(appCtx)) return false;
+        if (isListenerConnected()) return true;
+
+        long now = System.currentTimeMillis();
+        long minInterval = forceToggleFallback ? 2500L : 15000L;
+        if ((now - lastRebindAttemptAt) < minInterval) {
+            return false;
+        }
+        lastRebindAttemptAt = now;
+
+        ComponentName cn = new ComponentName(appCtx, LiteDropNotifService.class);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                NotificationListenerService.requestRebind(cn);
+                Log.i(TAG, "requestRebind sent for LiteDropNotifService");
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "requestRebind failed: " + e.getMessage());
+        }
+
+        if (forceToggleFallback) {
+            try {
+                PackageManager pm = appCtx.getPackageManager();
+                pm.setComponentEnabledSetting(
+                        cn,
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP
+                );
+                pm.setComponentEnabledSetting(
+                        cn,
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        PackageManager.DONT_KILL_APP
+                );
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    NotificationListenerService.requestRebind(cn);
+                }
+                Log.i(TAG, "component toggle + requestRebind fallback executed");
+            } catch (Exception e) {
+                Log.w(TAG, "component toggle fallback failed: " + e.getMessage());
+            }
+        }
+        return true;
+    }
 
     public static boolean isNotificationAccessEnabled(Context ctx) {
         if (ctx == null) return false;
@@ -138,8 +200,38 @@ public class LiteDropNotifService extends NotificationListenerService {
     }
 
     @Override
+    public void onListenerConnected() {
+        super.onListenerConnected();
+        activeInstance = this;
+        listenerConnected = true;
+        lastConnectedAt = System.currentTimeMillis();
+        Log.i(TAG, "LiteDropNotifService connected to system NotificationManager");
+        LiteDropService.notifyStateChangedFromNotifService();
+    }
+
+    @Override
+    public void onListenerDisconnected() {
+        super.onListenerDisconnected();
+        listenerConnected = false;
+        if (activeInstance == this) {
+            activeInstance = null;
+        }
+        Log.w(TAG, "LiteDropNotifService disconnected from system NotificationManager");
+        LiteDropService.notifyStateChangedFromNotifService();
+        if (isNotificationAccessEnabled(this) && isMirrorEnabled(this)) {
+            ensureListenerBound(this, false);
+        }
+    }
+
+    @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         if (sbn == null) return;
+        activeInstance = this;
+        if (!listenerConnected) {
+            listenerConnected = true;
+            lastConnectedAt = System.currentTimeMillis();
+            LiteDropService.notifyStateChangedFromNotifService();
+        }
         if (!isMirrorEnabled(this)) return;
 
         String pkg = sbn.getPackageName();
@@ -154,7 +246,6 @@ public class LiteDropNotifService extends NotificationListenerService {
         if ((flags & Notification.FLAG_ONGOING_EVENT) != 0) return;
         if ((flags & Notification.FLAG_FOREGROUND_SERVICE) != 0) return;
         if ((flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
-        if ((flags & Notification.FLAG_LOCAL_ONLY) != 0 && !PRIORITY_SOCIAL_SMS_PACKAGES.contains(pkg)) return;
 
         // Skip media playback & progress bar notifications
         String category = n.category;
@@ -180,41 +271,7 @@ public class LiteDropNotifService extends NotificationListenerService {
         if (title.isEmpty() && text.isEmpty()) return;
 
         String code = extractVerificationCode(title, text);
-        boolean isPriorityApp = PRIORITY_SOCIAL_SMS_PACKAGES.contains(pkg)
-                || Notification.CATEGORY_MESSAGE.equals(category)
-                || Notification.CATEGORY_CALL.equals(category)
-                || Notification.CATEGORY_EMAIL.equals(category)
-                || Notification.CATEGORY_ALARM.equals(category);
-
-        // Check importance / priority (unless verification code detected)
-        if (code.isEmpty()) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                try {
-                    RankingMap map = getCurrentRanking();
-                    if (map != null) {
-                        Ranking ranking = new Ranking();
-                        if (map.getRanking(sbn.getKey(), ranking)) {
-                            if (ranking.getImportance() < NotificationManager.IMPORTANCE_DEFAULT && !isPriorityApp) {
-                                return;
-                            }
-                        }
-                    }
-                } catch (Exception ignored) {}
-            } else {
-                //noinspection deprecation
-                if (n.priority < Notification.PRIORITY_DEFAULT && !isPriorityApp) {
-                    return;
-                }
-            }
-
-            // Smart ad / promo filter for non-messaging apps
-            if (!isPriorityApp) {
-                String combined = title + " " + text;
-                if (AD_KEYWORD_PATTERN.matcher(combined).find()) {
-                    return;
-                }
-            }
-        }
+        // 放宽推送：保留音乐/下载/常驻过滤，其余所有 App 的普通通知全部推送给电脑，由托盘右键黑名单按需屏蔽
 
         // Deduplicate rapid identical notifications within 3 seconds
         long now = System.currentTimeMillis();
@@ -261,30 +318,85 @@ public class LiteDropNotifService extends NotificationListenerService {
         return pkg;
     }
 
-    private String resolvePcBaseUrl() {
+    private static String resolvePcBaseUrlStatic(Context ctx) {
         LiteDropService svc = LiteDropService.getInstance();
         if (svc != null) {
             String base = svc.getPcBaseUrl();
             if (!TextUtils.isEmpty(base)) return base;
         }
-        try {
-            SharedPreferences sp = getSharedPreferences("litedrop_prefs", Context.MODE_PRIVATE);
-            String manual = sp.getString("manual_pc_ip", "");
-            if (!TextUtils.isEmpty(manual)) {
-                return "http://" + manual.trim() + ":" + LiteDropServer.DROP_PORT;
-            }
-            String last = sp.getString("last_pc_ip", "");
-            if (!TextUtils.isEmpty(last)) {
-                return "http://" + last.trim() + ":" + LiteDropServer.DROP_PORT;
-            }
-        } catch (Exception ignored) {}
+        if (ctx != null) {
+            try {
+                SharedPreferences sp = ctx.getSharedPreferences("litedrop_prefs", Context.MODE_PRIVATE);
+                String manual = sp.getString("manual_pc_ip", "");
+                if (!TextUtils.isEmpty(manual)) {
+                    return "http://" + manual.trim() + ":" + LiteDropServer.DROP_PORT;
+                }
+                String last = sp.getString("last_pc_ip", "");
+                if (!TextUtils.isEmpty(last)) {
+                    return "http://" + last.trim() + ":" + LiteDropServer.DROP_PORT;
+                }
+            } catch (Exception ignored) {}
+        }
         return "";
     }
 
-    private void postToPc(String pkg, String appName, String title, String text, String code, long ts) {
-        String base = resolvePcBaseUrl();
-        if (TextUtils.isEmpty(base)) return;
+    private String resolvePcBaseUrl() {
+        return resolvePcBaseUrlStatic(this);
+    }
 
+    public static JSONObject sendTestNotification(Context ctx) {
+        JSONObject result = new JSONObject();
+        try {
+            boolean granted = isNotificationAccessEnabled(ctx);
+            boolean enabled = isMirrorEnabled(ctx);
+            boolean connected = isListenerConnected();
+            result.put("notifAccessGranted", granted);
+            result.put("notifMirrorEnabled", enabled);
+            result.put("notifListenerConnected", connected);
+
+            String base = resolvePcBaseUrlStatic(ctx);
+            result.put("pcBaseUrl", base);
+            if (TextUtils.isEmpty(base)) {
+                result.put("ok", false);
+                result.put("error", "未发现电脑端地址，请确认手机与电脑在同一网络");
+                return result;
+            }
+
+            JSONObject pushRes = postPayloadToPc(
+                    base,
+                    "com.litedrop.test",
+                    "轻传测试",
+                    "手机通知镜像正常",
+                    "电脑已成功收到来自手机的测试通知，测试验证码 520131",
+                    "520131",
+                    System.currentTimeMillis()
+            );
+            boolean ok = pushRes.optBoolean("ok", false);
+            boolean forwarded = pushRes.optBoolean("forwarded", false);
+            boolean suppressed = pushRes.optBoolean("suppressed", false);
+            result.put("ok", ok && forwarded);
+            result.put("forwarded", forwarded);
+            result.put("suppressed", suppressed);
+            if (pushRes.has("reason")) result.put("reason", pushRes.optString("reason", ""));
+            if (pushRes.has("error")) result.put("error", pushRes.optString("error", ""));
+            if (!result.has("error") && !forwarded) {
+                if (suppressed) {
+                    result.put("error", "电脑端已静音或屏蔽测试通知");
+                } else {
+                    result.put("error", "电脑托盘未弹出通知");
+                }
+            }
+        } catch (Exception e) {
+            try {
+                result.put("ok", false);
+                result.put("error", e.getMessage() != null ? e.getMessage() : "测试发送失败");
+            } catch (Exception ignored) {}
+        }
+        return result;
+    }
+
+    private static JSONObject postPayloadToPc(String base, String pkg, String appName, String title, String text, String code, long ts) {
+        JSONObject out = new JSONObject();
         HttpURLConnection conn = null;
         try {
             JSONObject body = new JSONObject();
@@ -310,19 +422,52 @@ public class LiteDropNotifService extends NotificationListenerService {
                 os.write(bytes);
             }
             int status = conn.getResponseCode();
+            InputStream is = status >= 200 && status < 400 ? conn.getInputStream() : conn.getErrorStream();
+            String respText = "";
+            if (is != null) {
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                byte[] buf = new byte[1024];
+                int n;
+                while ((n = is.read(buf)) != -1) {
+                    baos.write(buf, 0, n);
+                }
+                respText = baos.toString("UTF-8");
+            }
+            if (status == 200 && !TextUtils.isEmpty(respText)) {
+                return new JSONObject(respText);
+            }
+            out.put("ok", false);
+            out.put("status", status);
+            out.put("error", "HTTP " + status);
             if (status != 200) {
                 Log.w(TAG, String.format(Locale.ROOT, "notify push status=%d pkg=%s", status, pkg));
             }
         } catch (Exception e) {
             Log.d(TAG, "notify push skipped: " + e.getMessage());
+            try {
+                out.put("ok", false);
+                out.put("error", e.getMessage() != null ? e.getMessage() : "network_error");
+            } catch (Exception ignored) {}
         } finally {
             if (conn != null) conn.disconnect();
         }
+        return out;
+    }
+
+    private void postToPc(String pkg, String appName, String title, String text, String code, long ts) {
+        String base = resolvePcBaseUrl();
+        if (TextUtils.isEmpty(base)) return;
+        postPayloadToPc(base, pkg, appName, title, text, code, ts);
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
+        listenerConnected = false;
+        if (activeInstance == this) {
+            activeInstance = null;
+        }
+        LiteDropService.notifyStateChangedFromNotifService();
         pushExecutor.shutdownNow();
     }
 }
