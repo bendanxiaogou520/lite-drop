@@ -6233,6 +6233,8 @@
       longPressTimer: null,
       longPressTriggered: false,
       twoFingerIntent: 'undecided', // 'undecided' | 'scroll' | 'pinch'
+      initP0: null,
+      initP1: null,
       initPinchDist: 0,
       pinchDist: 0,
       pinchZoom: 1,
@@ -6336,6 +6338,8 @@
         releaseActiveDrag();
         tp.potentialDragOrDbl = false;
         tp.twoFingerIntent = 'undecided';
+        tp.initP0 = { id: touches[0].identifier, x: touches[0].clientX, y: touches[0].clientY };
+        tp.initP1 = { id: touches[1].identifier, x: touches[1].clientX, y: touches[1].clientY };
         tp.initPinchDist = tp.pinchDist = getTouchDist(touches[0], touches[1]);
         tp.pinchZoom = viewZoom;
         tp.initMidX = tp.midX = (touches[0].clientX + touches[1].clientX) / 2;
@@ -6402,22 +6406,61 @@
         const totalMidDy = Math.abs(midY - tp.initMidY);
         tp.movedDist += Math.hypot(dMidX, dMidY) + Math.abs(dist - tp.pinchDist) * 0.25;
 
-        // Lock 2-finger intent so vertical scroll and pinch-zoom/pan never fight each other
+        // Lock 2-finger intent using per-finger displacement vectors (strongly prefer scroll when unzoomed)
         if (tp.twoFingerIntent === 'undecided') {
           if (!liveEnabled) {
             if (totalMidDy > 8) tp.twoFingerIntent = 'scroll';
           } else {
+            let cur0 = touches[0];
+            let cur1 = touches[1];
+            if (tp.initP0 && tp.initP1) {
+              for (let i = 0; i < touches.length; i++) {
+                if (touches[i].identifier === tp.initP0.id) cur0 = touches[i];
+                else if (touches[i].identifier === tp.initP1.id) cur1 = touches[i];
+              }
+            }
+            const vx0 = tp.initP0 ? (cur0.clientX - tp.initP0.x) : 0;
+            const vy0 = tp.initP0 ? (cur0.clientY - tp.initP0.y) : 0;
+            const vx1 = tp.initP1 ? (cur1.clientX - tp.initP1.x) : 0;
+            const vy1 = tp.initP1 ? (cur1.clientY - tp.initP1.y) : 0;
+            const dotProd = vx0 * vx1 + vy0 * vy1;
+            const sameDirY = (vy0 * vy1) > 0;
             const pinchRatio = tp.initPinchDist > 12 ? (dist / tp.initPinchDist) : 1;
-            const isPinching = totalDistDelta >= 18 || pinchRatio > 1.12 || pinchRatio < 0.88;
-            const isZoomPan = viewZoom > 1.05 && totalMidDx > 12 && totalMidDx > totalMidDy * 0.9;
-            const isVerticalScroll = totalMidDy > 14 && totalMidDy > totalMidDx * 1.45 && totalDistDelta < 16;
-            if (isPinching || isZoomPan) {
-              tp.twoFingerIntent = 'pinch';
-              tp.pinchDist = dist;
-              tp.pinchZoom = viewZoom;
-            } else if (isVerticalScroll) {
-              tp.twoFingerIntent = 'scroll';
-              tp.lastScrollY = midY;
+
+            if (viewZoom <= 1.05) {
+              const isScrollIntent = totalMidDy >= 10
+                && totalMidDy >= totalMidDx * 1.1
+                && (sameDirY || totalDistDelta < Math.max(36, totalMidDy * 1.35));
+              const isOppositePinch = totalDistDelta >= 32
+                && dotProd < 0
+                && totalDistDelta > totalMidDy * 1.2;
+              const isOneFingerSpread = totalDistDelta >= 44
+                && (pinchRatio > 1.26 || pinchRatio < 0.74)
+                && totalDistDelta > totalMidDy * 1.6;
+
+              if (isScrollIntent) {
+                tp.twoFingerIntent = 'scroll';
+                tp.lastScrollY = midY;
+              } else if (isOppositePinch || isOneFingerSpread) {
+                tp.twoFingerIntent = 'pinch';
+                tp.pinchDist = dist;
+                tp.pinchZoom = viewZoom;
+              }
+            } else {
+              const isZoomScroll = totalMidDy >= 14
+                && totalMidDy >= totalMidDx * 1.35
+                && sameDirY
+                && totalDistDelta < 24;
+              const isZoomPanOrPinch = totalMidDx >= 14 || totalDistDelta >= 26;
+
+              if (isZoomScroll) {
+                tp.twoFingerIntent = 'scroll';
+                tp.lastScrollY = midY;
+              } else if (isZoomPanOrPinch) {
+                tp.twoFingerIntent = 'pinch';
+                tp.pinchDist = dist;
+                tp.pinchZoom = viewZoom;
+              }
             }
           }
         }
@@ -6514,6 +6557,8 @@
         tp.potentialDragOrDbl = false;
         tp.longPressTriggered = false;
         tp.twoFingerIntent = 'undecided';
+        tp.initP0 = null;
+        tp.initP1 = null;
         tp.lastScrollDelta = 0;
       }
     }
