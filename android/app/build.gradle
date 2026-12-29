@@ -16,7 +16,7 @@ android {
         applicationId "com.litedrop.app"
         minSdk 26
         targetSdk 34
-        versionCode 231
+        versionCode 232
         versionName "2.3.0"
         resourceConfigurations += ['zh', 'zh-rCN', 'en']
     }

@@ -2310,7 +2310,8 @@ function buildFfmpegStreamArgs({ mode, preset, displayIndex, displayGeom, withAu
       '-bufsize', preset.bufsize,
       '-g', String(gop),
       '-bf', '0',
-      '-profile:v', 'baseline',
+      '-profile:v', 'main',
+      '-level:v', '5.0',
     );
   } else {
     // Fallback: gdigrab + libx264
@@ -2349,7 +2350,8 @@ function buildFfmpegStreamArgs({ mode, preset, displayIndex, displayGeom, withAu
       '-bufsize', preset.bufsize,
       '-g', String(gop),
       '-bf', '0',
-      '-profile:v', 'baseline',
+      '-profile:v', 'main',
+      '-level:v', '5.0',
     );
   }
 
@@ -2512,9 +2514,10 @@ async function handleRemoteStream(req, res, reqUrl, withCors) {
   }
 
   const encoderName = pipeline.mode === 'nvenc_dda' ? 'h264_nvenc' : 'libx264';
+  const videoCodec = pipeline.mode === 'nvenc_dda' ? 'avc1.4D4032' : 'avc1.42C032';
   const codecHeader = withAudio
-    ? 'video/mp4; codecs="avc1.42C028, mp4a.40.2"'
-    : 'video/mp4; codecs="avc1.42C028"';
+    ? `video/mp4; codecs="${videoCodec}, mp4a.40.2"`
+    : `video/mp4; codecs="${videoCodec}"`;
 
   const session = {
     id: crypto.randomUUID(),
