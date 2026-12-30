@@ -70,7 +70,7 @@ public class LiteDropServer {
     public static final int DROP_PORT = 53318;
     public static final int UDP_INPUT_PORT = 53319;
     public static final String VERSION = "2.3.0";
-    public static final String TOKEN = "litedrop-v1-change-me";
+    public static final String TOKEN = "litedrop-lan-v1";
     private static final String BEACON_RAW_URL = "";
     private static final String PREFS_NAME = "litedrop_prefs";
     private static final String KEY_LAST_PC_IP = "last_pc_ip";

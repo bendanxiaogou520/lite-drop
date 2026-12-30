@@ -1,9 +1,9 @@
 {
-  "version": "2.4.0",
-  "tag": "v2.4.0",
-  "publishedAt": "2026-12-31T01:30:00+08:00",
-  "notes": "1. 新增「立即关机（5 秒倒计时）」与二次防误触确认，5 秒内随时可取消；\n2. 新增电脑端 + 手机端双端一键自动更新（内置国内加速镜像 + GitHub 直连兜底，升级自动保留配对与 ffmpeg）；\n3. 新增 AGENT_SETUP.md，让 AI Agent 可一键帮你配齐完整实时画面与音频环境。",
-  "apkUrl": "https://github.com/bendanxiaogou520/lite-drop/releases/download/v2.4.0/LiteDrop-v2.4.0.apk",
-  "pcZipUrl": "https://github.com/bendanxiaogou520/lite-drop/releases/download/v2.4.0/LiteDrop-PC-v2.4.0.zip",
-  "releaseUrl": "https://github.com/bendanxiaogou520/lite-drop/releases/tag/v2.4.0"
+  "version": "2.4.1",
+  "tag": "v2.4.1",
+  "publishedAt": "2026-12-31T02:38:00+08:00",
+  "notes": "紧急修复：统一手机端与电脑端默认鉴权口令为 litedrop-lan-v1，彻底解决已连接但互传/查看电脑文件/实时画面报 403 Forbidden 的问题。",
+  "apkUrl": "https://github.com/bendanxiaogou520/lite-drop/releases/download/v2.4.1/LiteDrop-v2.4.1.apk",
+  "pcZipUrl": "https://github.com/bendanxiaogou520/lite-drop/releases/download/v2.4.1/LiteDrop-PC-v2.4.1.zip",
+  "releaseUrl": "https://github.com/bendanxiaogou520/lite-drop/releases/tag/v2.4.1"
 }

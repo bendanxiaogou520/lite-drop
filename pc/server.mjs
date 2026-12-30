@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.4.1';
 const UPDATE_REPO = 'bendanxiaogou520/lite-drop';
 const UI_HOST = '127.0.0.1';
 const UI_PORT = 19876;
