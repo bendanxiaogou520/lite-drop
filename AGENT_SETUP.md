@@ -1,9 +1,9 @@
 # LiteDrop AI Agent 一键部署与验收指南 (`AGENT_SETUP.md`)
 
 > 本文件专为 **AI Coding Agent**（Claude Code、Cursor、Antigravity、Windsurf、Cline 等）编写。
-> 普通用户只需把下面这句话复制给你的 AI 助手，它就能自动帮你配齐 **完整版轻传（含 H.264 实时画面 + 电脑声音 + 悬浮托盘 + 自动更新）**：
+> 普通用户只需把下面这句话复制给你的 AI 助手，它就能自动帮你配齐 **完整版轻传（含电脑端 + 手机端 APK 下载 + H.264 实时画面与声音 + Tailscale 跨网 + Apollo/Artemis 120fps 游戏串流）**：
 >
-> **「请克隆 https://github.com/bendanxiaogou520/lite-drop 并严格按照仓库里的 `AGENT_SETUP.md` 帮我完成 Windows 电脑端完整部署（要支持实时画面和声音），并验收所有接口正常。」**
+> **「请克隆 https://github.com/bendanxiaogou520/lite-drop 并严格按照仓库里的 `AGENT_SETUP.md` 帮我完成完整部署（包括电脑端实时画面与声音、自动下载手机端最新 APK 到桌面，以及配置 Tailscale 跨网和 Apollo + Artemis 串流），并验收所有接口正常。」**
 
 ---
 
@@ -134,15 +134,62 @@ Invoke-RestMethod http://127.0.0.1:19876/api/update/check
 
 ---
 
-## 7. 手机端安装与首次配对
+## 7. 手机端安装与首次配对（AI Agent 自动帮下载 APK）
 
-1. 从 [GitHub Releases](https://github.com/bendanxiaogou520/lite-drop/releases/latest) 下载最新 `LiteDrop-vX.Y.Z.apk` 安装到安卓手机（国内无法直连 GitHub 时，可使用镜像 `https://ghfast.top/` 前缀加速下载）。
-2. 确保手机与电脑连在**同一个 Wi-Fi**（或同时开启 Tailscale）。
-3. 打开电脑端网页 `http://127.0.0.1:19876` → 点击右上角**二维码图标** → 用手机端扫一扫或复制配对码粘贴即可完成连接。
+AI Agent 在完成电脑端部署后，应**自动把最新版手机端 APK 下载到用户桌面**（优先走 `ghfast.top` 国内加速，失败自动回退 GitHub 直连），省去用户手动去浏览器找文件：
+
+```powershell
+$desktop = [Environment]::GetFolderPath('Desktop')
+$manifest = Invoke-RestMethod 'https://cdn.jsdelivr.net/gh/bendanxiaogou520/lite-drop@main/latest.json'
+$apkName = "LiteDrop-v$($manifest.version).apk"
+$dest = Join-Path $desktop $apkName
+try {
+  Invoke-WebRequest -Uri ("https://ghfast.top/" + $manifest.apkUrl) -OutFile $dest -TimeoutSec 30
+} catch {
+  Invoke-WebRequest -Uri $manifest.apkUrl -OutFile $dest -TimeoutSec 30
+}
+Get-Item $dest | Select-Object Name, Length
+```
+
+1. **安装到安卓手机**：
+   - 若用户手机已连 USB/无线 ADB，AI Agent 可直接 `adb install -r "$dest"` 静默直装；
+   - 否则提示用户把桌面上的 `LiteDrop-vX.Y.Z.apk` 发到手机点击安装即可。
+2. **首次配对**：
+   - 确保手机与电脑连在同一个 Wi-Fi（或已按第 8 节开启 Tailscale）；
+   - 打开电脑端网页 `http://127.0.0.1:19876` → 点击右上角**二维码图标** → 用手机端扫一扫或复制 `litedrop://pair?...` 配对码粘贴即可完成连接。
 
 ---
 
-## 8. 以后如何升级？（零配置一键更新）
+## 8. 满血增强配置（外网 5G 远程控制 + 120fps 游戏级串流）
+
+如果用户想要完整的跨网远程体验（离开宿舍/在外面用 5G 也能互传、看屏、关机，甚至 120fps 串流玩 PC 游戏），AI Agent 应引导并协助安装以下两套黄金搭档：
+
+### 8.1 Tailscale（5G / 外网跨网直连电脑）
+- **作用**：手机和电脑装完登录同一个账号，自动分配固定 `100.x.y.z` 加密内网 IP，不管手机在不在同一个 Wi-Fi，打开轻传都能直接互传、看实时画面、遥控关机。
+- **电脑端安装（AI Agent 可直接执行）**：
+  ```powershell
+  winget install -e --id Tailscale.Tailscale --accept-package-agreements --accept-source-agreements
+  ```
+- **电脑端开启无人值守（推荐，电脑锁屏/重启后依然在线）**：
+  ```powershell
+  tailscale up --unattended
+  ```
+- **手机端安装**：引导用户在手机应用商店（或 GitHub/Google Play）安装 **Tailscale** 安卓客户端，登录同一个账号并打开开关。
+- **接入轻传**：在轻传手机端「手动填写 IP」处填入电脑的 Tailscale IP（`100.x.y.z`，可通过 `tailscale ip -4` 查看）即可跨网秒连。
+
+### 8.2 Apollo（电脑端）+ Artemis（手机端）120fps 游戏级串流
+- **作用**：轻传自带的 60fps H.264 实时画面适合日常看屏、办公和遥控关机；如果要拿手机玩 120fps 高帧率 PC 游戏或超低延迟虚拟屏远程桌面，搭配 Apollo + Artemis 体验最佳，且轻传 App 内已预留一键唤起 Artemis 的入口。
+- **电脑端安装 Apollo（Moonlight/Sunshine 增强分支，支持自动创建匹配手机分辨率的虚拟显示器）**：
+  - 项目主页：`https://github.com/ClassicOldSong/Apollo/releases/latest`
+  - AI Agent 可通过 GitHub API 查询最新 Windows 安装包（`.exe`），经 `https://ghfast.top/` 加速下载到用户桌面并引导双击安装；安装后浏览器打开 `https://localhost:47990` 完成初始化。
+- **手机端安装 Artemis（Moonlight 增强安卓客户端）**：
+  - 项目主页：`https://github.com/ClassicOldSong/moonlight-android/releases/latest`
+  - AI Agent 可同样把最新 `.apk` 下载到用户桌面，让用户与 `LiteDrop-vX.Y.Z.apk` 一起装到手机上。
+- **联动方式**：在 Artemis 中添加电脑的局域网 IP（或 Tailscale `100.x.y.z` IP）完成 PIN 码配对后，以后在轻传 App 里就可以直接一键拉起 Artemis。
+
+---
+
+## 9. 以后如何升级？（零配置一键更新）
 
 自 `v2.4.0` 起，**无需再手动拉仓库或去 GitHub 下载**：
 - **电脑端**：网页启动时自动检测新版本，或点右上角「下载/检查更新」图标 → 点**「一键更新」**，自动通过国内加速线路下载并覆盖代码，**自动保留 `bin\ffmpeg.exe` 与全部本地配对记录**，更新完自动无黑框重启。
