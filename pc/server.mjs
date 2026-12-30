@@ -198,7 +198,7 @@ function loadHistory() {
 
 function saveHistory() {
   try {
-    fs.writeFileSync(HISTORY_FILE, JSON.stringify(history.slice(0, 50), null, 2), 'utf8');
+    writeJsonAtomic(HISTORY_FILE, history.slice(0, 50), 2);
   } catch {}
 }
 
@@ -637,11 +637,25 @@ function isHttpUrl(text) {
   }
 }
 
+function writeJsonAtomic(filePath, data, spaces = 0) {
+  const dir = path.dirname(filePath);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const tmpPath = `${filePath}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  try {
+    const content = spaces ? JSON.stringify(data, null, spaces) : JSON.stringify(data);
+    fs.writeFileSync(tmpPath, content, 'utf8');
+    fs.renameSync(tmpPath, filePath);
+  } catch (err) {
+    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch {}
+    throw err;
+  }
+}
+
 function openUrlInWindowsBrowser(url) {
   const cleanUrl = String(url || '').trim();
   if (!isHttpUrl(cleanUrl)) return false;
   try {
-    const child = spawn('cmd', ['/c', 'start', '', cleanUrl], {
+    const child = spawn('rundll32.exe', ['url.dll,FileProtocolHandler', cleanUrl], {
       detached: true,
       stdio: 'ignore',
       windowsHide: true,
@@ -1107,7 +1121,7 @@ function loadScrcpyConfig() {
 function saveScrcpyConfig(opts) {
   try {
     const clean = normalizeScrcpyOptions(opts, DEFAULT_SCRCPY_OPTIONS);
-    fs.writeFileSync(SCRCPY_CFG_FILE, JSON.stringify(clean, null, 2), 'utf8');
+    writeJsonAtomic(SCRCPY_CFG_FILE, clean, 2);
     return clean;
   } catch {
     return normalizeScrcpyOptions(opts, DEFAULT_SCRCPY_OPTIONS);
@@ -1878,7 +1892,7 @@ function handleIncomingUploadInit(body) {
   };
   incomingUploads.set(uploadId, meta);
   try {
-    fs.writeFileSync(path.join(sessionDir, 'meta.json'), JSON.stringify(meta), 'utf8');
+    writeJsonAtomic(path.join(sessionDir, 'meta.json'), meta);
   } catch {}
 
   updateTransferState({
@@ -1994,22 +2008,36 @@ async function handleIncomingUploadComplete(body, remoteIp) {
   }
 
   const media = isMediaFile(session.name);
-  let baseDir = media ? PICTURES_DIR : DOWNLOADS_DIR;
+  let baseDir = path.resolve(media ? PICTURES_DIR : DOWNLOADS_DIR);
+  const allowedRoots = [DOWNLOADS_DIR, PICTURES_DIR, path.join(os.homedir(), 'Desktop'), path.join(os.homedir(), 'Videos')]
+    .filter(Boolean)
+    .map((d) => path.resolve(d));
+  const isSubPath = (child, parent) => {
+    const rel = path.relative(parent, child);
+    return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+  };
   if (session.targetDir && fs.existsSync(session.targetDir)) {
     try {
-      if (fs.statSync(session.targetDir).isDirectory()) baseDir = session.targetDir;
+      const resolvedTarget = path.resolve(session.targetDir);
+      if (fs.statSync(resolvedTarget).isDirectory() && allowedRoots.some((r) => isSubPath(resolvedTarget, r))) {
+        baseDir = resolvedTarget;
+      }
     } catch {}
   }
 
   let destDir = baseDir;
   let finalFileName = session.name;
   if (session.relPath) {
-    const relDir = path.dirname(session.relPath);
-    if (relDir && relDir !== '.') {
-      destDir = path.join(baseDir, relDir);
+    const cleanedRel = String(session.relPath).replace(/^[a-zA-Z]:/, '').replace(/^[\\/]+/, '');
+    const safeSegments = cleanedRel.split(/[\\/]+/).filter((seg) => seg && seg !== '.' && seg !== '..');
+    if (safeSegments.length > 1) {
+      const candidateDir = path.resolve(baseDir, ...safeSegments.slice(0, -1));
+      if (isSubPath(candidateDir, baseDir)) destDir = candidateDir;
     }
-    const relBase = sanitizeFilename(path.basename(session.relPath));
-    if (relBase) finalFileName = relBase;
+    if (safeSegments.length > 0) {
+      const relBase = sanitizeFilename(safeSegments[safeSegments.length - 1]);
+      if (relBase) finalFileName = relBase;
+    }
   }
 
   const localPath = getUniqueLocalPath(destDir, finalFileName);
@@ -2855,7 +2883,7 @@ let notifyConfig = loadNotifyConfig();
 
 function saveNotifyConfig() {
   try {
-    fs.writeFileSync(NOTIFY_CFG_FILE, JSON.stringify(notifyConfig, null, 2), 'utf8');
+    writeJsonAtomic(NOTIFY_CFG_FILE, notifyConfig, 2);
   } catch {}
 }
 
@@ -3180,37 +3208,128 @@ function saveRequestToTempFile(req, destPath, maxBytes = MAX_APK_UPLOAD_BYTES) {
   });
 }
 
-function extractMultipartFile(rawPath, contentType, outPath) {
+async function extractMultipartFile(rawPath, contentType, outPath) {
   const m = /boundary=(?:"([^"]+)"|([^\s;]+))/i.exec(String(contentType || ''));
   if (!m) throw new Error('无效的 multipart/form-data 请求头');
   const boundary = m[1] || m[2];
-  const rawBuf = fs.readFileSync(rawPath);
   const startBoundary = Buffer.from(`--${boundary}`);
   const headerSep = Buffer.from('\r\n\r\n');
   const endMarker = Buffer.from(`\r\n--${boundary}`);
+  const MAX_HEADER_BYTES = 64 * 1024;
 
-  let pos = rawBuf.indexOf(startBoundary);
-  while (pos !== -1) {
-    const headerStart = pos + startBoundary.length;
-    if (rawBuf[headerStart] === 0x2d && rawBuf[headerStart + 1] === 0x2d) break; // --
-    const bodySepIdx = rawBuf.indexOf(headerSep, headerStart);
-    if (bodySepIdx === -1) break;
-    const headerStr = rawBuf.subarray(headerStart, bodySepIdx).toString('utf8');
-    const bodyStart = bodySepIdx + headerSep.length;
-    const nextBoundaryIdx = rawBuf.indexOf(endMarker, bodyStart);
-    if (nextBoundaryIdx === -1) break;
+  const rs = fs.createReadStream(rawPath, { highWaterMark: 64 * 1024 });
+  let state = 'SEARCH_START';
+  let buf = Buffer.alloc(0);
+  let ws = null;
+  let foundFilename = '';
+  let writtenBytes = 0;
+  let done = false;
 
-    const fnMatch = /filename="([^"]*)"/i.exec(headerStr) || /filename\*=UTF-8''([^\r\n;]+)/i.exec(headerStr);
-    if (fnMatch) {
-      let filename = fnMatch[1] || '';
-      try { filename = decodeURIComponent(filename); } catch {}
-      const fileBuf = rawBuf.subarray(bodyStart, nextBoundaryIdx);
-      fs.writeFileSync(outPath, fileBuf);
-      return { filename: sanitizeFilename(filename), size: fileBuf.length };
+  const writeChunk = async (chunk) => {
+    if (!chunk.length) return;
+    writtenBytes += chunk.length;
+    if (!ws.write(chunk)) {
+      await new Promise((resolve, reject) => {
+        ws.once('drain', resolve);
+        ws.once('error', reject);
+      });
     }
-    pos = nextBoundaryIdx + 2;
+  };
+
+  try {
+    for await (const chunk of rs) {
+      if (done) break;
+      buf = buf.length ? Buffer.concat([buf, chunk]) : chunk;
+
+      while (!done) {
+        if (state === 'SEARCH_START') {
+          const idx = buf.indexOf(startBoundary);
+          if (idx === -1) {
+            const keep = startBoundary.length - 1;
+            if (buf.length > keep) buf = buf.subarray(buf.length - keep);
+            break;
+          }
+          const afterStart = idx + startBoundary.length;
+          if (buf.length < afterStart + 2) {
+            buf = buf.subarray(idx);
+            break;
+          }
+          if (buf[afterStart] === 0x2d && buf[afterStart + 1] === 0x2d) {
+            done = true;
+            break;
+          }
+          buf = buf.subarray(afterStart);
+          state = 'READ_HEADERS';
+        } else if (state === 'READ_HEADERS') {
+          const sepIdx = buf.indexOf(headerSep);
+          if (sepIdx === -1) {
+            if (buf.length > MAX_HEADER_BYTES) {
+              throw new Error('multipart 头部过大');
+            }
+            break;
+          }
+          const headerStr = buf.subarray(0, sepIdx).toString('utf8');
+          buf = buf.subarray(sepIdx + headerSep.length);
+          const fnMatch = /filename="([^"]*)"/i.exec(headerStr) || /filename\*=UTF-8''([^\r\n;]+)/i.exec(headerStr);
+          if (fnMatch) {
+            let filename = fnMatch[1] || '';
+            try { filename = decodeURIComponent(filename); } catch {}
+            foundFilename = sanitizeFilename(filename);
+            ws = fs.createWriteStream(outPath);
+            state = 'STREAM_BODY';
+          } else {
+            state = 'SKIP_BODY';
+          }
+        } else if (state === 'SKIP_BODY') {
+          const endIdx = buf.indexOf(endMarker);
+          if (endIdx === -1) {
+            const keep = endMarker.length - 1;
+            if (buf.length > keep) buf = buf.subarray(buf.length - keep);
+            break;
+          }
+          buf = buf.subarray(endIdx + 2);
+          state = 'SEARCH_START';
+        } else if (state === 'STREAM_BODY') {
+          const endIdx = buf.indexOf(endMarker);
+          if (endIdx !== -1) {
+            await writeChunk(buf.subarray(0, endIdx));
+            done = true;
+            break;
+          }
+          const safeLen = buf.length - (endMarker.length - 1);
+          if (safeLen > 0) {
+            await writeChunk(buf.subarray(0, safeLen));
+            buf = buf.subarray(safeLen);
+          }
+          break;
+        }
+      }
+    }
+
+    if (ws) {
+      await new Promise((resolve, reject) => {
+        ws.on('error', reject);
+        ws.on('finish', resolve);
+        ws.end();
+      });
+      ws = null;
+    }
+
+    if (!done || !foundFilename) {
+      try { if (fs.existsSync(outPath)) fs.unlinkSync(outPath); } catch {}
+      throw new Error('未在表单中找到上传的 APK 文件');
+    }
+    return { filename: foundFilename, size: writtenBytes };
+  } catch (err) {
+    if (ws) {
+      try { ws.destroy(); } catch {}
+      ws = null;
+    }
+    try { if (fs.existsSync(outPath)) fs.unlinkSync(outPath); } catch {}
+    throw err;
+  } finally {
+    try { rs.destroy(); } catch {}
   }
-  throw new Error('未在表单中找到上传的 APK 文件');
 }
 
 function hasZipMagic(filePath) {
@@ -3274,7 +3393,7 @@ async function handlePhoneAppsRoutes(req, res, reqUrl, withCors) {
 
       if (/multipart\/form-data/i.test(contentType)) {
         await saveRequestToTempFile(req, tmpRaw);
-        const extracted = extractMultipartFile(tmpRaw, contentType, tmpApk);
+        const extracted = await extractMultipartFile(tmpRaw, contentType, tmpApk);
         filename = extracted.filename;
         fileSize = extracted.size;
         try { if (fs.existsSync(tmpRaw)) fs.unlinkSync(tmpRaw); } catch {}

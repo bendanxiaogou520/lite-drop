@@ -208,12 +208,21 @@ final class LiteDropMediaFs {
 
     // ---- 2. Thumbnail Generation + 50MB LRU Cache ----
     static File getOrCreateThumb(Context ctx, long mediaId, String fallbackPath) {
+        File safeFallback = null;
+        if (fallbackPath != null && !fallbackPath.trim().isEmpty()) {
+            safeFallback = resolveSafeSdcardFile(fallbackPath);
+            if (mediaId <= 0 && safeFallback == null) {
+                return null;
+            }
+        }
+
         File cacheDir = new File(ctx.getCacheDir(), "thumbs");
         if (!cacheDir.exists()) cacheDir.mkdirs();
 
+        String safeFallbackKey = safeFallback != null ? safeFallback.getAbsolutePath() : "";
         String cacheKey = mediaId > 0
                 ? String.valueOf(mediaId)
-                : ("p_" + Integer.toHexString((fallbackPath != null ? fallbackPath : "").hashCode()));
+                : ("p_" + Integer.toHexString(safeFallbackKey.hashCode()));
         File cached = new File(cacheDir, cacheKey + ".jpg");
         if (cached.exists() && cached.length() > 0) {
             //noinspection ResultOfMethodCallIgnored
@@ -222,7 +231,7 @@ final class LiteDropMediaFs {
         }
 
         Bitmap bmp = null;
-        String resolvedPath = fallbackPath;
+        File resolvedFile = safeFallback;
         boolean isVideo = false;
 
         if (mediaId > 0) {
@@ -237,7 +246,10 @@ final class LiteDropMediaFs {
                 if (c != null && c.moveToFirst()) {
                     int mt = c.getInt(0);
                     isVideo = (mt == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO);
-                    resolvedPath = c.getString(1);
+                    String mediaData = c.getString(1);
+                    if (mediaData != null && !mediaData.isEmpty()) {
+                        resolvedFile = resolveSafeSdcardFile(mediaData);
+                    }
                 }
             } catch (Exception ignored) {}
 
@@ -251,19 +263,16 @@ final class LiteDropMediaFs {
             }
         }
 
-        if (bmp == null && resolvedPath != null && !resolvedPath.isEmpty()) {
-            File f = new File(resolvedPath);
-            if (f.exists() && f.isFile()) {
-                String low = f.getName().toLowerCase(Locale.ROOT);
-                if (!isVideo) {
-                    isVideo = low.endsWith(".mp4") || low.endsWith(".mov") || low.endsWith(".mkv")
-                            || low.endsWith(".avi") || low.endsWith(".webm") || low.endsWith(".3gp");
-                }
-                if (isVideo) {
-                    bmp = decodeVideoThumb(f);
-                } else {
-                    bmp = decodeSampledImage(f, 320, 320);
-                }
+        if (bmp == null && resolvedFile != null && resolvedFile.exists() && resolvedFile.isFile()) {
+            String low = resolvedFile.getName().toLowerCase(Locale.ROOT);
+            if (!isVideo) {
+                isVideo = low.endsWith(".mp4") || low.endsWith(".mov") || low.endsWith(".mkv")
+                        || low.endsWith(".avi") || low.endsWith(".webm") || low.endsWith(".3gp");
+            }
+            if (isVideo) {
+                bmp = decodeVideoThumb(resolvedFile);
+            } else {
+                bmp = decodeSampledImage(resolvedFile, 320, 320);
             }
         }
 

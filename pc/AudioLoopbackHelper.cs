@@ -20,6 +20,7 @@ namespace AudioLoopbackHelperApp
         private const int AUDCLNT_SHAREMODE_SHARED = 0;
         private const uint AUDCLNT_STREAMFLAGS_LOOPBACK = 0x00020000;
         private const uint AUDCLNT_BUFFERFLAGS_SILENT = 0x00000002;
+        private const int AUDCLNT_E_DEVICE_INVALIDATED = unchecked((int)0x88890004);
 
         private const ushort WAVE_FORMAT_PCM = 1;
         private const ushort WAVE_FORMAT_IEEE_FLOAT = 3;
@@ -401,42 +402,19 @@ namespace AudioLoopbackHelperApp
             IntPtr mixFormatPtr = IntPtr.Zero;
             bool started = false;
 
+            Action releaseAudioResources = () =>
+            {
+                if (started && audioClient != null) try { audioClient.Stop(); } catch { }
+                started = false;
+                if (mixFormatPtr != IntPtr.Zero) { Marshal.FreeCoTaskMem(mixFormatPtr); mixFormatPtr = IntPtr.Zero; }
+                if (captureClient != null) { try { Marshal.ReleaseComObject(captureClient); } catch { } captureClient = null; }
+                if (audioClient != null) { try { Marshal.ReleaseComObject(audioClient); } catch { } audioClient = null; }
+                if (device != null) { try { Marshal.ReleaseComObject(device); } catch { } device = null; }
+                if (enumerator != null) { try { Marshal.ReleaseComObject(enumerator); } catch { } enumerator = null; }
+            };
+
             try
             {
-                AudioFormatInfo fmtInfo;
-                string err;
-                if (!OpenDefaultLoopbackClient(out enumerator, out device, out audioClient, out mixFormatPtr, out fmtInfo, out err))
-                {
-                    Console.Error.WriteLine("[AudioLoopbackHelper] " + err);
-                    return 1;
-                }
-
-                long bufferDuration = 1000000; // 100ms in 100ns units for low latency
-                int hr = audioClient.Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, bufferDuration, 0, mixFormatPtr, IntPtr.Zero);
-                if (hr != 0)
-                {
-                    Console.Error.WriteLine("[AudioLoopbackHelper] Initialize failed hr=0x" + hr.ToString("X8"));
-                    return 1;
-                }
-
-                Guid iidCapture = IID_IAudioCaptureClient;
-                object capObj;
-                hr = audioClient.GetService(ref iidCapture, out capObj);
-                if (hr != 0 || capObj == null)
-                {
-                    Console.Error.WriteLine("[AudioLoopbackHelper] GetService(IAudioCaptureClient) failed hr=0x" + hr.ToString("X8"));
-                    return 1;
-                }
-                captureClient = (IAudioCaptureClient)capObj;
-
-                hr = audioClient.Start();
-                if (hr != 0)
-                {
-                    Console.Error.WriteLine("[AudioLoopbackHelper] Start failed hr=0x" + hr.ToString("X8"));
-                    return 1;
-                }
-                started = true;
-
                 IntPtr hStdOut = GetStdHandle(STD_OUTPUT_HANDLE);
                 if (hStdOut == IntPtr.Zero || hStdOut == new IntPtr(-1))
                 {
@@ -444,22 +422,119 @@ namespace AudioLoopbackHelperApp
                     return 1;
                 }
 
+                byte[] rawBuf = new byte[65536];
+                float[] stereoL = new float[16384];
+                float[] stereoR = new float[16384];
+                byte[] outBuf = new byte[65536];
+                byte[] silenceChunk = new byte[480 * OUT_BYTES_PER_FRAME]; // 10ms silence chunk (1920 bytes)
+
+                Stopwatch sw = Stopwatch.StartNew();
+                long totalFramesWritten = 0;
+                long targetTotalFrames = durationMs > 0 ? (long)((durationMs / 1000.0) * OUT_SAMPLE_RATE) : long.MaxValue;
+                bool hasInitializedOnce = false;
+
+                Func<bool> emitSilenceForDeficit = () =>
                 {
-                    byte[] rawBuf = new byte[65536];
-                    float[] stereoL = new float[16384];
-                    float[] stereoR = new float[16384];
-                    byte[] outBuf = new byte[65536];
-                    byte[] silenceChunk = new byte[480 * OUT_BYTES_PER_FRAME]; // 10ms silence chunk (1920 bytes)
+                    long expectedFrames = (long)(sw.Elapsed.TotalSeconds * OUT_SAMPLE_RATE);
+                    if (durationMs > 0 && expectedFrames > targetTotalFrames)
+                    {
+                        expectedFrames = targetTotalFrames;
+                    }
+                    long deficit = expectedFrames - totalFramesWritten;
+                    if (deficit >= 480)
+                    {
+                        long toWrite = Math.Min(deficit, 4800);
+                        while (toWrite > 0 && !_stopRequested)
+                        {
+                            int chunkFrames = (int)Math.Min(toWrite, 480);
+                            if (!WriteAllStdout(hStdOut, silenceChunk, chunkFrames * OUT_BYTES_PER_FRAME))
+                            {
+                                _stopRequested = true;
+                                return false;
+                            }
+                            totalFramesWritten += chunkFrames;
+                            toWrite -= chunkFrames;
+                        }
+                    }
+                    return !_stopRequested;
+                };
+
+                while (!_stopRequested)
+                {
+                    if (durationMs > 0 && (totalFramesWritten >= targetTotalFrames || sw.ElapsedMilliseconds >= durationMs + 50))
+                    {
+                        break;
+                    }
+
+                    AudioFormatInfo fmtInfo;
+                    string err;
+                    if (!OpenDefaultLoopbackClient(out enumerator, out device, out audioClient, out mixFormatPtr, out fmtInfo, out err))
+                    {
+                        releaseAudioResources();
+                        if (!hasInitializedOnce)
+                        {
+                            Console.Error.WriteLine("[AudioLoopbackHelper] " + err);
+                            return 1;
+                        }
+                        if (!emitSilenceForDeficit()) break;
+                        Thread.Sleep(50);
+                        continue;
+                    }
+
+                    long bufferDuration = 1000000; // 100ms in 100ns units for low latency
+                    int hr = audioClient.Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, bufferDuration, 0, mixFormatPtr, IntPtr.Zero);
+                    if (hr != 0)
+                    {
+                        releaseAudioResources();
+                        if (!hasInitializedOnce)
+                        {
+                            Console.Error.WriteLine("[AudioLoopbackHelper] Initialize failed hr=0x" + hr.ToString("X8"));
+                            return 1;
+                        }
+                        if (!emitSilenceForDeficit()) break;
+                        Thread.Sleep(50);
+                        continue;
+                    }
+
+                    Guid iidCapture = IID_IAudioCaptureClient;
+                    object capObj;
+                    hr = audioClient.GetService(ref iidCapture, out capObj);
+                    if (hr != 0 || capObj == null)
+                    {
+                        releaseAudioResources();
+                        if (!hasInitializedOnce)
+                        {
+                            Console.Error.WriteLine("[AudioLoopbackHelper] GetService(IAudioCaptureClient) failed hr=0x" + hr.ToString("X8"));
+                            return 1;
+                        }
+                        if (!emitSilenceForDeficit()) break;
+                        Thread.Sleep(50);
+                        continue;
+                    }
+                    captureClient = (IAudioCaptureClient)capObj;
+
+                    hr = audioClient.Start();
+                    if (hr != 0)
+                    {
+                        releaseAudioResources();
+                        if (!hasInitializedOnce)
+                        {
+                            Console.Error.WriteLine("[AudioLoopbackHelper] Start failed hr=0x" + hr.ToString("X8"));
+                            return 1;
+                        }
+                        if (!emitSilenceForDeficit()) break;
+                        Thread.Sleep(50);
+                        continue;
+                    }
+                    started = true;
+                    hasInitializedOnce = true;
 
                     double resampleStep = (double)fmtInfo.SampleRate / (double)OUT_SAMPLE_RATE;
                     double resamplePos = 0.0;
                     float prevL = 0f;
                     float prevR = 0f;
                     bool hasPrev = false;
-
-                    Stopwatch sw = Stopwatch.StartNew();
-                    long totalFramesWritten = 0;
-                    long targetTotalFrames = durationMs > 0 ? (long)((durationMs / 1000.0) * OUT_SAMPLE_RATE) : long.MaxValue;
+                    bool needReinit = false;
 
                     while (!_stopRequested)
                     {
@@ -470,9 +545,14 @@ namespace AudioLoopbackHelperApp
 
                         uint packetFrames = 0;
                         hr = captureClient.GetNextPacketSize(out packetFrames);
+                        if (hr == AUDCLNT_E_DEVICE_INVALIDATED)
+                        {
+                            Console.Error.WriteLine("[AudioLoopbackHelper] Default audio device invalidated (0x88890004), reinitializing...");
+                            needReinit = true;
+                            break;
+                        }
                         if (hr != 0)
                         {
-                            // Device invalidated or disconnected - break cleanly
                             break;
                         }
 
@@ -486,6 +566,12 @@ namespace AudioLoopbackHelperApp
                             ulong qpcPos;
 
                             hr = captureClient.GetBuffer(out dataPtr, out numFrames, out flags, out devPos, out qpcPos);
+                            if (hr == AUDCLNT_E_DEVICE_INVALIDATED)
+                            {
+                                Console.Error.WriteLine("[AudioLoopbackHelper] Default audio device invalidated in GetBuffer (0x88890004), reinitializing...");
+                                needReinit = true;
+                                break;
+                            }
                             if (hr != 0)
                             {
                                 break;
@@ -617,34 +703,20 @@ namespace AudioLoopbackHelperApp
                             }
 
                             hr = captureClient.GetNextPacketSize(out packetFrames);
+                            if (hr == AUDCLNT_E_DEVICE_INVALIDATED)
+                            {
+                                Console.Error.WriteLine("[AudioLoopbackHelper] Default audio device invalidated (0x88890004), reinitializing...");
+                                needReinit = true;
+                                break;
+                            }
                             if (hr != 0) break;
                         }
 
-                        if (_stopRequested) break;
+                        if (_stopRequested || needReinit) break;
 
-                        // Continuous silence clock: when no app is playing audio, WASAPI produces 0 packets.
-                        // Emit exact silence frames paced to wall clock so ffmpeg audio/video muxer never stalls!
-                        long expectedFrames = (long)(sw.Elapsed.TotalSeconds * OUT_SAMPLE_RATE);
-                        if (durationMs > 0 && expectedFrames > targetTotalFrames)
+                        if (!gotAnyAudio)
                         {
-                            expectedFrames = targetTotalFrames;
-                        }
-
-                        long deficit = expectedFrames - totalFramesWritten;
-                        if (!gotAnyAudio && deficit >= 480) // >= 10ms deficit
-                        {
-                            long toWrite = Math.Min(deficit, 4800); // cap at 100ms per tick
-                            while (toWrite > 0 && !_stopRequested)
-                            {
-                                int chunkFrames = (int)Math.Min(toWrite, 480);
-                                if (!WriteAllStdout(hStdOut, silenceChunk, chunkFrames * OUT_BYTES_PER_FRAME))
-                                {
-                                    _stopRequested = true;
-                                    break;
-                                }
-                                totalFramesWritten += chunkFrames;
-                                toWrite -= chunkFrames;
-                            }
+                            if (!emitSilenceForDeficit()) break;
                         }
 
                         if (_stopRequested || (durationMs > 0 && totalFramesWritten >= targetTotalFrames))
@@ -654,6 +726,23 @@ namespace AudioLoopbackHelperApp
 
                         Thread.Sleep(8);
                     }
+
+                    releaseAudioResources();
+
+                    if (needReinit && !_stopRequested)
+                    {
+                        // Emit a small silence transition chunk so stdout stays continuous during device switch
+                        if (!WriteAllStdout(hStdOut, silenceChunk, silenceChunk.Length))
+                        {
+                            _stopRequested = true;
+                            break;
+                        }
+                        totalFramesWritten += 480;
+                        Thread.Sleep(50);
+                        continue;
+                    }
+
+                    break;
                 }
 
                 return 0;
@@ -674,12 +763,7 @@ namespace AudioLoopbackHelperApp
             }
             finally
             {
-                if (started && audioClient != null) try { audioClient.Stop(); } catch { }
-                if (mixFormatPtr != IntPtr.Zero) Marshal.FreeCoTaskMem(mixFormatPtr);
-                if (captureClient != null) try { Marshal.ReleaseComObject(captureClient); } catch { }
-                if (audioClient != null) try { Marshal.ReleaseComObject(audioClient); } catch { }
-                if (device != null) try { Marshal.ReleaseComObject(device); } catch { }
-                if (enumerator != null) try { Marshal.ReleaseComObject(enumerator); } catch { }
+                releaseAudioResources();
             }
         }
 

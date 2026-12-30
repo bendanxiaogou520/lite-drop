@@ -1309,6 +1309,46 @@ namespace PhoneStatusTrayApp
             return new TraySettings();
         }
 
+        private static void WriteTextAtomic(string targetPath, string content)
+        {
+            string dir = Path.GetDirectoryName(targetPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            string tmpPath = targetPath + "." + Process.GetCurrentProcess().Id + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + ".tmp";
+            try
+            {
+                File.WriteAllText(tmpPath, content, Encoding.UTF8);
+                for (int attempt = 0; attempt < 5; attempt++)
+                {
+                    try
+                    {
+                        if (File.Exists(targetPath))
+                        {
+                            File.Replace(tmpPath, targetPath, null, true);
+                        }
+                        else
+                        {
+                            File.Move(tmpPath, targetPath);
+                        }
+                        return;
+                    }
+                    catch (IOException)
+                    {
+                        if (attempt == 4) throw;
+                        Thread.Sleep(25);
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                        if (attempt == 4) throw;
+                        Thread.Sleep(25);
+                    }
+                }
+            }
+            finally
+            {
+                try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { }
+            }
+        }
+
         private void SaveSettings()
         {
             try

@@ -58,6 +58,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -67,13 +70,14 @@ public class LiteDropServer {
     public static final int DROP_PORT = 53318;
     public static final int UDP_INPUT_PORT = 53319;
     public static final String VERSION = "2.3.0";
-    public static final String TOKEN = "litedrop-lan-v1";
+    public static final String TOKEN = "litedrop-v1-change-me";
     private static final String BEACON_RAW_URL = "";
     private static final String PREFS_NAME = "litedrop_prefs";
     private static final String KEY_LAST_PC_IP = "last_pc_ip";
     private static final String KEY_LAST_PC_IPS = "last_pc_ips";
     private static final String KEY_MANUAL_PC_IP = "manual_pc_ip";
     private static final int MAX_JSON_BODY_BYTES = 4 * 1024 * 1024;
+    private static final long CHUNK_STALE_MAX_AGE_MS = 24L * 60L * 60L * 1000L;
 
     private static final Set<String> IMAGE_EXTS = new HashSet<>(Arrays.asList(
             ".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif", ".bmp", ".dng", ".raw"
@@ -153,7 +157,14 @@ public class LiteDropServer {
     private final Context context;
     private final Listener listener;
     private final SharedPreferences prefs;
-    private final ExecutorService pool = Executors.newCachedThreadPool();
+    private final ExecutorService pool = new ThreadPoolExecutor(
+            4,
+            24,
+            60L,
+            TimeUnit.SECONDS,
+            new SynchronousQueue<>(),
+            new ThreadPoolExecutor.AbortPolicy()
+    );
     private final ExecutorService udpInputPool = Executors.newSingleThreadExecutor();
     private final Object pcStateLock = new Object();
     private final ConcurrentHashMap<String, ChunkUploadSession> chunkSessions = new ConcurrentHashMap<>();
@@ -182,6 +193,7 @@ public class LiteDropServer {
     public void start() {
         if (running) return;
         running = true;
+        cleanupStaleChunkDirs(CHUNK_STALE_MAX_AGE_MS);
         acquireMulticastLock();
         pool.execute(this::runHttpServer);
         pool.execute(this::runUdpDiscovery);
@@ -408,7 +420,12 @@ public class LiteDropServer {
                 Log.i(TAG, "HTTP server bound on port " + DROP_PORT);
                 while (running && !ss.isClosed()) {
                     Socket client = ss.accept();
-                    pool.execute(() -> handleHttpClient(client));
+                    try {
+                        pool.execute(() -> handleHttpClient(client));
+                    } catch (RejectedExecutionException ree) {
+                        Log.w(TAG, "Thread pool saturated, rejecting HTTP client");
+                        try { client.close(); } catch (Exception ignored) {}
+                    }
                 }
             } catch (Exception e) {
                 if (running) {
@@ -481,7 +498,7 @@ public class LiteDropServer {
 
     private void handleHttpClient(Socket socket) {
         try (Socket s = socket) {
-            s.setSoTimeout(180000);
+            s.setSoTimeout(30000);
             BufferedInputStream in = new BufferedInputStream(s.getInputStream(), 65536);
             OutputStream out = s.getOutputStream();
 
@@ -543,6 +560,9 @@ public class LiteDropServer {
                 resp.put("battery", bat[0]);
                 resp.put("charging", bat[1] == 1);
                 resp.put("hasAllFilesPerm", LiteDropMediaFs.hasAllFilesPermission());
+                resp.put("notifAccessGranted", LiteDropNotifService.isNotificationAccessEnabled(context));
+                resp.put("notifMirrorEnabled", LiteDropNotifService.isMirrorEnabled(context));
+                resp.put("notifListenerConnected", LiteDropNotifService.isListenerConnected());
                 writeJsonResponse(out, 200, resp.toString());
                 return;
             }
@@ -566,6 +586,28 @@ public class LiteDropServer {
                 try {
                     contentLength = Long.parseLong(headers.get("content-length"));
                 } catch (Exception ignored) {}
+            }
+
+            // ---- Notification Listener Rebind & Test (v2.2) ----
+            if ("POST".equals(method) && ("/litedrop/notify/rebind".equals(path) || "/api/notify/rebind".equals(path))) {
+                boolean triggered = LiteDropNotifService.ensureListenerBound(context, true);
+                if (triggered && !LiteDropNotifService.isListenerConnected()) {
+                    try { Thread.sleep(700L); } catch (InterruptedException ignored) {}
+                }
+                JSONObject resp = new JSONObject();
+                resp.put("ok", true);
+                resp.put("triggered", triggered);
+                resp.put("notifAccessGranted", LiteDropNotifService.isNotificationAccessEnabled(context));
+                resp.put("notifMirrorEnabled", LiteDropNotifService.isMirrorEnabled(context));
+                resp.put("notifListenerConnected", LiteDropNotifService.isListenerConnected());
+                writeJsonResponse(out, 200, resp.toString());
+                return;
+            }
+
+            if ("POST".equals(method) && ("/litedrop/notify/test".equals(path) || "/api/notify/test".equals(path))) {
+                JSONObject resp = LiteDropNotifService.sendTestNotification(context);
+                writeJsonResponse(out, 200, resp.toString());
+                return;
             }
 
             // ---- v1.1 Streaming Upload ----
@@ -630,10 +672,12 @@ public class LiteDropServer {
                 return;
             }
             if ("PUT".equals(method) && "/api/upload/chunk".equals(path)) {
+                s.setSoTimeout(60000);
                 handleChunkPut(in, contentLength, isChunked, query, out);
                 return;
             }
             if ("POST".equals(method) && "/api/upload/complete".equals(path)) {
+                s.setSoTimeout(60000);
                 handleChunkComplete(in, contentLength, isChunked, out);
                 return;
             }
@@ -816,8 +860,37 @@ public class LiteDropServer {
         }
     }
 
+    private void cleanupStaleChunkDirs(long maxAgeMs) {
+        try {
+            File chunksRoot = new File(context.getCacheDir(), "chunks");
+            if (!chunksRoot.exists() || !chunksRoot.isDirectory()) return;
+            File[] dirs = chunksRoot.listFiles();
+            if (dirs == null) return;
+            long now = System.currentTimeMillis();
+            for (File dir : dirs) {
+                if (!dir.isDirectory()) continue;
+                long latestMod = dir.lastModified();
+                File[] children = dir.listFiles();
+                if (children != null) {
+                    for (File c : children) {
+                        if (c.lastModified() > latestMod) {
+                            latestMod = c.lastModified();
+                        }
+                    }
+                }
+                if ((now - latestMod) > maxAgeMs) {
+                    chunkSessions.remove(dir.getName());
+                    deleteDirQuietly(dir);
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "cleanupStaleChunkDirs failed: " + e.getMessage());
+        }
+    }
+
     // ---- Chunked Upload Handlers ----
     private void handleChunkInit(InputStream in, long contentLength, boolean isChunked, OutputStream out) throws Exception {
+        cleanupStaleChunkDirs(CHUNK_STALE_MAX_AGE_MS);
         byte[] buf = readBodyBytes(in, contentLength, isChunked, MAX_JSON_BODY_BYTES);
         if (buf == null || buf.length == 0) {
             writeJsonResponse(out, 400, "{\"ok\":false,\"error\":\"Empty body\"}");
@@ -833,6 +906,7 @@ public class LiteDropServer {
         String relPath = body.optString("relPath", "").trim();
         String targetDir = body.optString("targetDir", "").trim();
         int chunkSize = body.optInt("chunkSize", 2 * 1024 * 1024);
+        if (chunkSize <= 0) chunkSize = 2 * 1024 * 1024;
 
         File tempDir = new File(new File(context.getCacheDir(), "chunks"), uploadId);
         if (!tempDir.exists()) tempDir.mkdirs();
@@ -845,9 +919,18 @@ public class LiteDropServer {
         if (parts != null) {
             for (File p : parts) {
                 String fn = p.getName();
-                if (fn.startsWith("chunk_") && fn.endsWith(".part")) {
+                if (fn.startsWith("chunk_") && fn.endsWith(".part") && p.isFile()) {
                     try {
                         int idx = Integer.parseInt(fn.substring(6, fn.length() - 5));
+                        if (idx < 0) continue;
+                        if (size > 0L) {
+                            long offset = (long) idx * chunkSize;
+                            if (offset >= size) continue;
+                            long expectedLen = Math.min((long) chunkSize, size - offset);
+                            if (p.length() != expectedLen) continue;
+                        } else if (idx > 0 || p.length() != 0L) {
+                            continue;
+                        }
                         existing.put(idx);
                     } catch (NumberFormatException ignored) {}
                 }
@@ -869,23 +952,49 @@ public class LiteDropServer {
             writeJsonResponse(out, 400, "{\"ok\":false,\"error\":\"Missing uploadId or index\"}");
             return;
         }
-        ChunkUploadSession session = chunkSessions.get(uploadId);
+        String cleanId = uploadId.replaceAll("[^a-zA-Z0-9_-]", "_");
+        ChunkUploadSession session = chunkSessions.get(cleanId);
         File tempDir = session != null
                 ? session.tempDir
-                : new File(new File(context.getCacheDir(), "chunks"), uploadId.replaceAll("[^a-zA-Z0-9_-]", "_"));
+                : new File(new File(context.getCacheDir(), "chunks"), cleanId);
         if (!tempDir.exists()) tempDir.mkdirs();
 
         File partFile = new File(tempDir, String.format(Locale.US, "chunk_%06d.part", index));
+        File tmpFile = new File(tempDir, String.format(Locale.US, "chunk_%06d.uploading", index));
         long written;
-        try (FileOutputStream fos = new FileOutputStream(partFile)) {
-            written = isChunked
-                    ? copyChunkedStream(in, fos, -1L)
-                    : copyStreamExact(in, fos, contentLength);
-            fos.flush();
+        try {
+            try (FileOutputStream fos = new FileOutputStream(tmpFile)) {
+                written = isChunked
+                        ? copyChunkedStream(in, fos, -1L)
+                        : copyStreamExact(in, fos, contentLength);
+                fos.flush();
+            }
+            if (!isChunked && contentLength >= 0L && written != contentLength) {
+                //noinspection ResultOfMethodCallIgnored
+                tmpFile.delete();
+                writeJsonResponse(out, 400, "{\"ok\":false,\"error\":\"Incomplete chunk upload\"}");
+                return;
+            }
+            if (partFile.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                partFile.delete();
+            }
+            if (!tmpFile.renameTo(partFile)) {
+                //noinspection ResultOfMethodCallIgnored
+                tmpFile.delete();
+                writeJsonResponse(out, 500, "{\"ok\":false,\"error\":\"Failed to finalize chunk file\"}");
+                return;
+            }
+            //noinspection ResultOfMethodCallIgnored
+            tempDir.setLastModified(System.currentTimeMillis());
+        } catch (Exception e) {
+            //noinspection ResultOfMethodCallIgnored
+            tmpFile.delete();
+            throw e;
         }
         JSONObject resp = new JSONObject();
         resp.put("ok", true);
-        resp.put("uploadId", uploadId);
+        resp.put("uploadId", cleanId);
         resp.put("index", index);
         resp.put("receivedBytes", written);
         writeJsonResponse(out, 200, resp.toString());
@@ -898,9 +1007,16 @@ public class LiteDropServer {
             return;
         }
         JSONObject body = new JSONObject(new String(buf, StandardCharsets.UTF_8));
-        String uploadId = body.optString("uploadId", "").trim();
+        String rawUploadId = body.optString("uploadId", "").trim();
+        String uploadId = rawUploadId.replaceAll("[^a-zA-Z0-9_-]", "_");
         ChunkUploadSession session = chunkSessions.remove(uploadId);
         if (session == null || !session.tempDir.exists()) {
+            if (!uploadId.isEmpty()) {
+                File orphanDir = new File(new File(context.getCacheDir(), "chunks"), uploadId);
+                if (orphanDir.exists()) {
+                    deleteDirQuietly(orphanDir);
+                }
+            }
             writeJsonResponse(out, 404, "{\"ok\":false,\"error\":\"Upload session not found\"}");
             return;
         }
@@ -1551,7 +1667,6 @@ public class LiteDropServer {
     }
 
     private void fetchCloudBeaconAndProbe(boolean force) {
-        if (BEACON_RAW_URL == null || BEACON_RAW_URL.isEmpty()) return;
         long now = System.currentTimeMillis();
         if (!force && (now - lastCloudBeaconAt) < 20000L) return;
         lastCloudBeaconAt = now;
