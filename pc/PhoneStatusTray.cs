@@ -2683,6 +2683,7 @@ namespace PhoneStatusTrayApp
         public string action = "";
         public double? value = null;
         public double? minutes = null;
+        public double? seconds = null;
         public string button = "";
         public int? display = null;
         public string[] keys = null;
@@ -3695,7 +3696,7 @@ namespace PhoneStatusTrayApp
                     break;
 
                 case "power":
-                    HandlePowerCommand(cmd.action ?? "", cmd.minutes);
+                    HandlePowerCommand(cmd.action ?? "", cmd.minutes, cmd.seconds);
                     break;
 
                 default:
@@ -4275,7 +4276,7 @@ namespace PhoneStatusTrayApp
             }
         }
 
-        private void HandlePowerCommand(string action, double? minutes)
+        private void HandlePowerCommand(string action, double? minutes, double? seconds = null)
         {
             string act = (action ?? "").Trim().ToLowerInvariant();
             if (act == "lock")
@@ -4295,10 +4296,22 @@ namespace PhoneStatusTrayApp
                 IntPtr res;
                 SendMessageTimeout((IntPtr)0xFFFF, 0x0112, (IntPtr)0xF170, (IntPtr)2, 0x0002, 1500, out res);
             }
+            else if (act == "shutdown_now" || act == "shutdownnow")
+            {
+                int secs = seconds.HasValue ? Math.Max(0, Math.Min(3600, (int)Math.Round(seconds.Value))) : 5;
+                RunHidden("shutdown.exe", "/a");
+                RunHidden("shutdown.exe", "/s /t " + secs);
+                long targetMs = (long)(DateTime.UtcNow.AddSeconds(secs) - UnixEpoch).TotalMilliseconds;
+                lock (_shutdownLock)
+                {
+                    _shutdownAtMs = secs > 0 ? targetMs : 0;
+                }
+            }
             else if (act == "shutdown")
             {
                 int mins = Math.Max(1, (int)Math.Round(minutes ?? 1.0));
                 int secs = mins * 60;
+                RunHidden("shutdown.exe", "/a");
                 RunHidden("shutdown.exe", "/s /t " + secs);
                 long targetMs = (long)(DateTime.UtcNow.AddSeconds(secs) - UnixEpoch).TotalMilliseconds;
                 lock (_shutdownLock)

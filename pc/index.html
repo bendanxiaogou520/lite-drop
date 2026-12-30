@@ -1785,6 +1785,10 @@
           <svg class="svg-icon sm" viewBox="0 0 24 24"><use href="#ic-phone"/></svg>
           <span id="btnScrcpyLabel">投屏</span>
         </button>
+        <button id="btnCheckUpdate" class="btn btn-icon" type="button" title="检查新版本" style="position:relative">
+          <svg class="svg-icon" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          <span id="updateDot" style="display:none;position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--accent)"></span>
+        </button>
         <button id="btnTheme" class="btn btn-icon" type="button" title="切换深浅色">
           <svg class="svg-icon" viewBox="0 0 24 24"><use id="themeIconUse" href="#ic-sun"/></svg>
         </button>
@@ -1793,6 +1797,23 @@
   </header>
 
   <main class="container">
+    <!-- Auto-Update Banner -->
+    <div id="updateBanner" style="display:none;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--surface);border-radius:16px;padding:12px 16px;margin-bottom:14px">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+        <div style="width:32px;height:32px;border-radius:10px;background:rgba(0,122,255,0.12);color:var(--accent);display:grid;place-items:center;flex-shrink:0">
+          <svg class="svg-icon sm" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        </div>
+        <div style="min-width:0">
+          <div id="updateBannerTitle" style="font-size:14px;font-weight:600;color:var(--text)">发现新版本</div>
+          <div id="updateBannerDesc" style="font-size:12.5px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:520px">点击右侧按钮一键升级，自动保留原有配对与设置</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+        <button id="btnApplyUpdate" class="btn btn-primary" type="button">一键更新</button>
+        <button id="btnDismissUpdate" class="btn btn-soft" type="button">稍后</button>
+      </div>
+    </div>
+
     <!-- Collapsible Manual IP / Scan Drawer -->
     <div id="ipDrawer" class="ip-drawer">
       <div style="font-size:13px;color:var(--text-2)">
@@ -5123,6 +5144,71 @@
     es.addEventListener('state', (ev) => {
       try { renderState(JSON.parse(ev.data)); } catch {}
     });
+
+    // Auto-Update check & one-click apply
+    let latestUpdateInfo = null;
+    async function checkPcUpdate(manual = false) {
+      try {
+        if (manual) showToast('正在检查新版本…');
+        const info = await apiJson('/api/update/check');
+        if (info && info.ok && info.hasUpdate) {
+          latestUpdateInfo = info;
+          $('updateDot').style.display = 'block';
+          $('updateBannerTitle').textContent = `发现轻传新版本 v${info.latestVersion}（当前 v${info.currentVersion}）`;
+          const firstLine = String(info.notes || '').split(/\r?\n/).map((s) => s.replace(/^[#*\-\s]+/, '').trim()).find(Boolean);
+          $('updateBannerDesc').textContent = firstLine || '点击右侧按钮一键下载升级，自动保留原有配置与 ffmpeg';
+          $('updateBanner').style.display = 'flex';
+          if (manual) showToast(`发现新版本 v${info.latestVersion}`);
+        } else if (manual) {
+          showToast(info && info.ok ? `当前已是最新版 v${info.currentVersion}` : (info?.error || '检查更新失败'));
+        }
+      } catch (err) {
+        if (manual) showToast('检查更新失败：' + (err?.message || err));
+      }
+    }
+
+    $('btnCheckUpdate').addEventListener('click', () => checkPcUpdate(true));
+    $('btnDismissUpdate').addEventListener('click', () => { $('updateBanner').style.display = 'none'; });
+    $('btnApplyUpdate').addEventListener('click', async () => {
+      const btn = $('btnApplyUpdate');
+      btn.disabled = true;
+      btn.textContent = '正在下载更新…';
+      try {
+        const res = await apiJson('/api/update/apply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pcZipUrl: latestUpdateInfo?.pcZipUrl || '',
+            version: latestUpdateInfo?.latestVersion || '',
+          }),
+        });
+        if (!res || !res.ok) throw new Error(res?.error || '更新失败');
+        btn.textContent = '正在重启服务…';
+        showToast('更新包已就绪，正在自动重启服务…');
+        const startTs = Date.now();
+        const poll = setInterval(async () => {
+          if (Date.now() - startTs > 40000) {
+            clearInterval(poll);
+            btn.disabled = false;
+            btn.textContent = '重试更新';
+            showToast('等待重启超时，请手动刷新页面');
+            return;
+          }
+          try {
+            const st = await apiJson('/api/state');
+            if (st) {
+              clearInterval(poll);
+              location.reload();
+            }
+          } catch {}
+        }, 1200);
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = '一键更新';
+        showToast('更新失败：' + (err?.message || err));
+      }
+    });
+    setTimeout(() => checkPcUpdate(false), 2500);
   </script>
 </body>
 </html>

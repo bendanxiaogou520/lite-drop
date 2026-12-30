@@ -8,7 +8,8 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.4.0';
+const UPDATE_REPO = 'bendanxiaogou520/lite-drop';
 const UI_HOST = '127.0.0.1';
 const UI_PORT = 19876;
 const DROP_PORT = 53318;
@@ -5399,6 +5400,19 @@ const uiServer = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'GET' && pathname === '/api/update/check') {
+      const info = await checkLatestUpdate();
+      sendJson(res, info.ok ? 200 : 502, info);
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/update/apply') {
+      const body = await readJsonBody(req).catch(() => ({}));
+      const result = await applyPcUpdate(body || {});
+      sendJson(res, result.ok ? 200 : 500, result);
+      return;
+    }
+
     if (req.method === 'POST' && pathname === '/api/shutdown') {
       preemptActiveStreamSession();
       sendJson(res, 200, { ok: true });
@@ -5533,6 +5547,214 @@ process.on('SIGTERM', () => {
   preemptActiveStreamSession();
   process.exit(0);
 });
+
+// ============================================================
+// Auto-Update (GitHub Releases + China Mirror Fallback)
+// ============================================================
+let pcUpdateBusy = false;
+
+function compareSemver(a, b) {
+  const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da !== db) return da > db ? 1 : -1;
+  }
+  return 0;
+}
+
+async function fetchJsonWithTimeout(url, timeoutMs = 6000) {
+  const res = await fetch(url, {
+    headers: { 'User-Agent': `LiteDrop-PC/${APP_VERSION}`, Accept: 'application/json' },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return await res.json();
+}
+
+async function checkLatestUpdate() {
+  const sources = [
+    {
+      name: 'jsdelivr',
+      url: `https://cdn.jsdelivr.net/gh/${UPDATE_REPO}@main/latest.json?t=${Date.now()}`,
+      kind: 'manifest',
+      timeout: 5000,
+    },
+    {
+      name: 'ghfast',
+      url: `https://ghfast.top/https://raw.githubusercontent.com/${UPDATE_REPO}/main/latest.json?t=${Date.now()}`,
+      kind: 'manifest',
+      timeout: 6000,
+    },
+    {
+      name: 'github-api',
+      url: `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`,
+      kind: 'release',
+      timeout: 7000,
+    },
+  ];
+
+  let lastErr = '';
+  for (const src of sources) {
+    try {
+      const data = await fetchJsonWithTimeout(src.url, src.timeout);
+      let latestVersion = '';
+      let notes = '';
+      let pcZipUrl = '';
+      let apkUrl = '';
+      let releaseUrl = `https://github.com/${UPDATE_REPO}/releases/latest`;
+
+      if (src.kind === 'manifest') {
+        latestVersion = String(data.version || '').replace(/^v/i, '').trim();
+        notes = String(data.notes || '').trim();
+        pcZipUrl = String(data.pcZipUrl || '').trim();
+        apkUrl = String(data.apkUrl || '').trim();
+        if (data.releaseUrl) releaseUrl = String(data.releaseUrl).trim();
+      } else {
+        latestVersion = String(data.tag_name || '').replace(/^v/i, '').trim();
+        notes = String(data.body || '').trim();
+        if (data.html_url) releaseUrl = String(data.html_url).trim();
+        const assets = Array.isArray(data.assets) ? data.assets : [];
+        const zipAsset = assets.find((a) => /LiteDrop-PC-.*\.zip$/i.test(a.name || ''));
+        const apkAsset = assets.find((a) => /LiteDrop-.*\.apk$/i.test(a.name || ''));
+        if (zipAsset) pcZipUrl = zipAsset.browser_download_url || '';
+        if (apkAsset) apkUrl = apkAsset.browser_download_url || '';
+      }
+
+      if (!latestVersion) continue;
+      return {
+        ok: true,
+        source: src.name,
+        currentVersion: APP_VERSION,
+        latestVersion,
+        hasUpdate: compareSemver(latestVersion, APP_VERSION) > 0,
+        notes,
+        pcZipUrl,
+        apkUrl,
+        releaseUrl,
+      };
+    } catch (e) {
+      lastErr = `${src.name}: ${e?.message || e}`;
+    }
+  }
+  return {
+    ok: false,
+    currentVersion: APP_VERSION,
+    hasUpdate: false,
+    error: lastErr || '无法连接更新服务器',
+  };
+}
+
+function buildMirrorCandidates(rawUrl) {
+  const u = String(rawUrl || '').trim();
+  if (!u) return [];
+  const list = [];
+  if (u.startsWith('https://github.com/')) {
+    list.push(`https://ghfast.top/${u}`);
+    list.push(`https://gh-proxy.com/${u}`);
+  }
+  list.push(u);
+  return list;
+}
+
+async function downloadZipWithFallback(rawUrl, destPath) {
+  const candidates = buildMirrorCandidates(rawUrl);
+  let lastErr = 'no download url';
+  for (const url of candidates) {
+    try {
+      const res = await fetch(url, {
+        headers: { 'User-Agent': `LiteDrop-PC/${APP_VERSION}` },
+        redirect: 'follow',
+        signal: AbortSignal.timeout(45000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const ab = await res.arrayBuffer();
+      const buf = Buffer.from(ab);
+      if (buf.length < 4096 || buf[0] !== 0x50 || buf[1] !== 0x4b) {
+        throw new Error('invalid zip payload');
+      }
+      fs.mkdirSync(path.dirname(destPath), { recursive: true });
+      fs.writeFileSync(destPath, buf);
+      return { ok: true, bytes: buf.length, url };
+    } catch (e) {
+      lastErr = `${url}: ${e?.message || e}`;
+    }
+  }
+  return { ok: false, error: lastErr };
+}
+
+async function applyPcUpdate(body) {
+  if (pcUpdateBusy) return { ok: false, error: '正在更新中，请稍候' };
+  pcUpdateBusy = true;
+  try {
+    let pcZipUrl = String(body?.pcZipUrl || '').trim();
+    let targetVersion = String(body?.version || '').trim();
+    if (!pcZipUrl) {
+      const info = await checkLatestUpdate();
+      if (!info.ok || !info.pcZipUrl) {
+        return { ok: false, error: info.error || '未找到电脑端更新包' };
+      }
+      pcZipUrl = info.pcZipUrl;
+      targetVersion = info.latestVersion;
+    }
+
+    const workDir = path.join(os.tmpdir(), `litedrop-update-${Date.now()}`);
+    const zipPath = path.join(workDir, 'LiteDrop-PC.zip');
+    const dl = await downloadZipWithFallback(pcZipUrl, zipPath);
+    if (!dl.ok) {
+      return { ok: false, error: `下载更新包失败：${dl.error}` };
+    }
+
+    const psPath = path.join(workDir, 'apply-update.ps1');
+    const escapePs = (s) => String(s).replace(/'/g, "''");
+    const psScript = [
+      "$ErrorActionPreference = 'SilentlyContinue'",
+      `Start-Sleep -Milliseconds 800`,
+      `$targetDir = '${escapePs(__dirname)}'`,
+      `$zipPath = '${escapePs(zipPath)}'`,
+      `$extractDir = '${escapePs(path.join(workDir, 'extracted'))}'`,
+      `$nodeExe = '${escapePs(process.execPath)}'`,
+      `$oldPid = ${process.pid}`,
+      `$hadTray = $null -ne (Get-Process -Name PhoneStatusTray -ErrorAction SilentlyContinue)`,
+      `Stop-Process -Id $oldPid -Force -ErrorAction SilentlyContinue`,
+      `Stop-Process -Name PhoneStatusTray -Force -ErrorAction SilentlyContinue`,
+      `Start-Sleep -Milliseconds 600`,
+      `Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force`,
+      `$srcDir = if (Test-Path (Join-Path $extractDir 'pc\\server.mjs')) { Join-Path $extractDir 'pc' } else { $extractDir }`,
+      `$allowFiles = @('server.mjs','index.html','PhoneStatusTray.cs','AudioLoopbackHelper.cs','PhoneStatusTray.exe','AudioLoopbackHelper.exe','launch.ps1','launch.vbs')`,
+      `foreach ($f in $allowFiles) {`,
+      `  $src = Join-Path $srcDir $f`,
+      `  if (Test-Path $src) { Copy-Item -Path $src -Destination (Join-Path $targetDir $f) -Force }`,
+      `}`,
+      `$csc = 'C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe'`,
+      `if ((Test-Path $csc) -and -not (Test-Path (Join-Path $targetDir 'PhoneStatusTray.exe')) -and (Test-Path (Join-Path $targetDir 'PhoneStatusTray.cs'))) {`,
+      `  & $csc /nologo /target:winexe /optimize+ /utf8output /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /out:(Join-Path $targetDir 'PhoneStatusTray.exe') (Join-Path $targetDir 'PhoneStatusTray.cs')`,
+      `}`,
+      `$serverJs = Join-Path $targetDir 'server.mjs'`,
+      `Start-Process -FilePath $nodeExe -ArgumentList ('"' + $serverJs + '"') -WorkingDirectory $targetDir -WindowStyle Hidden`,
+      `if ($hadTray -and (Test-Path (Join-Path $targetDir 'PhoneStatusTray.exe'))) {`,
+      `  Start-Process -FilePath (Join-Path $targetDir 'PhoneStatusTray.exe') -WorkingDirectory $targetDir`,
+      `}`,
+      `Start-Sleep -Seconds 2`,
+      `Remove-Item -Path '${escapePs(workDir)}' -Recurse -Force -ErrorAction SilentlyContinue`,
+    ].join('\r\n');
+    fs.writeFileSync(psPath, '\uFEFF' + psScript, 'utf8');
+
+    preemptActiveStreamSession();
+    const child = spawn(
+      'powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', psPath],
+      { detached: true, stdio: 'ignore', windowsHide: true },
+    );
+    child.unref();
+    return { ok: true, updating: true, version: targetVersion || 'latest', bytes: dl.bytes };
+  } catch (e) {
+    pcUpdateBusy = false;
+    return { ok: false, error: e?.message || String(e) };
+  }
+}
 
 uiServer.on('error', (err) => {
   if (err && err.code === 'EADDRINUSE') process.exit(0);

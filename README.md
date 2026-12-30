@@ -5,7 +5,7 @@
   <p>Zero-dependency Node.js server · Windows floating drag-and-drop pill · Sub-500 KB native Android app · Full-disk browsing · Live remote &amp; UDP trackpad</p>
 
   <p>
-    <b>English</b> | <a href="./README.zh-CN.md">简体中文</a>
+    <b>English</b> | <a href="./README.zh-CN.md">简体中文</a> | <a href="./AGENT_SETUP.md">AI Agent Setup Guide</a>
   </p>
 
   <p>
@@ -19,6 +19,12 @@
 </div>
 
 ---
+
+## What's New in v2.4.0
+
+- **Instant Remote Shutdown (5-Second Countdown) with Confirmation**: Added an **Instant Shutdown** action to the Android Remote power sheet with an iOS confirmation prompt and live second-by-second countdown pill (cancellable anytime during the 5-second window). Automatically clears any prior scheduled shutdown on Windows before applying a new one.
+- **One-Click Auto-Update for Both PC & Android**: Both PC and Android now check GitHub Releases automatically (with multi-mirror fallback for fast access without a VPN). PC updates download, preserve local settings / pairing data / `ffmpeg.exe`, and restart silently with zero console windows; Android downloads the latest APK in-app with a live progress bar and launches the system installer directly.
+- **AI Agent Zero-Fluff Setup Guide (`AGENT_SETUP.md`)**: Added a structured deployment and API verification checklist tailored for AI coding agents so anyone can hand this repo to their AI assistant to set up the complete H.264 live screen + WASAPI audio + floating tray stack in one pass.
 
 ## What's New in v2.3.0
 
