@@ -181,9 +181,26 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
 
     @Override
     protected void onDestroy() {
-        super.onDestroy();
         // Keep LiteDropService alive in background so large uploads never drop
         LiteDropService.setUiCallback(null);
+        mainHandler.removeCallbacksAndMessages(null);
+        if (webView != null) {
+            try {
+                webView.stopLoading();
+                webView.destroy();
+            } catch (Exception ignored) {}
+            webView = null;
+        }
+        super.onDestroy();
+    }
+
+    private void safeEvalJs(String js) {
+        if (!webReady || webView == null || isFinishing() || isDestroyed()) return;
+        mainHandler.post(() -> {
+            if (webView != null && !isFinishing() && !isDestroyed()) {
+                webView.evaluateJavascript(js, null);
+            }
+        });
     }
 
     @Override
@@ -393,7 +410,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         int topDp = Math.round(safeTopPx / Math.max(1f, density));
         int botDp = Math.round(safeBottomPx / Math.max(1f, density));
         String js = "window.__setSafeInsets && window.__setSafeInsets(" + topDp + "," + botDp + ");";
-        mainHandler.post(() -> webView.evaluateJavascript(js, null));
+        safeEvalJs(js);
     }
 
     private JSONObject buildFallbackStateJson() {
@@ -428,13 +445,13 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
     private void pushState() {
         if (!webReady || webView == null) return;
         String payload = getActiveStateJson().toString();
-        mainHandler.post(() -> webView.evaluateJavascript("window.__onState && window.__onState(" + payload + ");", null));
+        safeEvalJs("window.__onState && window.__onState(" + payload + ");");
     }
 
     private void pushUploadProgress(JSONObject progressObj) {
         if (!webReady || webView == null || progressObj == null) return;
         String json = progressObj.toString();
-        mainHandler.post(() -> webView.evaluateJavascript("window.__onUploadProgress && window.__onUploadProgress(" + json + ");", null));
+        safeEvalJs("window.__onUploadProgress && window.__onUploadProgress(" + json + ");");
     }
 
     private void pushDownloadProgress(JSONObject progressObj) {
@@ -442,20 +459,20 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         String json = progressObj.toString();
         String js = "if(window.__onDownloadProgress)window.__onDownloadProgress(" + json + ");"
                 + "if(window.onDownloadProgress)window.onDownloadProgress(" + json + ");";
-        mainHandler.post(() -> webView.evaluateJavascript(js, null));
+        safeEvalJs(js);
     }
 
     private void pushToast(String msg) {
         if (!webReady || webView == null) return;
         String q = JSONObject.quote(msg);
-        mainHandler.post(() -> webView.evaluateJavascript("window.__onToast && window.__onToast(" + q + ");", null));
+        safeEvalJs("window.__onToast && window.__onToast(" + q + ");");
     }
 
     private void handleIncomingIntent(Intent intent) {
         if (intent == null) return;
         if (intent.getBooleanExtra("open_remote", false)) {
             if (webReady && webView != null) {
-                mainHandler.post(() -> webView.evaluateJavascript("window.__openRemoteView && window.__openRemoteView();", null));
+                safeEvalJs("window.__openRemoteView && window.__openRemoteView();");
             } else {
                 pendingOpenRemote = true;
             }

@@ -5020,17 +5020,24 @@
       sendRemoteHttp(payloadObj);
     }
 
-    function sendRemoteHttp(payloadObj) {
+    async function sendRemoteHttp(payloadObj) {
       const base = getPcBaseUrl();
-      if (!base) return;
-      fetch(base + '/api/remote/input', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-LiteDrop-Token': getToken()
-        },
-        body: JSON.stringify(payloadObj)
-      }).catch(() => {});
+      if (!base) return { ok: false, data: null };
+      try {
+        const res = await fetch(base + '/api/remote/input', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-LiteDrop-Token': getToken()
+          },
+          body: JSON.stringify(payloadObj),
+          signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined
+        });
+        const data = await res.json().catch(() => null);
+        return { ok: res.ok && (!data || data.ok !== false), data };
+      } catch {
+        return { ok: false, data: null };
+      }
     }
 
     function sendRemoteHotkey(keys) {
@@ -6933,37 +6940,75 @@
     $('shutdownNowConfirmSheet').addEventListener('click', (e) => {
       if (e.target === $('shutdownNowConfirmSheet')) $('shutdownNowConfirmSheet').classList.remove('open');
     });
-    $('btnConfirmShutdownNow').addEventListener('click', () => {
+    let shutdownReqBusy = false;
+    $('btnConfirmShutdownNow').addEventListener('click', async () => {
+      if (shutdownReqBusy) return;
+      const btn = $('btnConfirmShutdownNow');
+      shutdownReqBusy = true;
+      btn.disabled = true;
       $('shutdownNowConfirmSheet').classList.remove('open');
-      sendRemoteHttp({ cmd: 'power', action: 'shutdown_now', seconds: 5 });
-      shutdownAt = Date.now() + 5000;
-      syncShutdownUi();
-      showToast('已发送指令：电脑将在 5 秒后关机');
+      try {
+        const r = await sendRemoteHttp({ cmd: 'power', action: 'shutdown_now', seconds: 5 });
+        if (r && r.ok) {
+          shutdownAt = (r.data && Number(r.data.shutdownAt) > Date.now()) ? Number(r.data.shutdownAt) : (Date.now() + 5000);
+          syncShutdownUi();
+          showToast('已发送指令：电脑将在 5 秒后关机');
+        } else {
+          showToast('关机指令发送失败，请检查电脑连接');
+        }
+      } finally {
+        shutdownReqBusy = false;
+        btn.disabled = false;
+      }
     });
 
     document.querySelectorAll('[data-shutdown-min]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
+        if (shutdownReqBusy) return;
         const min = Number(btn.dataset.shutdownMin);
         $('shutdownSheet').classList.remove('open');
-        if (min > 0) {
-          sendRemoteHttp({ cmd: 'power', action: 'shutdown', minutes: min });
-          shutdownAt = Date.now() + min * 60000;
-          syncShutdownUi();
-          showToast(`已设定 ${min} 分钟后定时关机`);
-        } else {
-          sendRemoteHttp({ cmd: 'power', action: 'cancelShutdown' });
-          shutdownAt = 0;
-          syncShutdownUi();
-          showToast('已取消关机计划');
+        shutdownReqBusy = true;
+        try {
+          if (min > 0) {
+            const r = await sendRemoteHttp({ cmd: 'power', action: 'shutdown', minutes: min });
+            if (r && r.ok) {
+              shutdownAt = (r.data && Number(r.data.shutdownAt) > Date.now()) ? Number(r.data.shutdownAt) : (Date.now() + min * 60000);
+              syncShutdownUi();
+              showToast(`已设定 ${min} 分钟后定时关机`);
+            } else {
+              showToast('定时关机设置失败，请检查电脑连接');
+            }
+          } else {
+            const r = await sendRemoteHttp({ cmd: 'power', action: 'cancelShutdown' });
+            if (r && r.ok) {
+              shutdownAt = 0;
+              syncShutdownUi();
+              showToast('已取消关机计划');
+            } else {
+              showToast('取消关机失败，请重试');
+            }
+          }
+        } finally {
+          shutdownReqBusy = false;
         }
       });
     });
 
-    $('btnQuickCancelShutdown').addEventListener('click', () => {
-      sendRemoteHttp({ cmd: 'power', action: 'cancelShutdown' });
-      shutdownAt = 0;
-      syncShutdownUi();
-      showToast('已取消关机计划');
+    $('btnQuickCancelShutdown').addEventListener('click', async () => {
+      if (shutdownReqBusy) return;
+      shutdownReqBusy = true;
+      try {
+        const r = await sendRemoteHttp({ cmd: 'power', action: 'cancelShutdown' });
+        if (r && r.ok) {
+          shutdownAt = 0;
+          syncShutdownUi();
+          showToast('已取消关机计划');
+        } else {
+          showToast('取消关机失败，请重试');
+        }
+      } finally {
+        shutdownReqBusy = false;
+      }
     });
 
     let shutdownTickTimer = null;

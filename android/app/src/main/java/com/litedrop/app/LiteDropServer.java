@@ -282,6 +282,15 @@ public class LiteDropServer {
                 .apply();
     }
 
+    private void safePoolExecute(Runnable task) {
+        if (pool.isShutdown()) return;
+        try {
+            pool.execute(task);
+        } catch (RejectedExecutionException ree) {
+            Log.w(TAG, "Thread pool saturated, skipping background task");
+        }
+    }
+
     public boolean setManualPcIp(String rawIp) {
         String clean = rawIp == null ? "" : rawIp.trim().replaceFirst("^https?://", "").split(":")[0];
         if (!clean.isEmpty() && !clean.matches("^(\\d{1,3}\\.){3}\\d{1,3}$")) {
@@ -289,7 +298,7 @@ public class LiteDropServer {
         }
         prefs.edit().putString(KEY_MANUAL_PC_IP, clean).apply();
         if (!clean.isEmpty()) {
-            pool.execute(() -> probeSingleIp(clean));
+            safePoolExecute(() -> probeSingleIp(clean));
         }
         return true;
     }
@@ -316,18 +325,22 @@ public class LiteDropServer {
         CountDownLatch latch = new CountDownLatch(1);
         CountDownLatch allDone = new CountDownLatch(valid.size());
         for (String cand : valid) {
-            pool.execute(() -> {
-                try {
-                    if (probeSingleIp(cand)) {
-                        if (winner.compareAndSet("", cand)) {
-                            prefs.edit().putString(KEY_MANUAL_PC_IP, cand).apply();
-                            latch.countDown();
+            try {
+                pool.execute(() -> {
+                    try {
+                        if (probeSingleIp(cand)) {
+                            if (winner.compareAndSet("", cand)) {
+                                prefs.edit().putString(KEY_MANUAL_PC_IP, cand).apply();
+                                latch.countDown();
+                            }
                         }
+                    } finally {
+                        allDone.countDown();
                     }
-                } finally {
-                    allDone.countDown();
-                }
-            });
+                });
+            } catch (RejectedExecutionException ree) {
+                allDone.countDown();
+            }
         }
         try {
             if (!latch.await(1800, TimeUnit.MILLISECONDS)) {
@@ -345,7 +358,7 @@ public class LiteDropServer {
     }
 
     public void scanNow() {
-        pool.execute(() -> {
+        safePoolExecute(() -> {
             sendUdpBeacon();
             if (!probeCandidates()) {
                 fetchCloudBeaconAndProbe(true);
@@ -405,7 +418,7 @@ public class LiteDropServer {
         savePcIpHistory(ip);
         if (shouldNotify) {
             listener.onPcStateChanged(true, notifyIp, notifyName);
-            pool.execute(() -> announceToPc(ip));
+            safePoolExecute(() -> announceToPc(ip));
         }
     }
 

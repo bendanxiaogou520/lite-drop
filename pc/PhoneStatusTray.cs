@@ -391,6 +391,11 @@ namespace PhoneStatusTrayApp
             }
         }
 
+        private static readonly Font _fontApp = new Font("Microsoft YaHei UI", 8.5f, FontStyle.Bold);
+        private static readonly Font _fontTitle = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Bold);
+        private static readonly Font _fontBody = new Font("Microsoft YaHei UI", 9.0f, FontStyle.Regular);
+        private static readonly Font _fontBtn = new Font("Microsoft YaHei UI", 8.5f, FontStyle.Bold);
+
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
@@ -438,54 +443,42 @@ namespace PhoneStatusTrayApp
 
             int curY = padY;
             Rectangle appRect = new Rectangle(padX + dotSize + (int)(7 * _scale), curY, Width - padX * 2 - dotSize - closeSize - (int)(12 * _scale), (int)(18 * _scale));
-            using (Font appFont = new Font("Microsoft YaHei UI", 8.5f, FontStyle.Bold))
-            {
-                TextRenderer.DrawText(g, _appName, appFont, appRect, Color.FromArgb(99, 99, 102),
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
-            }
+            TextRenderer.DrawText(g, _appName, _fontApp, appRect, Color.FromArgb(99, 99, 102),
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
             curY += (int)(21 * _scale);
 
             bool hasTitle = !string.IsNullOrEmpty(_title) && !string.Equals(_title, _appName, StringComparison.OrdinalIgnoreCase);
             if (hasTitle)
             {
                 Rectangle titleRect = new Rectangle(padX, curY, Width - padX * 2, (int)(20 * _scale));
-                using (Font titleFont = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Bold))
-                {
-                    TextRenderer.DrawText(g, _title, titleFont, titleRect, Color.FromArgb(0, 0, 0),
-                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
-                }
+                TextRenderer.DrawText(g, _title, _fontTitle, titleRect, Color.FromArgb(0, 0, 0),
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
                 curY += (int)(22 * _scale);
             }
 
             int bodyHeight = (int)((!string.IsNullOrEmpty(_code) ? 34 : 38) * _scale);
             Rectangle bodyRect = new Rectangle(padX, curY, Width - padX * 2, bodyHeight);
-            using (Font bodyFont = new Font("Microsoft YaHei UI", 9.0f, FontStyle.Regular))
-            {
-                TextRenderer.DrawText(g, _body, bodyFont, bodyRect, Color.FromArgb(58, 58, 60),
-                    TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
-            }
+            TextRenderer.DrawText(g, _body, _fontBody, bodyRect, Color.FromArgb(58, 58, 60),
+                TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
 
             if (!string.IsNullOrEmpty(_code))
             {
                 int btnH = (int)(28 * _scale);
                 int btnY = Height - padY - btnH;
                 string btnText = _copied ? ("已复制 " + _code) : ("复制 " + _code);
-                using (Font btnFont = new Font("Microsoft YaHei UI", 8.5f, FontStyle.Bold))
+                Size measured = TextRenderer.MeasureText(btnText, _fontBtn);
+                int btnW = Math.Min(Width - padX * 2, measured.Width + (int)(22 * _scale));
+                _copyBtnRect = new Rectangle(padX, btnY, btnW, btnH);
+                Color btnBg = _copied
+                    ? Color.FromArgb(52, 199, 89)
+                    : (_hoverCopy ? Color.FromArgb(0, 108, 232) : Color.FromArgb(0, 122, 255));
+                using (GraphicsPath bp = CreateRoundRect(_copyBtnRect, btnH / 2))
+                using (SolidBrush bb = new SolidBrush(btnBg))
                 {
-                    Size measured = TextRenderer.MeasureText(btnText, btnFont);
-                    int btnW = Math.Min(Width - padX * 2, measured.Width + (int)(22 * _scale));
-                    _copyBtnRect = new Rectangle(padX, btnY, btnW, btnH);
-                    Color btnBg = _copied
-                        ? Color.FromArgb(52, 199, 89)
-                        : (_hoverCopy ? Color.FromArgb(0, 108, 232) : Color.FromArgb(0, 122, 255));
-                    using (GraphicsPath bp = CreateRoundRect(_copyBtnRect, btnH / 2))
-                    using (SolidBrush bb = new SolidBrush(btnBg))
-                    {
-                        g.FillPath(bb, bp);
-                    }
-                    TextRenderer.DrawText(g, btnText, btnFont, _copyBtnRect, Color.White,
-                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                    g.FillPath(bb, bp);
                 }
+                TextRenderer.DrawText(g, btnText, _fontBtn, _copyBtnRect, Color.White,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             }
             else
             {
@@ -3696,8 +3689,10 @@ namespace PhoneStatusTrayApp
                     break;
 
                 case "power":
-                    HandlePowerCommand(cmd.action ?? "", cmd.minutes, cmd.seconds);
-                    break;
+                    long powerShutdownAt;
+                    bool powerOk = HandlePowerCommand(cmd.action ?? "", cmd.minutes, cmd.seconds, out powerShutdownAt);
+                    WriteJson(resp, powerOk ? 200 : 500, new { ok = powerOk, shutdownAt = powerShutdownAt });
+                    return;
 
                 default:
                     WriteJson(resp, 400, new { ok = false, error = "unknown_cmd" });
@@ -4276,12 +4271,14 @@ namespace PhoneStatusTrayApp
             }
         }
 
-        private void HandlePowerCommand(string action, double? minutes, double? seconds = null)
+        private bool HandlePowerCommand(string action, double? minutes, double? seconds, out long shutdownAtMs)
         {
+            shutdownAtMs = 0;
             string act = (action ?? "").Trim().ToLowerInvariant();
             if (act == "lock")
             {
                 LockWorkStation();
+                return true;
             }
             else if (act == "sleep" || act == "suspend")
             {
@@ -4290,43 +4287,52 @@ namespace PhoneStatusTrayApp
                     Thread.Sleep(150);
                     try { SetSuspendState(false, true, false); } catch { }
                 });
+                return true;
             }
             else if (act == "screenoff")
             {
                 IntPtr res;
                 SendMessageTimeout((IntPtr)0xFFFF, 0x0112, (IntPtr)0xF170, (IntPtr)2, 0x0002, 1500, out res);
+                return true;
             }
             else if (act == "shutdown_now" || act == "shutdownnow")
             {
                 int secs = seconds.HasValue ? Math.Max(0, Math.Min(3600, (int)Math.Round(seconds.Value))) : 5;
-                RunHidden("shutdown.exe", "/a");
-                RunHidden("shutdown.exe", "/s /t " + secs);
-                long targetMs = (long)(DateTime.UtcNow.AddSeconds(secs) - UnixEpoch).TotalMilliseconds;
                 lock (_shutdownLock)
                 {
+                    RunHidden("shutdown.exe", "/a");
+                    RunHidden("shutdown.exe", "/s /t " + secs);
+                    long targetMs = (long)(DateTime.UtcNow.AddSeconds(secs) - UnixEpoch).TotalMilliseconds;
                     _shutdownAtMs = secs > 0 ? targetMs : 0;
+                    shutdownAtMs = _shutdownAtMs;
                 }
+                return true;
             }
             else if (act == "shutdown")
             {
                 int mins = Math.Max(1, (int)Math.Round(minutes ?? 1.0));
                 int secs = mins * 60;
-                RunHidden("shutdown.exe", "/a");
-                RunHidden("shutdown.exe", "/s /t " + secs);
-                long targetMs = (long)(DateTime.UtcNow.AddSeconds(secs) - UnixEpoch).TotalMilliseconds;
                 lock (_shutdownLock)
                 {
+                    RunHidden("shutdown.exe", "/a");
+                    RunHidden("shutdown.exe", "/s /t " + secs);
+                    long targetMs = (long)(DateTime.UtcNow.AddSeconds(secs) - UnixEpoch).TotalMilliseconds;
                     _shutdownAtMs = targetMs;
+                    shutdownAtMs = _shutdownAtMs;
                 }
+                return true;
             }
             else if (act == "cancelshutdown" || act == "cancel")
             {
-                RunHidden("shutdown.exe", "/a");
                 lock (_shutdownLock)
                 {
+                    RunHidden("shutdown.exe", "/a");
                     _shutdownAtMs = 0;
+                    shutdownAtMs = 0;
                 }
+                return true;
             }
+            return false;
         }
 
         private static void RunHidden(string exe, string args)

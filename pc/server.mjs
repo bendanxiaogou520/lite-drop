@@ -1037,7 +1037,12 @@ function buildStatePayload() {
 
 function broadcastSse(event, data) {
   const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-  for (const res of sseClients) {
+  for (const res of [...sseClients]) {
+    if (res.destroyed || res.writableEnded || res.writableLength > 262144) {
+      sseClients.delete(res);
+      try { res.destroy(); } catch {}
+      continue;
+    }
     try {
       res.write(payload);
     } catch {
@@ -1045,6 +1050,17 @@ function broadcastSse(event, data) {
     }
   }
 }
+
+setInterval(() => {
+  for (const res of [...sseClients]) {
+    if (res.destroyed || res.writableEnded || res.writableLength > 262144) {
+      sseClients.delete(res);
+      try { res.destroy(); } catch {}
+      continue;
+    }
+    try { res.write(': ping\n\n'); } catch { sseClients.delete(res); }
+  }
+}, 25000).unref();
 
 function setCorsHeaders(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -2296,7 +2312,7 @@ function forceKillProcessTree(proc) {
         });
         killer.unref();
       } catch {}
-    }, 280);
+    }, 280).unref();
   }
 }
 
@@ -2334,6 +2350,7 @@ function destroyStreamSession(session) {
 }
 
 let activeStreamGen = 0;
+let activeMjpegGen = 0;
 
 function preemptActiveStreamSession() {
   if (activeStreamSession) {
@@ -2470,7 +2487,7 @@ function buildFfmpegStreamArgs({ mode, preset, displayIndex, displayGeom, withAu
   return args;
 }
 
-function startFfmpegPipeline({ ffmpegPath, audioPath, mode, preset, displayIndex, displayGeom, withAudio, startupTimeoutMs = 4_000 }) {
+function startFfmpegPipeline({ ffmpegPath, audioPath, mode, preset, displayIndex, displayGeom, withAudio, startupTimeoutMs = 4_000, isCancelled = null }) {
   return new Promise((resolve, reject) => {
     const args = buildFfmpegStreamArgs({ mode, preset, displayIndex, displayGeom, withAudio });
     const ffmpegProc = spawn(ffmpegPath, args, {
@@ -2493,9 +2510,27 @@ function startFfmpegPipeline({ ffmpegPath, audioPath, mode, preset, displayIndex
 
     let settled = false;
     let stderrTail = '';
+    const cleanupTimers = () => {
+      clearTimeout(timer);
+      if (cancelPoll) clearInterval(cancelPoll);
+    };
+    const cancelPoll = typeof isCancelled === 'function'
+      ? setInterval(() => {
+          if (settled) return;
+          if (isCancelled()) {
+            settled = true;
+            cleanupTimers();
+            forceKillProcessTree(audioProc);
+            forceKillProcessTree(ffmpegProc);
+            reject(new Error('编码器启动已取消'));
+          }
+        }, 120)
+      : null;
+
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
+      cleanupTimers();
       forceKillProcessTree(audioProc);
       forceKillProcessTree(ffmpegProc);
       reject(new Error(`编码器启动超时 (${mode}): ${stderrTail.trim().slice(-200)}`));
@@ -2509,7 +2544,7 @@ function startFfmpegPipeline({ ffmpegPath, audioPath, mode, preset, displayIndex
       if (settled) return;
       if (!firstChunk || firstChunk.length === 0) return;
       settled = true;
-      clearTimeout(timer);
+      cleanupTimers();
       ffmpegProc.stdout.removeListener('data', onFirstChunk);
       resolve({ ffmpegProc, audioProc, firstChunk, mode });
     };
@@ -2519,7 +2554,7 @@ function startFfmpegPipeline({ ffmpegPath, audioPath, mode, preset, displayIndex
     ffmpegProc.on('error', (err) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      cleanupTimers();
       forceKillProcessTree(audioProc);
       reject(err);
     });
@@ -2527,7 +2562,7 @@ function startFfmpegPipeline({ ffmpegPath, audioPath, mode, preset, displayIndex
     ffmpegProc.on('exit', (code) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      cleanupTimers();
       forceKillProcessTree(audioProc);
       reject(new Error(`编码器退出 (${mode}, code=${code}): ${stderrTail.trim().slice(-240)}`));
     });
@@ -2582,6 +2617,7 @@ async function handleRemoteStream(req, res, reqUrl, withCors) {
         displayGeom,
         withAudio,
         startupTimeoutMs: mode === 'nvenc_dda' ? 3_500 : 4_500,
+        isCancelled: () => clientClosed || res.destroyed || myGen !== activeStreamGen,
       });
       if (clientClosed || res.destroyed || myGen !== activeStreamGen) {
         forceKillProcessTree(pipeline.audioProc);
@@ -2701,6 +2737,11 @@ async function handleRemoteStream(req, res, reqUrl, withCors) {
   pipeline.ffmpegProc.on('error', () => {
     if (!session.destroyed) destroyStreamSession(session);
   });
+  if (pipeline.audioProc) {
+    pipeline.audioProc.on('exit', () => {
+      if (!session.destroyed) destroyStreamSession(session);
+    });
+  }
 
   req.on('close', scheduleSessionSleep);
   res.on('close', scheduleSessionSleep);
@@ -2765,6 +2806,7 @@ async function handleRemoteRoutes(req, res, reqUrl, withCors) {
     const display = Math.max(0, Math.min(8, parseInt(reqUrl.searchParams.get('display') || '0', 10) || 0));
     const cursor = reqUrl.searchParams.get('cursor') === '0' ? '0' : '1';
     const intervalMs = Math.max(25, Math.round(1000 / fps));
+    const myMjpegGen = ++activeMjpegGen;
 
     if (withCors) setCorsHeaders(res);
     res.writeHead(200, {
@@ -2777,13 +2819,18 @@ async function handleRemoteRoutes(req, res, reqUrl, withCors) {
     const stop = () => { stopped = true; };
     req.on('close', stop);
     res.on('close', stop);
+    res.on('error', stop);
 
     (async () => {
-      while (!stopped && !res.destroyed && !res.writableEnded) {
+      while (!stopped && !res.destroyed && !res.writableEnded && myMjpegGen === activeMjpegGen) {
+        if (res.writableLength > 2 * 1024 * 1024) {
+          stopped = true;
+          break;
+        }
         const t0 = Date.now();
         try {
           const result = await requestTrayBridge(`/screen?q=${q}&scale=${scale}&display=${display}&cursor=${cursor}`, { timeoutMs: 2500 });
-          if (stopped || res.destroyed || res.writableEnded) break;
+          if (stopped || res.destroyed || res.writableEnded || myMjpegGen !== activeMjpegGen) break;
           if (result.status === 200 && result.body.length > 0) {
             const header = `--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ${result.body.length}\r\n\r\n`;
             res.write(header);
@@ -2791,7 +2838,7 @@ async function handleRemoteRoutes(req, res, reqUrl, withCors) {
             res.write('\r\n');
           }
         } catch {
-          if (stopped) break;
+          if (stopped || myMjpegGen !== activeMjpegGen) break;
           await new Promise((r) => setTimeout(r, 300));
           continue;
         }
@@ -4889,7 +4936,10 @@ const uiServer = http.createServer(async (req, res) => {
       });
       res.write(`event: state\ndata: ${JSON.stringify(buildStatePayload())}\n\n`);
       sseClients.add(res);
-      req.on('close', () => sseClients.delete(res));
+      const dropSse = () => sseClients.delete(res);
+      req.on('close', dropSse);
+      res.on('close', dropSse);
+      res.on('error', dropSse);
       return;
     }
 

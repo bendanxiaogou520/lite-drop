@@ -107,7 +107,11 @@ public class LiteDropNotifService extends NotificationListenerService {
     private static volatile long lastRebindAttemptAt = 0L;
     private static volatile LiteDropNotifService activeInstance = null;
 
-    private final ExecutorService pushExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService pushExecutor = new java.util.concurrent.ThreadPoolExecutor(
+            1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+            new java.util.concurrent.ArrayBlockingQueue<>(32),
+            new java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy()
+    );
     private final Object dedupLock = new Object();
     private String lastDedupKey = "";
     private long lastDedupTs = 0L;
@@ -319,7 +323,11 @@ public class LiteDropNotifService extends NotificationListenerService {
         String appName = resolveAppName(pkg);
         long postTs = sbn.getPostTime() > 0 ? sbn.getPostTime() : now;
 
-        pushExecutor.execute(() -> postToPc(pkg, appName, title, text, code, postTs));
+        if (!pushExecutor.isShutdown()) {
+            try {
+                pushExecutor.execute(() -> postToPc(pkg, appName, title, text, code, postTs));
+            } catch (java.util.concurrent.RejectedExecutionException ignored) {}
+        }
     }
 
     static String extractVerificationCode(String title, String text) {
@@ -454,16 +462,17 @@ public class LiteDropNotifService extends NotificationListenerService {
                 os.write(bytes);
             }
             int status = conn.getResponseCode();
-            InputStream is = status >= 200 && status < 400 ? conn.getInputStream() : conn.getErrorStream();
             String respText = "";
-            if (is != null) {
-                ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                byte[] buf = new byte[1024];
-                int n;
-                while ((n = is.read(buf)) != -1) {
-                    baos.write(buf, 0, n);
+            try (InputStream is = status >= 200 && status < 400 ? conn.getInputStream() : conn.getErrorStream()) {
+                if (is != null) {
+                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                    byte[] buf = new byte[1024];
+                    int n;
+                    while ((n = is.read(buf)) != -1) {
+                        baos.write(buf, 0, n);
+                    }
+                    respText = baos.toString("UTF-8");
                 }
-                respText = baos.toString("UTF-8");
             }
             if (status == 200 && !TextUtils.isEmpty(respText)) {
                 return new JSONObject(respText);
@@ -487,6 +496,7 @@ public class LiteDropNotifService extends NotificationListenerService {
     }
 
     private void postToPc(String pkg, String appName, String title, String text, String code, long ts) {
+        if (System.currentTimeMillis() - ts > 30_000L) return;
         String base = resolvePcBaseUrl();
         if (TextUtils.isEmpty(base)) return;
         postPayloadToPc(base, pkg, appName, title, text, code, ts);

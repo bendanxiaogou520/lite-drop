@@ -459,6 +459,7 @@ namespace AudioLoopbackHelperApp
                     return !_stopRequested;
                 };
 
+                int reinitBackoffMs = 100;
                 while (!_stopRequested)
                 {
                     if (durationMs > 0 && (totalFramesWritten >= targetTotalFrames || sw.ElapsedMilliseconds >= durationMs + 50))
@@ -477,7 +478,8 @@ namespace AudioLoopbackHelperApp
                             return 1;
                         }
                         if (!emitSilenceForDeficit()) break;
-                        Thread.Sleep(50);
+                        Thread.Sleep(reinitBackoffMs);
+                        reinitBackoffMs = Math.Min(1000, reinitBackoffMs * 2);
                         continue;
                     }
 
@@ -492,7 +494,8 @@ namespace AudioLoopbackHelperApp
                             return 1;
                         }
                         if (!emitSilenceForDeficit()) break;
-                        Thread.Sleep(50);
+                        Thread.Sleep(reinitBackoffMs);
+                        reinitBackoffMs = Math.Min(1000, reinitBackoffMs * 2);
                         continue;
                     }
 
@@ -508,7 +511,8 @@ namespace AudioLoopbackHelperApp
                             return 1;
                         }
                         if (!emitSilenceForDeficit()) break;
-                        Thread.Sleep(50);
+                        Thread.Sleep(reinitBackoffMs);
+                        reinitBackoffMs = Math.Min(1000, reinitBackoffMs * 2);
                         continue;
                     }
                     captureClient = (IAudioCaptureClient)capObj;
@@ -523,11 +527,13 @@ namespace AudioLoopbackHelperApp
                             return 1;
                         }
                         if (!emitSilenceForDeficit()) break;
-                        Thread.Sleep(50);
+                        Thread.Sleep(reinitBackoffMs);
+                        reinitBackoffMs = Math.Min(1000, reinitBackoffMs * 2);
                         continue;
                     }
                     started = true;
                     hasInitializedOnce = true;
+                    reinitBackoffMs = 100;
 
                     double resampleStep = (double)fmtInfo.SampleRate / (double)OUT_SAMPLE_RATE;
                     double resamplePos = 0.0;
@@ -545,14 +551,10 @@ namespace AudioLoopbackHelperApp
 
                         uint packetFrames = 0;
                         hr = captureClient.GetNextPacketSize(out packetFrames);
-                        if (hr == AUDCLNT_E_DEVICE_INVALIDATED)
-                        {
-                            Console.Error.WriteLine("[AudioLoopbackHelper] Default audio device invalidated (0x88890004), reinitializing...");
-                            needReinit = true;
-                            break;
-                        }
                         if (hr != 0)
                         {
+                            Console.Error.WriteLine("[AudioLoopbackHelper] GetNextPacketSize hr=0x" + hr.ToString("X8") + ", reinitializing...");
+                            needReinit = true;
                             break;
                         }
 
@@ -566,14 +568,10 @@ namespace AudioLoopbackHelperApp
                             ulong qpcPos;
 
                             hr = captureClient.GetBuffer(out dataPtr, out numFrames, out flags, out devPos, out qpcPos);
-                            if (hr == AUDCLNT_E_DEVICE_INVALIDATED)
-                            {
-                                Console.Error.WriteLine("[AudioLoopbackHelper] Default audio device invalidated in GetBuffer (0x88890004), reinitializing...");
-                                needReinit = true;
-                                break;
-                            }
                             if (hr != 0)
                             {
+                                Console.Error.WriteLine("[AudioLoopbackHelper] GetBuffer hr=0x" + hr.ToString("X8") + ", reinitializing...");
+                                needReinit = true;
                                 break;
                             }
 
@@ -703,13 +701,12 @@ namespace AudioLoopbackHelperApp
                             }
 
                             hr = captureClient.GetNextPacketSize(out packetFrames);
-                            if (hr == AUDCLNT_E_DEVICE_INVALIDATED)
+                            if (hr != 0)
                             {
-                                Console.Error.WriteLine("[AudioLoopbackHelper] Default audio device invalidated (0x88890004), reinitializing...");
+                                Console.Error.WriteLine("[AudioLoopbackHelper] GetNextPacketSize(loop) hr=0x" + hr.ToString("X8") + ", reinitializing...");
                                 needReinit = true;
                                 break;
                             }
-                            if (hr != 0) break;
                         }
 
                         if (_stopRequested || needReinit) break;
