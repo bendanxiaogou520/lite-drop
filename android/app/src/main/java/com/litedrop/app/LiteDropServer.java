@@ -8,6 +8,10 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.media.MediaScannerConnection;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.BatteryManager;
@@ -69,7 +73,7 @@ public class LiteDropServer {
     private static final String TAG = "LiteDropServer";
     public static final int DROP_PORT = 53318;
     public static final int UDP_INPUT_PORT = 53319;
-    public static final String VERSION = "2.3.0";
+    public static final String VERSION = "2.5.0";
     public static final String TOKEN = "litedrop-lan-v1";
     private static final String BEACON_RAW_URL = "";
     private static final String PREFS_NAME = "litedrop_prefs";
@@ -183,6 +187,9 @@ public class LiteDropServer {
     private volatile long lastCloudBeaconAt = 0L;
     private volatile long lastAnnounceAt = 0L;
     private volatile String lastLocalIpsKey = "";
+    private volatile boolean powerSleepMode = false;
+    private final Object sleepWakeLock = new Object();
+    private ConnectivityManager.NetworkCallback networkCallback;
 
     public LiteDropServer(Context ctx, Listener listener) {
         this.context = ctx.getApplicationContext();
@@ -190,11 +197,19 @@ public class LiteDropServer {
         this.prefs = this.context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
     }
 
+    public boolean isPowerSleepMode() {
+        return powerSleepMode;
+    }
+
     public void start() {
         if (running) return;
         running = true;
         cleanupStaleChunkDirs(CHUNK_STALE_MAX_AGE_MS);
-        acquireMulticastLock();
+        registerNetworkCallback();
+        updatePowerSleepState(false);
+        if (!powerSleepMode) {
+            acquireMulticastLock();
+        }
         pool.execute(this::runHttpServer);
         pool.execute(this::runUdpDiscovery);
         pool.execute(this::runUdpBeaconLoop);
@@ -203,6 +218,10 @@ public class LiteDropServer {
 
     public void stop() {
         running = false;
+        unregisterNetworkCallback();
+        synchronized (sleepWakeLock) {
+            sleepWakeLock.notifyAll();
+        }
         ServerSocket ss = serverSocket;
         serverSocket = null;
         try { if (ss != null) ss.close(); } catch (Exception ignored) {}
@@ -212,9 +231,7 @@ public class LiteDropServer {
         DatagramSocket uis = udpInputSocket;
         udpInputSocket = null;
         try { if (uis != null) uis.close(); } catch (Exception ignored) {}
-        try {
-            if (multicastLock != null && multicastLock.isHeld()) multicastLock.release();
-        } catch (Exception ignored) {}
+        releaseMulticastLock();
         LiteDropMediaFs.handleRing(context, true);
         pool.shutdownNow();
         udpInputPool.shutdownNow();
@@ -224,11 +241,126 @@ public class LiteDropServer {
         try {
             WifiManager wm = (WifiManager) context.getSystemService(Context.WIFI_SERVICE);
             if (wm != null) {
-                multicastLock = wm.createMulticastLock("litedrop_udp");
-                multicastLock.setReferenceCounted(false);
-                multicastLock.acquire();
+                if (multicastLock == null) {
+                    multicastLock = wm.createMulticastLock("litedrop_udp");
+                    multicastLock.setReferenceCounted(false);
+                }
+                if (!multicastLock.isHeld()) {
+                    multicastLock.acquire();
+                }
             }
         } catch (Exception ignored) {}
+    }
+
+    private void releaseMulticastLock() {
+        try {
+            if (multicastLock != null && multicastLock.isHeld()) {
+                multicastLock.release();
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private boolean hasLanOrVpnNetwork() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm != null) {
+                Network[] nets = cm.getAllNetworks();
+                if (nets != null) {
+                    for (Network n : nets) {
+                        NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+                        if (nc == null) continue;
+                        if (nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                                || nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                                || nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return !getLocalIps().isEmpty();
+    }
+
+    private void updatePowerSleepState(boolean triggerScanOnWake) {
+        boolean shouldSleep = !hasLanOrVpnNetwork();
+        boolean prev = powerSleepMode;
+        powerSleepMode = shouldSleep;
+        if (shouldSleep) {
+            releaseMulticastLock();
+            if (!prev) {
+                Log.i(TAG, "No Wi-Fi/VPN detected — entering low-power sleep mode");
+                boolean shouldNotifyOffline = false;
+                synchronized (pcStateLock) {
+                    if (reportedOnline) {
+                        reportedOnline = false;
+                        reportedPcIp = "";
+                        shouldNotifyOffline = true;
+                    }
+                }
+                if (shouldNotifyOffline) {
+                    listener.onPcStateChanged(false, "", "");
+                }
+            }
+        } else {
+            acquireMulticastLock();
+            if (prev) {
+                Log.i(TAG, "Wi-Fi/VPN restored — waking up from low-power sleep mode");
+                synchronized (sleepWakeLock) {
+                    sleepWakeLock.notifyAll();
+                }
+                if (triggerScanOnWake) {
+                    scanNow();
+                }
+            }
+        }
+    }
+
+    private void registerNetworkCallback() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return;
+            NetworkRequest req = new NetworkRequest.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                    .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+                    .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+                    .build();
+            ConnectivityManager.NetworkCallback cb = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    updatePowerSleepState(true);
+                }
+
+                @Override
+                public void onLost(Network network) {
+                    updatePowerSleepState(false);
+                }
+
+                @Override
+                public void onCapabilitiesChanged(Network network, NetworkCapabilities nc) {
+                    updatePowerSleepState(true);
+                }
+            };
+            cm.registerNetworkCallback(req, cb);
+            networkCallback = cb;
+        } catch (Exception e) {
+            Log.w(TAG, "registerNetworkCallback failed: " + e.getMessage());
+        }
+    }
+
+    private void unregisterNetworkCallback() {
+        ConnectivityManager.NetworkCallback cb = networkCallback;
+        networkCallback = null;
+        if (cb == null) return;
+        try {
+            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm != null) cm.unregisterNetworkCallback(cb);
+        } catch (Exception ignored) {}
+    }
+
+    private void waitQuietly(long ms) throws InterruptedException {
+        synchronized (sleepWakeLock) {
+            sleepWakeLock.wait(ms);
+        }
     }
 
     public boolean isPcOnline() {
@@ -1551,8 +1683,12 @@ public class LiteDropServer {
 
     private void runUdpBeaconLoop() {
         while (running) {
+            if (powerSleepMode) {
+                try { waitQuietly(60000L); } catch (InterruptedException e) { break; }
+                continue;
+            }
             sendUdpBeacon();
-            try { Thread.sleep(3000); } catch (InterruptedException e) { break; }
+            try { waitQuietly(3000L); } catch (InterruptedException e) { break; }
         }
     }
 
@@ -1632,6 +1768,11 @@ public class LiteDropServer {
 
     private void runProbeLoop() {
         while (running) {
+            updatePowerSleepState(false);
+            if (powerSleepMode) {
+                try { waitQuietly(60000L); } catch (InterruptedException e) { break; }
+                continue;
+            }
             List<String> localIps = getLocalIps();
             String ipKey = String.join(",", localIps);
             boolean networkChanged = !ipKey.equals(lastLocalIpsKey);
@@ -1660,7 +1801,7 @@ public class LiteDropServer {
                     listener.onPcStateChanged(false, "", "");
                 }
             }
-            try { Thread.sleep(4000); } catch (InterruptedException e) { break; }
+            try { waitQuietly(4000L); } catch (InterruptedException e) { break; }
         }
     }
 

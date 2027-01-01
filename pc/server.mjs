@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const APP_VERSION = '2.4.1';
+const APP_VERSION = '2.5.0';
 const UPDATE_REPO = 'bendanxiaogou520/lite-drop';
 const UI_HOST = '127.0.0.1';
 const UI_PORT = 19876;
@@ -350,22 +350,40 @@ async function wakePhoneAppViaAdb() {
       }
       if (!serial) return false;
 
-      const svcRes = await execCmd(
+      // LiteDrop 2.5: Pure silent wake via explicit broadcast + NotificationListener allowlist.
+      // Never launches MainActivity or forces a persistent foreground notification.
+      await execCmd(
         adb,
-        ['-s', serial, 'shell', 'am', 'start-foreground-service', '-n', 'com.litedrop.app/.LiteDropService'],
+        [
+          '-s',
+          serial,
+          'shell',
+          'am',
+          'broadcast',
+          '-n',
+          'com.litedrop.app/.LiteDropBootReceiver',
+          '-a',
+          'com.litedrop.app.ACTION_WAKE_SILENT',
+          '--receiver-include-background',
+        ],
         4_000,
       );
-      const out = `${svcRes.stdout} ${svcRes.stderr}`;
-      if (svcRes.code !== 0 || /Error|Exception|not allowed/i.test(out)) {
-        await execCmd(
-          adb,
-          ['-s', serial, 'shell', 'am', 'start', '-n', 'com.litedrop.app/.MainActivity'],
-          4_000,
-        );
-      }
+      await execCmd(
+        adb,
+        [
+          '-s',
+          serial,
+          'shell',
+          'cmd',
+          'notification',
+          'allow_listener',
+          LITEDROP_NOTIF_LISTENER_COMPONENT,
+        ],
+        3_000,
+      );
 
       for (let i = 0; i < 6; i++) {
-        await new Promise((r) => setTimeout(r, 450));
+        await new Promise((r) => setTimeout(r, 400));
         await probeKnownPhones({ includeDeep: false });
         if (isPhoneOnline()) return true;
       }
@@ -912,6 +930,8 @@ async function probeKnownPhones({ includeDeep = true } = {}) {
   return activeProbePromise;
 }
 
+let lastAutoSilentWakeAt = 0;
+
 async function heartbeatTick() {
   checkLanIpChanges();
   if (isProbing) return;
@@ -939,6 +959,10 @@ async function heartbeatTick() {
 
   if (Date.now() - lastDeepProbeAt >= 30_000) {
     await probeKnownPhones({ includeDeep: true });
+    if (!isPhoneOnline() && Date.now() - lastAutoSilentWakeAt >= 90_000) {
+      lastAutoSilentWakeAt = Date.now();
+      wakePhoneAppViaAdb().catch(() => {});
+    }
   }
 }
 

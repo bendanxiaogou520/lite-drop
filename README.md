@@ -20,6 +20,13 @@
 
 ---
 
+## What's New in v2.5.0
+
+- **Zero-Card Seamless Background Direct Link (Android)**: Decoupled `LiteDropEngine` from the foreground service and hosted it directly inside the system-managed `NotificationListenerService` channel—your phone now stays connected to your PC for battery telemetry, instant file receiving, gallery/file browsing, and notification mirroring **even after swiping LiteDrop away from Recent Apps or right after reboot**, with **zero persistent notification bar clutter** (temporary progress notifications appear only during active transfers and dismiss automatically when done).
+- **Boot Auto-Start & Cellular Auto-Sleep**: Added `LiteDropBootReceiver` (`BOOT_COMPLETED` / `MY_PACKAGE_REPLACED` / silent wake) and `ConnectivityManager.NetworkCallback` awareness—when leaving Wi-Fi/VPN onto pure cellular data, the LAN discovery loops release the multicast lock and enter low-power sleep automatically, waking instantly once back on Wi-Fi or Tailscale.
+- **Seamless Background Toggle & 2-Point Health Check UI**: Added a dedicated Apple iOS HIG **Seamless Background** switch with live green-dot indicators for **System Stealth Channel** and **Battery Whitelist** (one tap to open the exact Android setting).
+- **Pure Silent ADB Fallback Wake (PC)**: Upgraded `pc/server.mjs` to wake deeply frozen phones via explicit background broadcast (`ACTION_WAKE_SILENT`) without ever popping open `MainActivity` on your phone screen.
+
 ## What's New in v2.4.0
 
 - **Instant Remote Shutdown (5-Second Countdown) with Confirmation**: Added an **Instant Shutdown** action to the Android Remote power sheet with an iOS confirmation prompt and live second-by-second countdown pill (cancellable anytime during the 5-second window). Automatically clears any prior scheduled shutdown on Windows before applying a new one.

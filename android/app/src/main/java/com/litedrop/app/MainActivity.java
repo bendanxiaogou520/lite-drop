@@ -52,7 +52,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
-public class MainActivity extends Activity implements LiteDropService.UiCallback {
+public class MainActivity extends Activity implements LiteDropService.UiCallback, LiteDropEngine.EngineCallback {
 
     private static final String TAG = "MainActivity";
     private static final String PREFS_UI = "litedrop_ui_prefs";
@@ -133,6 +133,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         webView.loadUrl("file:///android_asset/index.html");
 
         LiteDropService.setUiCallback(this);
+        LiteDropEngine.getInstance(this).setUiCallback(this);
         handleIncomingIntent(getIntent());
     }
 
@@ -146,8 +147,10 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
             applyPreferredHighRefreshRate();
         }
         ensureBackgroundService();
+        LiteDropEngine eng = LiteDropEngine.getInstance(this);
+        eng.setActivityInForeground(true);
+        eng.setUiCallback(this);
         if (LiteDropNotifService.isNotificationAccessEnabled(this)
-                && LiteDropNotifService.isMirrorEnabled(this)
                 && !LiteDropNotifService.isListenerConnected()) {
             LiteDropNotifService.ensureListenerBound(this, false);
             mainHandler.postDelayed(this::pushState, 800L);
@@ -168,6 +171,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         if (webReady && webView != null) {
             webView.evaluateJavascript("window.__onAppPause && window.__onAppPause();", null);
         }
+        LiteDropEngine.getInstance(this).setActivityInForeground(false);
         super.onPause();
     }
 
@@ -181,8 +185,13 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
 
     @Override
     protected void onDestroy() {
-        // Keep LiteDropService alive in background so large uploads never drop
+        // Keep LiteDropEngine alive silently in background when seamless mode is enabled
         LiteDropService.setUiCallback(null);
+        LiteDropEngine eng = LiteDropEngine.peekInstance();
+        if (eng != null) {
+            eng.setUiCallback(null);
+            eng.setActivityInForeground(false);
+        }
         mainHandler.removeCallbacksAndMessages(null);
         if (webView != null) {
             try {
@@ -290,7 +299,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
     }
 
     private void ensureBackgroundService() {
-        startServiceSafely(new Intent(this, LiteDropService.class));
+        LiteDropEngine.getInstance(this).ensureRunning();
     }
 
     private void startServiceSafely(Intent svcIntent) {
@@ -439,7 +448,8 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
 
     private JSONObject getActiveStateJson() {
         LiteDropService svc = LiteDropService.getInstance();
-        return svc != null ? svc.buildStateJson() : buildFallbackStateJson();
+        if (svc != null) return svc.buildStateJson();
+        return LiteDropEngine.getInstance(this).buildStateJson(new JSONArray(), new JSONArray());
     }
 
     private void pushState() {
@@ -483,10 +493,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
             String raw = intent.getData().toString();
             if (raw.startsWith("litedrop://pair")) {
                 mainHandler.postDelayed(() -> {
-                    LiteDropService svc = LiteDropService.getInstance();
-                    if (svc != null) {
-                        svc.applyPairPayload(raw);
-                    }
+                    LiteDropEngine.getInstance(MainActivity.this).applyPairPayload(raw);
                 }, 300);
                 return;
             }
@@ -576,7 +583,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         }
     }
 
-    // ---- LiteDropService.UiCallback ----
+    // ---- LiteDropService.UiCallback & LiteDropEngine.EngineCallback ----
     @Override
     public void onStateChanged() {
         pushState();
@@ -585,6 +592,21 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
     @Override
     public void onToast(String msg) {
         pushToast(msg);
+    }
+
+    @Override
+    public void onEngineStateChanged() {
+        pushState();
+    }
+
+    @Override
+    public void onEngineToast(String msg) {
+        pushToast(msg);
+    }
+
+    @Override
+    public void onEnginePcOnline(String pcIp, String pcName) {
+        pushState();
     }
 
     @Override
@@ -605,8 +627,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
 
         @JavascriptInterface
         public String getPcBaseUrl() {
-            LiteDropService svc = LiteDropService.getInstance();
-            return svc != null ? svc.getPcBaseUrl() : "";
+            return LiteDropEngine.getInstance(MainActivity.this).getPcBaseUrl();
         }
 
         @JavascriptInterface
@@ -618,18 +639,60 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         public String getPcInfo() {
             JSONObject o = new JSONObject();
             try {
-                LiteDropService svc = LiteDropService.getInstance();
-                boolean online = svc != null && svc.isPcOnline();
-                String ip = svc != null ? svc.getPcIp() : "";
+                LiteDropEngine eng = LiteDropEngine.getInstance(MainActivity.this);
+                boolean online = eng.isPcOnline();
+                String ip = eng.getPcIp();
                 o.put("online", online);
                 o.put("ip", ip);
-                o.put("name", svc != null ? svc.getPcName() : "");
-                o.put("baseUrl", svc != null ? svc.getPcBaseUrl() : "");
+                o.put("name", eng.getPcName());
+                o.put("baseUrl", eng.getPcBaseUrl());
                 o.put("token", LiteDropServer.TOKEN);
                 o.put("port", LiteDropServer.DROP_PORT);
                 o.put("udpPort", LiteDropServer.UDP_INPUT_PORT);
             } catch (Exception ignored) {}
             return o.toString();
+        }
+
+        @JavascriptInterface
+        public boolean isSeamlessBgEnabled() {
+            return LiteDropEngine.isSeamlessBgEnabled(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setSeamlessBgEnabled(boolean enabled) {
+            LiteDropEngine.setSeamlessBgEnabled(MainActivity.this, enabled);
+            pushState();
+        }
+
+        @JavascriptInterface
+        public boolean isBatteryOptIgnored() {
+            return LiteDropEngine.isBatteryOptimizationIgnored(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void requestBatteryOptExemption() {
+            mainHandler.post(() -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    try {
+                        Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                        i.setData(Uri.parse("package:" + getPackageName()));
+                        startActivity(i);
+                        return;
+                    } catch (Exception ignored) {}
+                    try {
+                        Intent i = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                        startActivity(i);
+                        return;
+                    } catch (Exception ignored) {}
+                }
+                try {
+                    Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    i.setData(Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                } catch (Exception e) {
+                    pushToast("无法打开电池优化设置页面");
+                }
+            });
         }
 
         @JavascriptInterface
@@ -764,26 +827,20 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
 
         @JavascriptInterface
         public void scanNow() {
-            LiteDropService svc = LiteDropService.getInstance();
-            if (svc != null) svc.scanNow();
+            LiteDropEngine.getInstance(MainActivity.this).scanNow();
             pushToast("正在搜索电脑...");
         }
 
         @JavascriptInterface
         public boolean setManualPcIp(String ip) {
-            LiteDropService svc = LiteDropService.getInstance();
-            boolean ok = svc != null && svc.setManualPcIp(ip);
+            boolean ok = LiteDropEngine.getInstance(MainActivity.this).setManualPcIp(ip);
             pushState();
             return ok;
         }
 
         @JavascriptInterface
         public String applyPairPayload(String raw) {
-            LiteDropService svc = LiteDropService.getInstance();
-            if (svc == null) {
-                return "{\"ok\":false,\"message\":\"后台服务未就绪\"}";
-            }
-            return svc.applyPairPayload(raw).toString();
+            return LiteDropEngine.getInstance(MainActivity.this).applyPairPayload(raw).toString();
         }
 
         @JavascriptInterface
@@ -836,11 +893,16 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
         @JavascriptInterface
         public String downloadPcFile(String url, String name, String kind) {
             LiteDropService svc = LiteDropService.getInstance();
-            if (svc == null) {
-                pushToast("后台服务未就绪");
-                return "";
+            if (svc != null) {
+                return svc.downloadPcFile(url, name, kind);
             }
-            return svc.downloadPcFile(url, name, kind);
+            Intent svcIntent = new Intent(MainActivity.this, LiteDropService.class);
+            svcIntent.setAction(LiteDropService.ACTION_DOWNLOAD_PC_FILE);
+            svcIntent.putExtra(LiteDropService.EXTRA_DL_URL, url);
+            svcIntent.putExtra(LiteDropService.EXTRA_DL_NAME, name);
+            svcIntent.putExtra(LiteDropService.EXTRA_DL_KIND, kind);
+            startServiceSafely(svcIntent);
+            return "queued";
         }
 
         @JavascriptInterface
@@ -896,8 +958,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
 
         @JavascriptInterface
         public boolean sendUdpInput(String jsonPayload) {
-            LiteDropService svc = LiteDropService.getInstance();
-            return svc != null && svc.sendUdpInput(jsonPayload);
+            return LiteDropEngine.getInstance(MainActivity.this).sendUdpInput(jsonPayload);
         }
 
         @JavascriptInterface
@@ -1013,8 +1074,7 @@ public class MainActivity extends Activity implements LiteDropService.UiCallback
 
         @JavascriptInterface
         public void clearHistory() {
-            LiteDropService svc = LiteDropService.getInstance();
-            if (svc != null) svc.clearHistory();
+            LiteDropEngine.getInstance(MainActivity.this).clearHistory();
         }
 
         @JavascriptInterface

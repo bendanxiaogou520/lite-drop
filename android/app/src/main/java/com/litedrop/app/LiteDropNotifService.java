@@ -207,12 +207,20 @@ public class LiteDropNotifService extends NotificationListenerService {
     }
 
     @Override
+    public void onCreate() {
+        super.onCreate();
+        Log.i(TAG, "LiteDropNotifService onCreate — ensuring LiteDropEngine if seamless bg enabled");
+        LiteDropEngine.getInstance(this).ensureRunningIfEnabled();
+    }
+
+    @Override
     public void onListenerConnected() {
         super.onListenerConnected();
         activeInstance = this;
         listenerConnected = true;
         lastConnectedAt = System.currentTimeMillis();
         Log.i(TAG, "LiteDropNotifService connected to system NotificationManager");
+        LiteDropEngine.getInstance(this).ensureRunningIfEnabled();
         LiteDropService.notifyStateChangedFromNotifService();
     }
 
@@ -359,6 +367,11 @@ public class LiteDropNotifService extends NotificationListenerService {
     }
 
     private static String resolvePcBaseUrlStatic(Context ctx) {
+        LiteDropEngine eng = LiteDropEngine.peekInstance();
+        if (eng != null) {
+            String base = eng.getPcBaseUrl();
+            if (!TextUtils.isEmpty(base)) return base;
+        }
         LiteDropService svc = LiteDropService.getInstance();
         if (svc != null) {
             String base = svc.getPcBaseUrl();

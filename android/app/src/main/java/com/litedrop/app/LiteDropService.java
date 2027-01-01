@@ -50,16 +50,20 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-public class LiteDropService extends Service implements LiteDropServer.Listener {
+public class LiteDropService extends Service implements LiteDropEngine.EngineCallback {
 
     private static final String TAG = "LiteDropService";
     public static final String ACTION_STOP = "com.litedrop.app.ACTION_STOP";
     public static final String ACTION_ENQUEUE_URIS = "com.litedrop.app.ACTION_ENQUEUE_URIS";
     public static final String ACTION_ENQUEUE_TEXT = "com.litedrop.app.ACTION_ENQUEUE_TEXT";
+    public static final String ACTION_DOWNLOAD_PC_FILE = "com.litedrop.app.ACTION_DOWNLOAD_PC_FILE";
     public static final String EXTRA_URIS = "extra_uris";
     public static final String EXTRA_TEXT = "extra_text";
     public static final String EXTRA_OPEN_URL = "extra_open_url";
     public static final String EXTRA_FROM_SHARE = "extra_from_share";
+    public static final String EXTRA_DL_URL = "extra_dl_url";
+    public static final String EXTRA_DL_NAME = "extra_dl_name";
+    public static final String EXTRA_DL_KIND = "extra_dl_kind";
 
     private static final String CHANNEL_ID = "litedrop_bg_channel";
     private static final int NOTIF_ID = 53318;
@@ -185,21 +189,20 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
     private static volatile LiteDropService instance;
     private static volatile UiCallback uiCallback;
 
-    private LiteDropServer server;
+    private LiteDropEngine engine;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService sendPool = Executors.newSingleThreadExecutor();
     private final ExecutorService downloadPool = Executors.newFixedThreadPool(2);
     private final ExecutorService probeWaitPool = Executors.newSingleThreadExecutor();
     private final ExecutorService cancelPool = Executors.newCachedThreadPool();
 
-    private final List<JSONObject> historyList = new ArrayList<>();
     private final List<PendingItem> pendingQueue = new ArrayList<>();
     private final LinkedHashMap<String, UploadTask> uploadTasks = new LinkedHashMap<>();
     private final LinkedHashMap<String, DownloadTask> downloadTasks = new LinkedHashMap<>();
     private final AtomicBoolean flushInFlight = new AtomicBoolean(false);
     private final Runnable pendingCleanupRunnable = this::pruneExpiredPending;
+    private final Runnable idleShutdownRunnable = this::stopIfIdle;
 
-    private volatile String lastNotifNote = "";
     private volatile long lastProgressNotifAt = 0L;
     private volatile boolean hasActiveUploadNotif = false;
 
@@ -207,11 +210,20 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
         return instance;
     }
 
+    public static boolean hasActiveTransfers() {
+        LiteDropService svc = instance;
+        return svc != null && svc.hasActiveWork();
+    }
+
     public static void setUiCallback(UiCallback cb) {
         uiCallback = cb;
     }
 
     public static void notifyStateChangedFromNotifService() {
+        LiteDropEngine eng = LiteDropEngine.peekInstance();
+        if (eng != null) {
+            eng.notifyStateChanged();
+        }
         UiCallback cb = uiCallback;
         if (cb != null) cb.onStateChanged();
     }
@@ -220,13 +232,15 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
     public void onCreate() {
         super.onCreate();
         instance = this;
-        loadHistory();
         ensureNotificationChannel();
-        startAsForeground("等待电脑连接 · 后台可随时接收");
+        startAsForeground("正在准备传输...");
 
-        server = new LiteDropServer(this, this);
-        server.start();
-        LiteDropNotifService.ensureListenerBound(this, false);
+        engine = LiteDropEngine.getInstance(this);
+        engine.ensureRunning();
+        engine.setServiceCallback(this);
+        if (LiteDropNotifService.isNotificationAccessEnabled(this)) {
+            LiteDropNotifService.ensureListenerBound(this, false);
+        }
 
         UiCallback cb = uiCallback;
         if (cb != null) cb.onStateChanged();
@@ -234,10 +248,11 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        mainHandler.removeCallbacks(idleShutdownRunnable);
         if (intent != null) {
             String action = intent.getAction();
             if (ACTION_STOP.equals(action)) {
-                cancelAllActiveUploads("服务已停止");
+                cancelAllActiveUploads("传输已停止");
                 stopForegroundCompat();
                 stopSelf();
                 return START_NOT_STICKY;
@@ -245,6 +260,8 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
                 List<Uri> uris = extractUrisFromIntent(intent);
                 if (!uris.isEmpty()) {
                     enqueueUris(uris);
+                } else {
+                    scheduleIdleShutdownIfDone();
                 }
             } else if (ACTION_ENQUEUE_TEXT.equals(action)) {
                 String text = intent.getStringExtra(EXTRA_TEXT);
@@ -256,10 +273,58 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
                     } else {
                         sendTextAsync(text, openUrl);
                     }
+                } else {
+                    scheduleIdleShutdownIfDone();
                 }
+            } else if (ACTION_DOWNLOAD_PC_FILE.equals(action)) {
+                String url = intent.getStringExtra(EXTRA_DL_URL);
+                String name = intent.getStringExtra(EXTRA_DL_NAME);
+                String kind = intent.getStringExtra(EXTRA_DL_KIND);
+                if (url != null && !url.trim().isEmpty()) {
+                    downloadPcFile(url, name, kind);
+                } else {
+                    scheduleIdleShutdownIfDone();
+                }
+            } else {
+                scheduleIdleShutdownIfDone();
+            }
+        } else {
+            scheduleIdleShutdownIfDone();
+        }
+        return START_NOT_STICKY;
+    }
+
+    private boolean hasActiveWork() {
+        synchronized (uploadTasks) {
+            for (UploadTask t : uploadTasks.values()) {
+                if ("queued".equals(t.status) || "sending".equals(t.status)) return true;
             }
         }
-        return START_STICKY;
+        synchronized (downloadTasks) {
+            for (DownloadTask t : downloadTasks.values()) {
+                if ("downloading".equals(t.status)) return true;
+            }
+        }
+        synchronized (pendingQueue) {
+            pruneExpiredPendingLocked();
+            if (!pendingQueue.isEmpty()) return true;
+        }
+        return false;
+    }
+
+    private void scheduleIdleShutdownIfDone() {
+        mainHandler.removeCallbacks(idleShutdownRunnable);
+        if (!hasActiveWork()) {
+            mainHandler.postDelayed(idleShutdownRunnable, 2500L);
+        }
+    }
+
+    private void stopIfIdle() {
+        if (!hasActiveWork()) {
+            Log.i(TAG, "Transfer queue idle — dismissing temporary foreground service");
+            stopForegroundCompat();
+            stopSelf();
+        }
     }
 
     @Override
@@ -293,9 +358,12 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
     public void onDestroy() {
         super.onDestroy();
         mainHandler.removeCallbacks(pendingCleanupRunnable);
-        cancelAllActiveUploads("服务已关闭");
+        mainHandler.removeCallbacks(idleShutdownRunnable);
+        cancelAllActiveUploads("传输已结束");
         if (instance == this) instance = null;
-        if (server != null) server.stop();
+        if (engine != null) {
+            engine.setServiceCallback(null);
+        }
         sendPool.shutdownNow();
         downloadPool.shutdownNow();
         probeWaitPool.shutdownNow();
@@ -404,13 +472,12 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
     private void refreshNotifLine() {
         if (hasActiveUploadNotif) return;
         String base;
-        if (server != null && server.isPcOnline()) {
-            base = "已连电脑：" + server.getPcName() + "（" + server.getPcIp() + "）";
+        if (engine != null && engine.isPcOnline()) {
+            base = "已连电脑：" + engine.getPcName() + "（" + engine.getPcIp() + "）";
         } else {
-            base = "等待电脑连接 · 后台随时接收";
+            base = "正在连接电脑...";
         }
-        String text = lastNotifNote.isEmpty() ? base : (lastNotifNote + " · " + base);
-        updateNotification("轻传后台运行中", text, -1);
+        updateNotification("轻传传输中", base, -1);
     }
 
     private void updateUploadNotification(String fileName, int pct, String speedText, boolean force) {
@@ -428,119 +495,48 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
     private void finishUploadNotification() {
         hasActiveUploadNotif = false;
         refreshNotifLine();
+        scheduleIdleShutdownIfDone();
     }
 
-    // ---- Shared API for MainActivity ----
+    // ---- Shared API delegating to LiteDropEngine ----
     public boolean isPcOnline() {
-        return server != null && server.isPcOnline();
+        return engine != null && engine.isPcOnline();
     }
 
     public String getPcIp() {
-        return server != null ? server.getPcIp() : "";
+        return engine != null ? engine.getPcIp() : "";
     }
 
     public String getPcName() {
-        return server != null ? server.getPcName() : "";
+        return engine != null ? engine.getPcName() : "";
     }
 
     public String getManualPcIp() {
-        return server != null ? server.getManualPcIp() : "";
+        return engine != null ? engine.getManualPcIp() : "";
     }
 
     public String getLastPcIp() {
-        return server != null ? server.getLastPcIp() : "";
+        return engine != null ? engine.getLastPcIp() : "";
     }
 
     public String getPcBaseUrl() {
-        String ip = getPcIp();
-        if (ip == null || ip.isEmpty()) ip = getManualPcIp();
-        if (ip == null || ip.isEmpty()) return "";
-        return "http://" + ip + ":" + LiteDropServer.DROP_PORT;
+        return engine != null ? engine.getPcBaseUrl() : "";
     }
 
     public boolean setManualPcIp(String ip) {
-        return server != null && server.setManualPcIp(ip);
+        return engine != null && engine.setManualPcIp(ip);
     }
 
     public void scanNow() {
-        if (server != null) server.scanNow();
+        if (engine != null) engine.scanNow();
     }
 
     public boolean sendUdpInput(String jsonPayload) {
-        return server != null && server.sendUdpInput(jsonPayload);
+        return engine != null && engine.sendUdpInput(jsonPayload);
     }
 
     public JSONObject applyPairPayload(String raw) {
-        JSONObject res = new JSONObject();
-        try {
-            if (raw == null || raw.trim().isEmpty()) {
-                res.put("ok", false);
-                res.put("message", "配对内容为空");
-                return res;
-            }
-            String s = raw.trim();
-            List<String> ips = new ArrayList<>();
-            int port = LiteDropServer.DROP_PORT;
-
-            if (s.startsWith("litedrop://")) {
-                Uri uri = Uri.parse(s);
-                String ipsParam = uri.getQueryParameter("ips");
-                if (ipsParam != null && !ipsParam.isEmpty()) {
-                    for (String part : ipsParam.split(",")) {
-                        String p = part.trim();
-                        if (!p.isEmpty() && !ips.contains(p)) ips.add(p);
-                    }
-                }
-                String singleIp = uri.getQueryParameter("ip");
-                if (singleIp != null && !singleIp.trim().isEmpty() && !ips.contains(singleIp.trim())) {
-                    ips.add(singleIp.trim());
-                }
-                String tailIp = uri.getQueryParameter("tailscaleIp");
-                if (tailIp != null && !tailIp.trim().isEmpty() && !ips.contains(tailIp.trim())) {
-                    ips.add(tailIp.trim());
-                }
-                String portParam = uri.getQueryParameter("port");
-                if (portParam != null) {
-                    try { port = Integer.parseInt(portParam.trim()); } catch (Exception ignored) {}
-                }
-            } else {
-                for (String part : s.split("[,\\s]+")) {
-                    String clean = part.trim().replaceFirst("^https?://", "").split(":")[0];
-                    if (clean.matches("^(\\d{1,3}\\.){3}\\d{1,3}$") && !ips.contains(clean)) {
-                        ips.add(clean);
-                    }
-                }
-            }
-
-            if (ips.isEmpty()) {
-                res.put("ok", false);
-                res.put("message", "未识别到有效 IP 地址");
-                return res;
-            }
-
-            res.put("ok", true);
-            res.put("ips", new JSONArray(ips));
-            res.put("port", port);
-            res.put("message", "正在测速连接 " + ips.size() + " 个地址...");
-
-            final List<String> probeList = ips;
-            probeWaitPool.execute(() -> {
-                String winner = server != null ? server.probeAndSavePairIps(probeList) : "";
-                if (!winner.isEmpty()) {
-                    emitToast("配对成功：" + winner);
-                } else {
-                    emitToast("已保存配对地址，等待电脑上线");
-                }
-                UiCallback cb = uiCallback;
-                if (cb != null) cb.onStateChanged();
-            });
-        } catch (Exception e) {
-            try {
-                res.put("ok", false);
-                res.put("message", "解析配对码失败：" + e.getMessage());
-            } catch (Exception ignored) {}
-        }
-        return res;
+        return engine != null ? engine.applyPairPayload(raw) : new JSONObject();
     }
 
     // ---- Background Upload Queue & Pending Management ----
@@ -1039,7 +1035,6 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
                 task.message = "已存至电脑「" + loc + "」";
                 task.updatedAt = System.currentTimeMillis();
                 emitUploadProgress(task);
-                lastNotifNote = "已发送：" + task.name;
                 addHistoryEntry("out", inferKind(task.name), task.name, finalSize, null, "已存入电脑「" + loc + "」");
             } else {
                 task.status = "err";
@@ -1144,7 +1139,6 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
                 task.message = "已存至电脑「" + loc + "」";
                 task.updatedAt = System.currentTimeMillis();
                 emitUploadProgress(task);
-                lastNotifNote = "已发送：" + task.name;
                 addHistoryEntry("out", inferKind(task.name), task.name, finalSize, null, "已存入电脑「" + loc + "」");
             } else {
                 task.size = Math.max(fileSize, sent);
@@ -1242,6 +1236,7 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
         } finally {
             task.conn = null;
             if (conn != null) conn.disconnect();
+            scheduleIdleShutdownIfDone();
         }
     }
 
@@ -1406,6 +1401,7 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
         } else if (code > 0) {
             emitToast("发送失败 HTTP " + code);
         }
+        scheduleIdleShutdownIfDone();
     }
 
     private int postTextToEndpoint(String pcIp, String endpoint, String text, boolean openUrl) {
@@ -1458,65 +1454,16 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
         }
     }
 
-    private void loadHistory() {
-        try {
-            SharedPreferences sp = getSharedPreferences(PREFS_HIST, Context.MODE_PRIVATE);
-            String raw = sp.getString("items", "[]");
-            JSONArray arr = new JSONArray(raw);
-            synchronized (historyList) {
-                historyList.clear();
-                for (int i = 0; i < arr.length() && i < 50; i++) {
-                    historyList.add(arr.getJSONObject(i));
-                }
-            }
-        } catch (Exception ignored) {}
-    }
-
-    private void saveHistory() {
-        try {
-            JSONArray arr = new JSONArray();
-            synchronized (historyList) {
-                for (int i = 0; i < historyList.size() && i < 50; i++) {
-                    arr.put(historyList.get(i));
-                }
-            }
-            getSharedPreferences(PREFS_HIST, Context.MODE_PRIVATE)
-                    .edit()
-                    .putString("items", arr.toString())
-                    .apply();
-        } catch (Exception ignored) {}
-    }
-
     public void addHistoryEntry(String dir, String kind, String name, long size, String text, String locationLabel) {
-        try {
-            JSONObject obj = new JSONObject();
-            obj.put("id", UUID.randomUUID().toString());
-            obj.put("ts", System.currentTimeMillis());
-            obj.put("dir", dir);
-            obj.put("kind", kind);
-            obj.put("name", name);
-            obj.put("size", size);
-            if (text != null) obj.put("text", text);
-            obj.put("locationLabel", locationLabel);
-            synchronized (historyList) {
-                historyList.add(0, obj);
-                while (historyList.size() > 50) {
-                    historyList.remove(historyList.size() - 1);
-                }
-            }
-            saveHistory();
-            UiCallback cb = uiCallback;
-            if (cb != null) cb.onStateChanged();
-        } catch (Exception ignored) {}
+        if (engine != null) {
+            engine.addHistoryEntry(dir, kind, name, size, text, locationLabel);
+        }
     }
 
     public void clearHistory() {
-        synchronized (historyList) {
-            historyList.clear();
+        if (engine != null) {
+            engine.clearHistory();
         }
-        saveHistory();
-        UiCallback cb = uiCallback;
-        if (cb != null) cb.onStateChanged();
     }
 
     public JSONArray getUploadTasksJson() {
@@ -1540,80 +1487,32 @@ public class LiteDropService extends Service implements LiteDropServer.Listener 
     }
 
     public JSONObject buildStateJson() {
-        JSONObject obj = new JSONObject();
-        try {
-            boolean online = isPcOnline();
-            String activeIp = online ? getPcIp() : "";
-            obj.put("pcOnline", online);
-            obj.put("pcIp", activeIp);
-            obj.put("pcName", online ? getPcName() : "");
-            obj.put("pcBaseUrl", getPcBaseUrl());
-            obj.put("token", LiteDropServer.TOKEN);
-            obj.put("manualPcIp", getManualPcIp());
-            obj.put("lastPcIp", getLastPcIp());
-            obj.put("localIps", new JSONArray(LiteDropServer.getLocalIps()));
-            obj.put("dropPort", LiteDropServer.DROP_PORT);
-            obj.put("hasAllFilesPerm", LiteDropMediaFs.hasAllFilesPermission());
-            obj.put("notifAccessGranted", LiteDropNotifService.isNotificationAccessEnabled(this));
-            obj.put("notifMirrorEnabled", LiteDropNotifService.isMirrorEnabled(this));
-            obj.put("notifListenerConnected", LiteDropNotifService.isListenerConnected());
-            obj.put("version", LiteDropServer.VERSION);
-            JSONArray arr = new JSONArray();
-            synchronized (historyList) {
-                for (JSONObject item : historyList) arr.put(item);
-            }
-            obj.put("history", arr);
-            obj.put("uploadTasks", getUploadTasksJson());
-            obj.put("downloadTasks", getDownloadTasksJson());
-        } catch (Exception ignored) {}
-        return obj;
+        LiteDropEngine eng = engine != null ? engine : LiteDropEngine.getInstance(this);
+        return eng.buildStateJson(getUploadTasksJson(), getDownloadTasksJson());
     }
 
-    // ---- LiteDropServer.Listener ----
+    // ---- LiteDropEngine.EngineCallback ----
     @Override
-    public void onPcStateChanged(boolean online, String pcIp, String pcName) {
+    public void onEngineStateChanged() {
         refreshNotifLine();
-        if (online) {
-            if (LiteDropNotifService.isNotificationAccessEnabled(this)
-                    && LiteDropNotifService.isMirrorEnabled(this)
-                    && !LiteDropNotifService.isListenerConnected()) {
-                LiteDropNotifService.ensureListenerBound(this, false);
-            }
-            boolean hasFreshPending;
-            synchronized (pendingQueue) {
-                pruneExpiredPendingLocked();
-                hasFreshPending = !pendingQueue.isEmpty();
-            }
-            if (hasFreshPending) {
-                triggerFlushPending(false);
-            }
-        }
         UiCallback cb = uiCallback;
         if (cb != null) cb.onStateChanged();
     }
 
     @Override
-    public void onReceivedFile(String kind, String name, long size, String locationLabel) {
-        lastNotifNote = "刚收到：" + name;
-        refreshNotifLine();
-        addHistoryEntry("in", kind, name, size, null, "已存入" + locationLabel);
-        emitToast("收到文件：" + name);
+    public void onEngineToast(String msg) {
+        emitToast(msg);
     }
 
     @Override
-    public void onReceivedText(String text) {
-        mainHandler.post(() -> {
-            try {
-                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                if (cm != null) {
-                    cm.setPrimaryClip(ClipData.newPlainText("LiteDrop", text));
-                }
-            } catch (Exception ignored) {}
-        });
-        String preview = text.length() > 18 ? (text.substring(0, 18) + "...") : text;
-        lastNotifNote = "刚收到文字：" + preview;
-        refreshNotifLine();
-        addHistoryEntry("in", "text", "来自电脑的文字", text.getBytes(StandardCharsets.UTF_8).length, text, "已自动复制到手机剪贴板");
-        emitToast("收到文字并已复制到剪贴板");
+    public void onEnginePcOnline(String pcIp, String pcName) {
+        boolean hasFreshPending;
+        synchronized (pendingQueue) {
+            pruneExpiredPendingLocked();
+            hasFreshPending = !pendingQueue.isEmpty();
+        }
+        if (hasFreshPending) {
+            triggerFlushPending(false);
+        }
     }
 }

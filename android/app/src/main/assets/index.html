@@ -1625,6 +1625,69 @@
       color: var(--green);
     }
 
+    .seamless-check-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .seamless-check-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 0;
+      text-align: left;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .seamless-check-pill:active {
+      opacity: 0.72;
+    }
+
+    .seamless-check-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .seamless-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--orange);
+      flex-shrink: 0;
+    }
+
+    .seamless-dot.ok {
+      background: var(--green);
+    }
+
+    .seamless-check-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .seamless-check-state {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--orange);
+      flex-shrink: 0;
+    }
+
+    .seamless-check-state.ok {
+      color: var(--green);
+    }
+
     body.live-fs {
       overflow: hidden;
     }
@@ -2817,6 +2880,43 @@
         <div class="notif-setting-top">
           <div class="notif-setting-info">
             <div class="notif-ico">
+              <svg class="svg-icon" style="width:17px;height:17px" viewBox="0 0 24 24"><use href="#ic-shield"/></svg>
+            </div>
+            <div style="min-width:0">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span style="font-size:13.5px;font-weight:600;color:var(--text)">无感后台常驻</span>
+                <span id="seamlessBgTag" class="notif-status-tag ok">已就绪</span>
+              </div>
+              <div id="seamlessBgSub" style="font-size:11.5px;color:var(--text-3);margin-top:2px">划掉卡片也能自动连电脑 · 通知栏平时隐身 · 出门切流量自动休眠</div>
+            </div>
+          </div>
+          <label class="ios-switch">
+            <input id="toggleSeamlessBg" type="checkbox" checked />
+            <span class="ios-slider"></span>
+          </label>
+        </div>
+        <div id="seamlessCheckGrid" class="seamless-check-grid">
+          <button id="btnCheckNotifChannel" class="seamless-check-pill" type="button">
+            <span class="seamless-check-left">
+              <span id="dotCheckNotif" class="seamless-dot"></span>
+              <span class="seamless-check-name">系统隐形通道</span>
+            </span>
+            <span id="stateCheckNotif" class="seamless-check-state">去开启</span>
+          </button>
+          <button id="btnCheckBatteryWhite" class="seamless-check-pill" type="button">
+            <span class="seamless-check-left">
+              <span id="dotCheckBattery" class="seamless-dot"></span>
+              <span class="seamless-check-name">省电白名单</span>
+            </span>
+            <span id="stateCheckBattery" class="seamless-check-state">去开启</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="notif-setting-box">
+        <div class="notif-setting-top">
+          <div class="notif-setting-info">
+            <div class="notif-ico">
               <svg class="svg-icon" style="width:17px;height:17px" viewBox="0 0 24 24"><use href="#ic-bell"/></svg>
             </div>
             <div style="min-width:0">
@@ -3928,6 +4028,47 @@
       const notifGranted = !!st.notifAccessGranted;
       const notifEnabled = st.notifMirrorEnabled !== false;
       const notifConnected = !!st.notifListenerConnected;
+      const seamlessEnabled = st.seamlessBgEnabled !== false;
+      const batteryIgnored = !!st.batteryOptIgnored;
+      const powerSleep = !!st.powerSleepMode;
+
+      if ($('toggleSeamlessBg')) {
+        $('toggleSeamlessBg').checked = seamlessEnabled;
+        const channelOk = notifGranted && notifConnected;
+        let sbTag = '已关闭';
+        let sbOk = false;
+        if (seamlessEnabled) {
+          if (powerSleep) {
+            sbTag = '外出休眠中';
+            sbOk = true;
+          } else if (channelOk && batteryIgnored) {
+            sbTag = '无感已就绪';
+            sbOk = true;
+          } else if (channelOk || batteryIgnored) {
+            sbTag = '可再加固';
+            sbOk = true;
+          } else {
+            sbTag = '待开启权限';
+          }
+        }
+        $('seamlessBgTag').textContent = sbTag;
+        $('seamlessBgTag').classList.toggle('ok', sbOk);
+        $('seamlessBgSub').textContent = !seamlessEnabled
+          ? '已关闭无感常驻，仅在打开 LiteDrop 界面时连接电脑'
+          : (powerSleep
+            ? '当前未连 Wi-Fi/VPN，已自动进入省电休眠，回连后秒醒'
+            : '划掉卡片也能自动连电脑 · 通知栏平时隐身 · 出门切流量自动休眠');
+        $('seamlessCheckGrid').style.display = seamlessEnabled ? 'grid' : 'none';
+
+        $('dotCheckNotif').classList.toggle('ok', channelOk);
+        $('stateCheckNotif').classList.toggle('ok', channelOk);
+        $('stateCheckNotif').textContent = channelOk ? '已绿灯' : (notifGranted ? '点重连' : '去开启');
+
+        $('dotCheckBattery').classList.toggle('ok', batteryIgnored);
+        $('stateCheckBattery').classList.toggle('ok', batteryIgnored);
+        $('stateCheckBattery').textContent = batteryIgnored ? '已绿灯' : '去开启';
+      }
+
       $('toggleNotifMirror').checked = notifEnabled;
       let notifTagText = '未授权';
       let notifTagOk = false;
@@ -5064,6 +5205,43 @@
         },
         body: JSON.stringify({ action })
       }).catch(() => {});
+    }
+
+    if ($('toggleSeamlessBg')) {
+      $('toggleSeamlessBg').addEventListener('change', () => {
+        const on = $('toggleSeamlessBg').checked;
+        const br = B();
+        if (br && typeof br.setSeamlessBgEnabled === 'function') {
+          br.setSeamlessBgEnabled(on);
+        }
+        showToast(on ? '已开启无感后台常驻' : '已关闭无感后台，仅打开软件时连接');
+      });
+
+      $('btnCheckNotifChannel').addEventListener('click', () => {
+        const br = B();
+        if (!br) return;
+        const granted = typeof br.isNotifAccessGranted === 'function' ? br.isNotifAccessGranted() : false;
+        const connected = typeof br.isNotifListenerConnected === 'function' ? br.isNotifListenerConnected() : false;
+        if (granted && connected) {
+          showToast('系统隐形通道运行正常');
+        } else if (granted && typeof br.rebindNotifListener === 'function') {
+          showToast('正在向系统请求重连隐形通道...');
+          br.rebindNotifListener();
+        } else if (typeof br.openNotifAccessSettings === 'function') {
+          br.openNotifAccessSettings();
+        }
+      });
+
+      $('btnCheckBatteryWhite').addEventListener('click', () => {
+        const br = B();
+        if (!br) return;
+        const ignored = typeof br.isBatteryOptIgnored === 'function' ? br.isBatteryOptIgnored() : false;
+        if (ignored) {
+          showToast('已加入省电白名单，锁屏不易断联');
+        } else if (typeof br.requestBatteryOptExemption === 'function') {
+          br.requestBatteryOptExemption();
+        }
+      });
     }
 
     $('toggleNotifMirror').addEventListener('change', () => {

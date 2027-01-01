@@ -1,9 +1,9 @@
 {
-  "version": "2.4.2",
-  "tag": "v2.4.2",
-  "publishedAt": "2026-12-31T21:45:00+08:00",
-  "notes": "深水区稳定性与资源泄漏加固：修复立即关机并发锁竞态与假倒计时、远程串流并发抢占/退服子进程清理、WASAPI 断流退避自愈、通知横幅零帧分配字体与淡出回收、SSE 心跳淘汰、手机端通知队列有界防积压与 WebView 生命周期释放。",
-  "apkUrl": "https://github.com/bendanxiaogou520/lite-drop/releases/download/v2.4.2/LiteDrop-v2.4.2.apk",
-  "pcZipUrl": "https://github.com/bendanxiaogou520/lite-drop/releases/download/v2.4.2/LiteDrop-PC-v2.4.2.zip",
-  "releaseUrl": "https://github.com/bendanxiaogou520/lite-drop/releases/tag/v2.4.2"
+  "version": "2.5.0",
+  "tag": "v2.5.0",
+  "publishedAt": "2027-01-01T19:35:00+08:00",
+  "notes": "无感后台直连 2.5：核心传输与状态引擎解耦进系统通知监听通道（划掉后台卡片/开机解锁自动连电脑，通知栏平时彻底隐身），新增出门切流量自动省电休眠、设置区「无感后台常驻」开关与 2 项绿灯体检，以及电脑端纯静默 ADB 兜底唤醒（不弹手机界面）。",
+  "apkUrl": "https://github.com/bendanxiaogou520/lite-drop/releases/download/v2.5.0/LiteDrop-v2.5.0.apk",
+  "pcZipUrl": "https://github.com/bendanxiaogou520/lite-drop/releases/download/v2.5.0/LiteDrop-PC-v2.5.0.zip",
+  "releaseUrl": "https://github.com/bendanxiaogou520/lite-drop/releases/tag/v2.5.0"
 }
